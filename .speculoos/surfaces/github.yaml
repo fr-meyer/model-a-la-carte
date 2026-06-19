@@ -1,0 +1,8 @@
+surface: github
+status: planned
+repository: fr-meyer/model-a-la-carte
+write_path: github-app-broker
+notes:
+  - Container gh is intentionally not the GitHub write path.
+  - Extend the host GitHub App broker allowlist/commands after explicit repo approval.
+

@@ -1,0 +1,22 @@
+id: pr-000-package-baseline
+title: Package baseline and prototype port
+status: done
+scope:
+  - create dedicated local repo
+  - add Python package skeleton
+  - port workspace prototype to model_carte
+  - add model-carte CLI
+  - add no-key tests and docs
+out_of_scope:
+  - GitHub repo creation or push
+  - host Docker or Vibe sidecar deployment
+  - paid API calls
+acceptance:
+  - python -m unittest discover -s tests passes
+  - python -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - scripts/model-carte init/doctor/recommend/report smoke works without provider keys
+  - git status is clean after local baseline commit
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - python3 -m unittest discover -s tests -v passed: 6 tests
+  - scripts/model-carte init/doctor/recommend/report smoke passed

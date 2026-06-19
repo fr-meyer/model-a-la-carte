@@ -1,0 +1,56 @@
+schema_version: 0.1
+project: Model a la Carte
+workflow: speculoos-v1
+canonical_task: pr-000-package-baseline
+repository:
+  upstream: null
+  fork: fr-meyer/model-a-la-carte
+  local_path: null
+  base_branch: dev
+  working_branch: dev
+status:
+  phase: baseline-complete
+  pret_a_coder: satisfied-local
+  blocker_summary:
+    - GitHub repo and broker extension require explicit approval before external writes.
+    - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
+validation:
+  no_secret_tests:
+    status: passed
+    command: python -m unittest discover -s tests
+    result: 6 passed, 0 failed
+surfaces:
+  manifest:
+    enabled: true
+    authority: canonical
+  github_issue:
+    enabled: planned
+    status: blocked-on-repo-approval
+    file: .speculoos/surfaces/github.yaml
+  github_project:
+    enabled: planned
+    status: blocked-on-repo-approval
+    file: .speculoos/surfaces/github.yaml
+  github_pull_request:
+    enabled: planned
+    status: blocked-on-repo-approval
+    base_branch: dev
+  vibe_kanban:
+    enabled: planned
+    status: blocked-on-sidecar-fix
+    file: .speculoos/surfaces/vibe-kanban.yaml
+lanes:
+  codex_review:
+    enabled: true
+    role: implementation-and-review
+    contract: .speculoos/lane-contracts/codex-review.md
+  cursor_worker:
+    enabled: false
+    role: not-used-for-baseline
+    contract: .speculoos/lane-contracts/cursor-worker.md
+gates:
+  before_publish:
+    - human-approval
+    - git-auth-broker-available
+    - tests-pass
+    - private-data-check-pass
