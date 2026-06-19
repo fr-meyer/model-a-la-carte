@@ -1,0 +1,9 @@
+surface: vibe-kanban
+status: planned
+authority: cockpit-only
+target: independent-openclaw-vibe-kanban-sidecar
+notes:
+  - .speculoos remains canonical repo state.
+  - Vibe is OpenClaw/Speculoos cockpit/status UI.
+  - Durable target is the host-side openclaw-vibe-kanban sidecar with bind-mounted repos/state.
+
