@@ -12,7 +12,7 @@ status:
   phase: baseline-complete
   pret_a_coder: satisfied-local
   blocker_summary:
-    - GitHub Project automation requires a broker allowlist entry for model-a-la-carte.
+    - GitHub Project automation is live through the host project-token broker lane.
     - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
 release_policy:
   file: docs/release-policy.md
@@ -34,15 +34,17 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: blocked-on-repo-approval
+    status: not-yet-used
     file: .speculoos/surfaces/github.yaml
   github_project:
-    enabled: planned
-    status: blocked-on-broker-allowlist
+    enabled: true
+    status: active
+    number: 2
+    url: https://github.com/users/fr-meyer/projects/2
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
-    enabled: planned
-    status: blocked-on-repo-approval
+    enabled: true
+    status: active
     base_branch: dev
   vibe_kanban:
     enabled: planned
