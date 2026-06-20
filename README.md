@@ -26,6 +26,10 @@ Runtime artifacts are written to `.model-carte/` by default and are ignored by G
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
 
+## Project Workflow
+
+Development targets `dev` first. Stable releases are promoted separately from `dev` to `main` and tagged only after the promotion lands. See [docs/release-policy.md](docs/release-policy.md).
+
 ## Not Yet In Scope
 
 - Live provider smoke tests.

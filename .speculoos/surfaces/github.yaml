@@ -1,8 +1,17 @@
 surface: github
-status: planned
+status: repo-created
 repository: fr-meyer/model-a-la-carte
+url: https://github.com/fr-meyer/model-a-la-carte
+default_branch: dev
 write_path: github-app-broker
+project:
+  status: active
+  number: 2
+  url: https://github.com/users/fr-meyer/projects/2
+  preferred_path: host_project_token_via_broker
+  note: GitHub App installation tokens could not create personal fr-meyer ProjectV2 surfaces, so personal Projects use the host-side project-token lane behind the broker allowlist.
 notes:
   - Container gh is intentionally not the GitHub write path.
-  - Extend the host GitHub App broker allowlist/commands after explicit repo approval.
-
+  - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
+  - Host broker repo/project allowlists include model-a-la-carte for branch, PR, and ProjectV2 operations.
+  - PR #1 was updated in Project #2 to status Done on 2026-06-20.

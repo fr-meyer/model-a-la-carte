@@ -12,28 +12,51 @@ status:
   phase: baseline-complete
   pret_a_coder: satisfied-local
   blocker_summary:
-    - GitHub repo and broker extension require explicit approval before external writes.
+    - GitHub Project automation is live through the host project-token broker lane.
     - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
+release_policy:
+  file: docs/release-policy.md
+  branch_model: feature-branch-to-dev
+  local_execution_default: worktree-for-agent-lanes
+  stable_branch: main
+  integration_branch: dev
+  tag_policy: semver-annotated-tags
+  release_gate: every-pr-to-main
+  first_tag_status: wait-for-useful-feature-beyond-baseline
 validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
     result: 6 passed, 0 failed
+commit_identity:
+  default_mode: human_approved_agent_assisted
+  public_email_policy: github_noreply_only
+  scan_commits: branch_since_base
+  human_author:
+    name: Franck MEYER
+    email: 26621962+fr-meyer@users.noreply.github.com
+  co_authored_by:
+    required: true
+    name: mergeguez[bot]
+    email: 285669409+mergeguez[bot]@users.noreply.github.com
+    source: github_bot_user_api
 surfaces:
   manifest:
     enabled: true
     authority: canonical
   github_issue:
     enabled: planned
-    status: blocked-on-repo-approval
+    status: not-yet-used
     file: .speculoos/surfaces/github.yaml
   github_project:
-    enabled: planned
-    status: blocked-on-repo-approval
+    enabled: true
+    status: active
+    number: 2
+    url: https://github.com/users/fr-meyer/projects/2
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
-    enabled: planned
-    status: blocked-on-repo-approval
+    enabled: true
+    status: active
     base_branch: dev
   vibe_kanban:
     enabled: planned
