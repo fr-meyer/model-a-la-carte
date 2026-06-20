@@ -1,8 +1,15 @@
 surface: github
-status: planned
+status: repo-created
 repository: fr-meyer/model-a-la-carte
-write_path: github-app-broker
+url: https://github.com/fr-meyer/model-a-la-carte
+default_branch: dev
+write_path: mac-gh-for-bootstrap
+project:
+  status: planned
+  blocker: broker_allowlist_missing_for_model-a-la-carte
+  preferred_path: host_project_token_via_broker
+  note: GitHub App installation tokens could not create personal fr-meyer ProjectV2 surfaces; use the existing host-side project-token lane once this repo is allowlisted.
 notes:
   - Container gh is intentionally not the GitHub write path.
-  - Extend the host GitHub App broker allowlist/commands after explicit repo approval.
-
+  - Public repo was created and pushed from the authenticated Mac node.
+  - Extend the host broker repo/project allowlists before using automated ProjectV2 operations.

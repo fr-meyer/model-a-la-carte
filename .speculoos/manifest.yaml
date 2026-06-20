@@ -12,8 +12,17 @@ status:
   phase: baseline-complete
   pret_a_coder: satisfied-local
   blocker_summary:
-    - GitHub repo and broker extension require explicit approval before external writes.
+    - GitHub Project automation requires a broker allowlist entry for model-a-la-carte.
     - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
+release_policy:
+  file: docs/release-policy.md
+  branch_model: feature-branch-to-dev
+  local_execution_default: worktree-for-agent-lanes
+  stable_branch: main
+  integration_branch: dev
+  tag_policy: semver-annotated-tags
+  release_gate: every-pr-to-main
+  first_tag_status: wait-for-useful-feature-beyond-baseline
 validation:
   no_secret_tests:
     status: passed
@@ -29,7 +38,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: planned
-    status: blocked-on-repo-approval
+    status: blocked-on-broker-allowlist
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: planned
