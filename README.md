@@ -15,6 +15,17 @@ scripts/model-carte report
 
 Runtime artifacts are written to `.model-carte/` by default and are ignored by Git. Private OpenClaw memory, raw model outputs, and provider secrets do not belong in this repository.
 
+Import dated pricing snapshots from structured source files:
+
+```bash
+scripts/model-carte pricing-import \
+  --source-type openrouter \
+  --file tmp/openrouter-models.json \
+  --source-url https://openrouter.ai/models
+```
+
+Supported source families are `llm-prices`, `genai-prices`, `litellm`, `openrouter`, and `official-provider`. Imports are offline normalization steps: the CLI reads a local JSON file, records source URL/capture metadata, converts prices to per-million-token units where possible, and never calls provider APIs by itself.
+
 ## Current Scope
 
 - Seed a benchmark-informed model registry.
@@ -23,6 +34,8 @@ Runtime artifacts are written to `.model-carte/` by default and are ignored by G
 - Produce Markdown advisory reports.
 - Keep route readiness separate from fit ranking.
 - Model multiple route layers per candidate, including local LiteLLM aliases, direct provider routes, OpenRouter routes, self-host candidates, and benchmark-only placeholders.
+- Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
+- Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
 
@@ -35,4 +48,5 @@ Development targets `dev` first. Stable releases are promoted separately from `d
 - Live provider smoke tests.
 - Automatic routing.
 - Paid benchmark/API calls.
+- Automatic web fetching of pricing pages.
 - Vibe/GitHub writes without explicit approval.
