@@ -146,7 +146,170 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("Gemini 3.5 Flash", text)
         self.assertIn("## Route Readiness", text)
         self.assertIn("Best route now", text)
+        self.assertIn("## Pricing Snapshot Coverage", text)
         self.assertNotIn("fake-test-key", text)
+
+    def test_pricing_import_openrouter_records_promo_snapshot(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-prices.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "id": "nex-agi/nex-n2-pro:free",
+                            "pricing": {"prompt": "0", "completion": "0"},
+                            "promo": True,
+                            "promo_end": "2026-06-22",
+                            "regular_prompt_price_per_million": 0.20,
+                            "regular_completion_price_per_million": 0.60,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "openrouter",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/models/nex-agi/nex-n2-pro:free",
+                "--captured-at",
+                "2026-06-20T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["snapshots"][0]["model_id"], "nex-n2-pro-openrouter")
+        self.assertTrue(result["snapshots"][0]["promo"])
+        with sqlite3.connect(self.db) as conn:
+            row = conn.execute(
+                "SELECT input_price_per_million, output_price_per_million, promo, promo_end FROM pricing_snapshots"
+            ).fetchone()
+        self.assertEqual(row[0], 0.0)
+        self.assertEqual(row[1], 0.0)
+        self.assertEqual(row[2], 1)
+        self.assertEqual(row[3], "2026-06-22")
+
+        self.run_cli("recommend", "--limit", "8")
+        report = Path(json.loads(self.run_cli("report").stdout)["report"])
+        text = report.read_text(encoding="utf-8")
+        self.assertIn("openrouter-prices", text)
+        self.assertIn("promotional/temporary", text)
+        self.assertIn("https://openrouter.ai/models/nex-agi/nex-n2-pro:free", text)
+
+    def test_pricing_import_litellm_converts_per_token_prices(self) -> None:
+        self.run_cli("init")
+        source = self.root / "litellm-prices.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "google/gemini-3.5-flash": {
+                        "input_cost_per_token": 0.00000131,
+                        "output_cost_per_token": 0.00000131,
+                        "litellm_provider": "gemini",
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "litellm",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+                "--captured-at",
+                "2026-06-20T00:00:00+00:00",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["snapshots"][0]["model_id"], "gemini-3-5-flash")
+        self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 1.31)
+        self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 1.31)
+
+    def test_pricing_import_llm_prices_current_format(self) -> None:
+        self.run_cli("init")
+        source = self.root / "llm-prices-current.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "updated_at": "2026-06-20",
+                    "prices": [
+                        {
+                            "id": "gemini-3.5-flash",
+                            "vendor": "google",
+                            "name": "Gemini 3.5 Flash",
+                            "input": 1.31,
+                            "output": 1.31,
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "llm-prices",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://www.llm-prices.com/current-v1.json",
+                "--captured-at",
+                "2026-06-20T00:00:00+00:00",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["snapshots"][0]["model_id"], "gemini-3-5-flash")
+        self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 1.31)
+
+    def test_pricing_import_genai_prices_nested_provider_format(self) -> None:
+        self.run_cli("init")
+        source = self.root / "genai-prices.json"
+        source.write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "anthropic",
+                        "pricing_urls": ["https://www.anthropic.com/pricing#api"],
+                        "models": [
+                            {
+                                "id": "claude-opus-4-8",
+                                "name": "Claude Opus 4.8",
+                                "prices": {"input_mtok": 5, "output_mtok": 25},
+                            }
+                        ],
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "genai-prices",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://github.com/pydantic/genai-prices/blob/main/prices/data.json",
+                "--captured-at",
+                "2026-06-20T00:00:00+00:00",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["snapshots"][0]["model_id"], "claude-opus-4-8-max")
+        self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 5.0)
+        self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 25.0)
 
 
 if __name__ == "__main__":

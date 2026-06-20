@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-000-package-baseline
+canonical_task: pr-001-pricing-snapshots-and-sources
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: dev
+  working_branch: feat/pricing-snapshots-and-sources
 status:
-  phase: baseline-complete
+  phase: feature-implementation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - GitHub Project automation is live through the host project-token broker lane.
+    - GitHub Project automation is live through the constrained Mergeguez project lane.
     - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
 release_policy:
   file: docs/release-policy.md
@@ -27,7 +27,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 6 passed, 0 failed
+    result: 10 passed, 0 failed
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only

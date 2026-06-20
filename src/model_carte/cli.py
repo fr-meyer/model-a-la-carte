@@ -74,6 +74,42 @@ CREATE TABLE IF NOT EXISTS benchmark_scores (
     FOREIGN KEY(model_id) REFERENCES models(id)
 );
 
+CREATE TABLE IF NOT EXISTS pricing_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    raw_path TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pricing_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    model_id TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    source_model_id TEXT NOT NULL,
+    route TEXT,
+    provider TEXT,
+    captured_at TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    input_price_per_million REAL,
+    output_price_per_million REAL,
+    promo INTEGER NOT NULL DEFAULT 0,
+    promo_end TEXT,
+    regular_input_price_per_million REAL,
+    regular_output_price_per_million REAL,
+    status TEXT NOT NULL,
+    notes TEXT,
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(model_id) REFERENCES models(id),
+    FOREIGN KEY(source_id) REFERENCES pricing_sources(id)
+);
+
 CREATE TABLE IF NOT EXISTS recommendations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id TEXT NOT NULL,
@@ -394,6 +430,11 @@ def load_json(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"expected JSON object in {path}")
     return data
+
+
+def load_json_value(path: Path) -> Any:
+    with path.open("r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -813,6 +854,359 @@ def route_diagnostics(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"}
+
+
+def clean_key(value: Any) -> str:
+    return str(value or "").strip().lower()
+
+
+def key_variants(value: Any) -> set[str]:
+    key = clean_key(value)
+    if not key:
+        return set()
+    return {key, key.replace(".", "-"), key.replace("_", "-")}
+
+
+def model_match_keys(row: sqlite3.Row) -> set[str]:
+    keys = {clean_key(row["id"]), clean_key(row["canonical_name"]), clean_key(row["route"])}
+    route = clean_key(row["route"])
+    for prefix in ("openrouter/", "google/", "dashscope/", "anthropic/", "openai/", "deepseek/", "minimax/", "xiaomi/", "zai/"):
+        if route.startswith(prefix):
+            keys.add(route.removeprefix(prefix))
+    for route_info in safe_routes_from_row(row):
+        route_id = clean_key(route_info.get("route"))
+        alias = clean_key(route_info.get("alias"))
+        if route_id:
+            keys.add(route_id)
+            if route_id.startswith("openrouter/"):
+                keys.add(route_id.removeprefix("openrouter/"))
+            if route_id.startswith("litellm/"):
+                keys.add(route_id.removeprefix("litellm/"))
+        if alias:
+            keys.add(alias)
+            keys.add(f"litellm/{alias}")
+    expanded: set[str] = set()
+    for key in keys:
+        expanded.update(key_variants(key))
+    return {key for key in expanded if key}
+
+
+def build_model_alias_map(conn: sqlite3.Connection) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for row in fetch_models(conn):
+        for key in model_match_keys(row):
+            aliases.setdefault(key, row["id"])
+    return aliases
+
+
+def nested_get(data: dict[str, Any], *keys: str) -> Any:
+    current: Any = data
+    for key in keys:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def first_present(data: dict[str, Any], names: list[str]) -> Any:
+    for name in names:
+        if "." in name:
+            value = nested_get(data, *name.split("."))
+        else:
+            value = data.get(name)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def parse_float(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, dict):
+        if "base" in value:
+            return parse_float(value.get("base"))
+        if "price" in value:
+            return parse_float(value.get("price"))
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip().replace("$", "").replace(",", "")
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: dict[str, Any]) -> float | None:
+    parsed = parse_float(value)
+    if parsed is None:
+        return None
+    field = field_name.lower()
+    unit = str(row.get("unit") or row.get("price_unit") or "").lower()
+    source_price_is_single_unit = (
+        "per_token" in field
+        or "cost_per_token" in field
+        or source_type in {"litellm", "openrouter"}
+        or "token" in unit and "million" not in unit and "1m" not in unit
+    )
+    if source_price_is_single_unit:
+        return parsed * 1_000_000
+    return parsed
+
+
+def pricing_rows_from_payload(source_type: str, payload: Any) -> list[dict[str, Any]]:
+    if source_type == "llm-prices" and isinstance(payload, dict):
+        if isinstance(payload.get("prices"), list):
+            return [item for item in payload["prices"] if isinstance(item, dict)]
+        if isinstance(payload.get("models"), list):
+            rows = []
+            vendor = payload.get("vendor")
+            for item in payload["models"]:
+                if not isinstance(item, dict):
+                    continue
+                history = item.get("price_history") if isinstance(item.get("price_history"), list) else []
+                current = next((entry for entry in history if isinstance(entry, dict) and entry.get("to_date") is None), None)
+                if current is None and history:
+                    current = next((entry for entry in reversed(history) if isinstance(entry, dict)), None)
+                rows.append({**item, **(current or {}), "vendor": vendor or item.get("vendor")})
+            return rows
+
+    if source_type == "genai-prices" and isinstance(payload, list):
+        rows = []
+        for provider in payload:
+            if not isinstance(provider, dict):
+                continue
+            provider_id = provider.get("id")
+            pricing_urls = provider.get("pricing_urls") if isinstance(provider.get("pricing_urls"), list) else []
+            for item in provider.get("models") or []:
+                if not isinstance(item, dict):
+                    continue
+                prices = item.get("prices")
+                if isinstance(prices, list):
+                    selected_prices = None
+                    for entry in reversed(prices):
+                        if isinstance(entry, dict) and isinstance(entry.get("prices"), dict):
+                            selected_prices = entry["prices"]
+                            break
+                    prices = selected_prices or {}
+                if not isinstance(prices, dict):
+                    prices = {}
+                rows.append(
+                    {
+                        **item,
+                        "provider": provider_id,
+                        "source_url": pricing_urls[0] if pricing_urls else None,
+                        "prices.input_mtok": prices.get("input_mtok"),
+                        "prices.output_mtok": prices.get("output_mtok"),
+                    }
+                )
+        return rows
+
+    if source_type == "openrouter" and isinstance(payload, dict):
+        rows = payload.get("data") if isinstance(payload.get("data"), list) else None
+        if rows is not None:
+            normalized = []
+            for item in rows:
+                if isinstance(item, dict):
+                    pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+                    merged = {**item, **{f"pricing.{key}": value for key, value in pricing.items()}}
+                    normalized.append(merged)
+            return normalized
+
+    if source_type == "litellm" and isinstance(payload, dict):
+        container = payload.get("model_prices") if isinstance(payload.get("model_prices"), dict) else payload
+        if isinstance(container, dict):
+            rows = []
+            for key, value in container.items():
+                if isinstance(value, dict):
+                    rows.append({"id": key, "model": key, **value})
+            return rows
+
+    if isinstance(payload, dict):
+        for key in ("models", "prices", "data", "items"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return [item for item in value if isinstance(item, dict)]
+            if isinstance(value, dict):
+                return [{"id": k, "model": k, **v} for k, v in value.items() if isinstance(v, dict)]
+        return [{"id": k, "model": k, **v} for k, v in payload.items() if isinstance(v, dict)]
+
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def pricing_model_candidates(row: dict[str, Any]) -> list[str]:
+    candidates = []
+    for name in ["model_id", "model", "id", "name", "slug", "source_model_id"]:
+        value = row.get(name)
+        if value:
+            candidates.extend(sorted(key_variants(value)))
+    return candidates
+
+
+def normalize_pricing_row(
+    source_type: str,
+    row: dict[str, Any],
+    *,
+    alias_map: dict[str, str],
+    captured_at: str,
+    source_url: str,
+    default_currency: str,
+    default_unit: str,
+) -> dict[str, Any]:
+    source_model_id = next((candidate for candidate in pricing_model_candidates(row) if candidate), "")
+    model_id = None
+    for candidate in pricing_model_candidates(row):
+        if candidate in alias_map:
+            model_id = alias_map[candidate]
+            break
+    if model_id is None:
+        openrouter_candidate = f"openrouter/{source_model_id}" if source_model_id else ""
+        if openrouter_candidate in alias_map:
+            model_id = alias_map[openrouter_candidate]
+
+    input_field_names = [
+        "input_price_per_million",
+        "prompt_price_per_million",
+        "input_per_million",
+        "prompt_per_million",
+        "input_cost_per_million",
+        "prompt_cost_per_million",
+        "input_usd_per_million",
+        "prompt_usd_per_million",
+        "input_cost_per_token",
+        "prompt_cost_per_token",
+        "pricing.prompt",
+        "prices.input_mtok",
+        "input_mtok",
+        "price_in",
+        "input",
+        "prompt",
+    ]
+    output_field_names = [
+        "output_price_per_million",
+        "completion_price_per_million",
+        "output_per_million",
+        "completion_per_million",
+        "output_cost_per_million",
+        "completion_cost_per_million",
+        "output_usd_per_million",
+        "completion_usd_per_million",
+        "output_cost_per_token",
+        "completion_cost_per_token",
+        "pricing.completion",
+        "prices.output_mtok",
+        "output_mtok",
+        "price_out",
+        "output",
+        "completion",
+    ]
+    regular_input_field_names = [
+        "regular_input_price_per_million",
+        "regular_prompt_price_per_million",
+        "regular_input_cost_per_token",
+        "regular_prompt_cost_per_token",
+        "regular_pricing.prompt",
+        "regular_price_in",
+    ]
+    regular_output_field_names = [
+        "regular_output_price_per_million",
+        "regular_completion_price_per_million",
+        "regular_output_cost_per_token",
+        "regular_completion_cost_per_token",
+        "regular_pricing.completion",
+        "regular_price_out",
+    ]
+
+    input_field = next((name for name in input_field_names if first_present(row, [name]) is not None), "")
+    output_field = next((name for name in output_field_names if first_present(row, [name]) is not None), "")
+    regular_input_field = next((name for name in regular_input_field_names if first_present(row, [name]) is not None), "")
+    regular_output_field = next((name for name in regular_output_field_names if first_present(row, [name]) is not None), "")
+
+    input_price = price_to_per_million(first_present(row, [input_field]), field_name=input_field, source_type=source_type, row=row) if input_field else None
+    output_price = price_to_per_million(first_present(row, [output_field]), field_name=output_field, source_type=source_type, row=row) if output_field else None
+    regular_input = price_to_per_million(first_present(row, [regular_input_field]), field_name=regular_input_field, source_type=source_type, row=row) if regular_input_field else None
+    regular_output = price_to_per_million(first_present(row, [regular_output_field]), field_name=regular_output_field, source_type=source_type, row=row) if regular_output_field else None
+
+    promo = bool(row.get("promo") or row.get("is_promo") or row.get("temporary") or row.get("temporary_promo"))
+    promo_end = first_present(row, ["promo_end", "promo_expires_at", "temporary_until", "free_until"])
+    if promo_end:
+        promo = True
+
+    status = str(row.get("status") or ("matched" if model_id else "unmatched"))
+    return {
+        "model_id": model_id,
+        "source_model_id": source_model_id,
+        "route": row.get("route") or row.get("id") or row.get("model"),
+        "provider": row.get("provider") or row.get("litellm_provider") or row.get("owned_by"),
+        "captured_at": str(row.get("captured_at") or captured_at),
+        "source_url": str(row.get("source_url") or source_url),
+        "currency": str(row.get("currency") or default_currency),
+        "unit": str(row.get("unit") or default_unit),
+        "input_price_per_million": input_price,
+        "output_price_per_million": output_price,
+        "promo": promo,
+        "promo_end": str(promo_end) if promo_end else None,
+        "regular_input_price_per_million": regular_input,
+        "regular_output_price_per_million": regular_output,
+        "status": status,
+        "notes": row.get("notes"),
+        "raw_json": json_dumps(row),
+    }
+
+
+def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT
+            pricing_snapshots.*,
+            pricing_sources.source_type,
+            pricing_sources.name AS source_name
+        FROM pricing_snapshots
+        JOIN pricing_sources ON pricing_sources.id = pricing_snapshots.source_id
+        WHERE pricing_snapshots.model_id = ?
+        ORDER BY pricing_snapshots.captured_at DESC, pricing_snapshots.id DESC
+        LIMIT 1
+        """,
+        (model_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return {
+        "source_type": row["source_type"],
+        "source_name": row["source_name"],
+        "source_model_id": row["source_model_id"],
+        "route": row["route"],
+        "captured_at": row["captured_at"],
+        "source_url": row["source_url"],
+        "currency": row["currency"],
+        "unit": row["unit"],
+        "input_price_per_million": row["input_price_per_million"],
+        "output_price_per_million": row["output_price_per_million"],
+        "promo": bool(row["promo"]),
+        "promo_end": row["promo_end"],
+        "regular_input_price_per_million": row["regular_input_price_per_million"],
+        "regular_output_price_per_million": row["regular_output_price_per_million"],
+        "status": row["status"],
+        "notes": row["notes"],
+    }
+
+
+def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> list[str]:
+    if not snapshot:
+        return [f"- `{model_name}` has no dated pricing snapshot yet; registry seed prices are only advisory priors."]
+    warnings = []
+    if snapshot.get("promo"):
+        promo_end = snapshot.get("promo_end") or "unknown"
+        warnings.append(f"- `{model_name}` pricing from `{snapshot.get('source_name')}` is marked promotional/temporary; recheck after `{promo_end}`.")
+        if snapshot.get("regular_input_price_per_million") is None or snapshot.get("regular_output_price_per_million") is None:
+            warnings.append(f"- `{model_name}` promotional snapshot does not include complete regular/post-promo prices.")
+    return warnings
+
+
 def secretref_available(provider: str, env_names: list[str], secret_paths: set[str]) -> bool:
     provider_hints = {
         "dashscope": ["dashscope", "qwen"],
@@ -1093,6 +1487,114 @@ def command_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_pricing_import(args: argparse.Namespace) -> int:
+    source_type = args.source_type
+    if source_type not in PRICING_SOURCE_TYPES:
+        raise ValueError(f"unsupported source type: {source_type}")
+    source_path = Path(args.file)
+    payload = load_json_value(source_path)
+    captured_at = args.captured_at or now()
+    source_name = args.name or source_path.stem or source_type
+    with connect(Path(args.db)) as conn:
+        alias_map = build_model_alias_map(conn)
+        rows = pricing_rows_from_payload(source_type, payload)
+        normalized = [
+            normalize_pricing_row(
+                source_type,
+                row,
+                alias_map=alias_map,
+                captured_at=captured_at,
+                source_url=args.source_url,
+                default_currency=args.currency,
+                default_unit=args.unit,
+            )
+            for row in rows
+        ]
+
+        imported: list[dict[str, Any]] = []
+        unmatched: list[str] = []
+        skipped: list[str] = []
+        source_id: int | None = None
+        if not args.dry_run:
+            cur = conn.execute(
+                """
+                INSERT INTO pricing_sources (source_type, name, source_url, captured_at, raw_path, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (source_type, source_name, args.source_url, captured_at, str(source_path), args.notes, now()),
+            )
+            source_id = int(cur.lastrowid)
+
+        for item in normalized:
+            source_model_id = str(item.get("source_model_id") or "")
+            if not item.get("model_id"):
+                unmatched.append(source_model_id or "<missing-model-id>")
+                continue
+            if item.get("input_price_per_million") is None and item.get("output_price_per_million") is None:
+                skipped.append(source_model_id or str(item["model_id"]))
+                continue
+            if not args.dry_run:
+                conn.execute(
+                    """
+                    INSERT INTO pricing_snapshots (
+                        model_id, source_id, source_model_id, route, provider, captured_at,
+                        source_url, currency, unit, input_price_per_million,
+                        output_price_per_million, promo, promo_end,
+                        regular_input_price_per_million, regular_output_price_per_million,
+                        status, notes, raw_json, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["model_id"],
+                        source_id,
+                        item["source_model_id"],
+                        item.get("route"),
+                        item.get("provider"),
+                        item["captured_at"],
+                        item["source_url"],
+                        item["currency"],
+                        item["unit"],
+                        item.get("input_price_per_million"),
+                        item.get("output_price_per_million"),
+                        1 if item.get("promo") else 0,
+                        item.get("promo_end"),
+                        item.get("regular_input_price_per_million"),
+                        item.get("regular_output_price_per_million"),
+                        item.get("status") or "matched",
+                        item.get("notes"),
+                        item.get("raw_json") or "{}",
+                        now(),
+                    ),
+                )
+            imported.append(
+                {
+                    "model_id": item["model_id"],
+                    "source_model_id": item["source_model_id"],
+                    "input_price_per_million": item.get("input_price_per_million"),
+                    "output_price_per_million": item.get("output_price_per_million"),
+                    "promo": bool(item.get("promo")),
+                    "promo_end": item.get("promo_end"),
+                }
+            )
+        if not args.dry_run:
+            conn.commit()
+
+    result = {
+        "source_type": source_type,
+        "source_url": args.source_url,
+        "captured_at": captured_at,
+        "dry_run": bool(args.dry_run),
+        "rows_seen": len(rows),
+        "imported": len(imported),
+        "unmatched": sorted(set(unmatched)),
+        "skipped_without_price": sorted(set(skipped)),
+        "snapshots": imported,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_recommend(args: argparse.Namespace) -> int:
     task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
     task_spec = load_json(task_path)
@@ -1102,6 +1604,9 @@ def command_recommend(args: argparse.Namespace) -> int:
         scored = []
         for row in fetch_models(conn):
             score, rationale = score_model(row, task_spec)
+            pricing = latest_pricing_snapshot(conn, row["id"])
+            rationale["pricing_snapshot"] = pricing
+            rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
             scored.append((score, row, rationale))
         scored.sort(key=lambda item: item[0], reverse=True)
 
@@ -1137,6 +1642,8 @@ def command_recommend(args: argparse.Namespace) -> int:
             "best_route": rationale["route_diagnostics"]["best_route"],
             "routes": rationale["route_diagnostics"]["routes"],
             "promo_warnings": rationale["route_diagnostics"]["promo_warnings"],
+            "pricing_snapshot": rationale.get("pricing_snapshot"),
+            "pricing_warnings": rationale.get("pricing_warnings", []),
             "rationale": {
                 "quality_prior": rationale["quality_prior"],
                 "cost_prior": rationale["cost_prior"],
@@ -1163,6 +1670,11 @@ def command_recommend(args: argparse.Namespace) -> int:
             "needs_key": [row["model_id"] for row in recommendations if row["route_readiness"] == "needs_key"],
             "needs_route": [row["model_id"] for row in recommendations if row["route_readiness"] == "needs_route"],
             "needs_route_discovery": [row["model_id"] for row in recommendations if row["route_readiness"] == "needs_route_discovery"],
+        },
+        "pricing": {
+            "snapshots_present": [row["model_id"] for row in recommendations if row.get("pricing_snapshot")],
+            "snapshots_missing": [row["model_id"] for row in recommendations if not row.get("pricing_snapshot")],
+            "used_as_fit_score_input": False,
         },
         "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
     }
@@ -1228,6 +1740,8 @@ def command_report(args: argparse.Namespace) -> int:
         "Needs Route Discovery": [],
     }
     promo_warnings: list[str] = []
+    pricing_lines: list[str] = []
+    missing_pricing: list[str] = []
     for row in rows:
         rationale = json.loads(row["rationale_json"])
         route_info = rationale.get("route_diagnostics") or {}
@@ -1244,6 +1758,30 @@ def command_report(args: argparse.Namespace) -> int:
             warning_route = warning.get("route") or row["canonical_name"]
             promo_end = warning.get("promo_end") or "unknown"
             promo_warnings.append(f"- `{warning_route}` promo/temporary pricing should be rechecked after `{promo_end}`.")
+        pricing = rationale.get("pricing_snapshot")
+        if pricing:
+            price_bits = []
+            if pricing.get("input_price_per_million") is not None:
+                price_bits.append(f"input {pricing['input_price_per_million']:.6g}")
+            if pricing.get("output_price_per_million") is not None:
+                price_bits.append(f"output {pricing['output_price_per_million']:.6g}")
+            if pricing.get("promo"):
+                price_bits.append("promo")
+            pricing_lines.append(
+                "- `{model}`: {prices} {currency}/{unit}, source `{source}` captured `{captured}` ({url})".format(
+                    model=row["canonical_name"],
+                    prices=", ".join(price_bits) if price_bits else "price unavailable",
+                    currency=pricing.get("currency") or "USD",
+                    unit=pricing.get("unit") or "1M tokens",
+                    source=pricing.get("source_name") or pricing.get("source_type") or "unknown",
+                    captured=pricing.get("captured_at") or "unknown",
+                    url=pricing.get("source_url") or "unknown",
+                )
+            )
+        else:
+            missing_pricing.append(row["canonical_name"])
+        for warning in rationale.get("pricing_warnings") or []:
+            promo_warnings.append(str(warning))
     lines.extend(
         [
             "",
@@ -1259,13 +1797,19 @@ def command_report(args: argparse.Namespace) -> int:
     if promo_warnings:
         lines.extend(["", "## Promotion / Price Warnings", ""])
         lines.extend(sorted(set(promo_warnings)))
+    lines.extend(["", "## Pricing Snapshot Coverage", ""])
+    if pricing_lines:
+        lines.extend(pricing_lines)
+    if missing_pricing:
+        lines.append("")
+        lines.append("- Missing dated pricing snapshots: " + ", ".join(missing_pricing))
     lines.extend(
         [
             "",
             "## Best Fit Ranking",
             "",
-            "| Rank | Model | Provider | Role | Score | Best route now | Credential | Main rationale |",
-            "|---:|---|---|---|---:|---|---|---|",
+            "| Rank | Model | Provider | Role | Score | Best route now | Pricing snapshot | Credential | Main rationale |",
+            "|---:|---|---|---|---:|---|---|---|---|",
         ]
     )
     for row in rows:
@@ -1278,6 +1822,14 @@ def command_report(args: argparse.Namespace) -> int:
             best_route_text = f"{best_route.get('layer')}: {best_route.get('route')} ({best_route.get('status')})"
         else:
             best_route_text = route_info.get("readiness", "unknown")
+        pricing = rationale.get("pricing_snapshot")
+        if pricing:
+            pricing_text = "{source} @ {captured}".format(
+                source=pricing.get("source_type") or pricing.get("source_name") or "snapshot",
+                captured=pricing.get("captured_at") or "unknown",
+            )
+        else:
+            pricing_text = "missing"
         hits = rationale.get("preferred_hits", [])
         missing = rationale.get("required_missing", [])
         parts = [
@@ -1296,13 +1848,14 @@ def command_report(args: argparse.Namespace) -> int:
         if note:
             parts.append(note)
         lines.append(
-            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{credential}` | {reason} |".format(
+            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{pricing}` | `{credential}` | {reason} |".format(
                 rank=row["rank"],
                 model=row["canonical_name"],
                 provider=row["provider"],
                 role=row["recommendation_role"],
                 score=float(row["score"]),
                 best_route=str(best_route_text).replace("|", "\\|"),
+                pricing=str(pricing_text).replace("|", "\\|"),
                 credential=credential,
                 reason="; ".join(parts).replace("|", "\\|"),
             )
@@ -1342,6 +1895,19 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p = sub.add_parser("doctor", help="show secret-safe readiness and missing-key diagnostics")
     doctor_p.add_argument("--pretty", action="store_true")
     doctor_p.set_defaults(func=command_doctor)
+
+    pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
+    pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))
+    pricing_p.add_argument("--file", required=True, help="JSON file exported from the source")
+    pricing_p.add_argument("--source-url", required=True, help="public source URL for attribution and freshness checks")
+    pricing_p.add_argument("--name", help="human-readable source snapshot name")
+    pricing_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    pricing_p.add_argument("--currency", default="USD")
+    pricing_p.add_argument("--unit", default="1M tokens")
+    pricing_p.add_argument("--notes", default="")
+    pricing_p.add_argument("--dry-run", action="store_true")
+    pricing_p.add_argument("--pretty", action="store_true")
+    pricing_p.set_defaults(func=command_pricing_import)
 
     recommend_p = sub.add_parser("recommend", help="score model profiles against a task spec")
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")
