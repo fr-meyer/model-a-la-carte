@@ -1,6 +1,6 @@
 id: pr-001-pricing-snapshots-and-sources
 title: Pricing snapshots and source imports
-status: implemented-local
+status: merged-to-dev
 scope:
   - add dated pricing source and snapshot tables
   - import structured pricing files from llm-prices, genai-prices, LiteLLM, OpenRouter, and official-provider shaped exports
@@ -22,3 +22,4 @@ evidence:
   - python3 -m unittest discover -s tests -v passed: 10 tests
   - scripts/model-carte init/doctor/recommend/report smoke passed
   - scripts/speculoos-loop validate passed with private-data scan
+  - GitHub PR #3 merged into dev and the remote feature branch was deleted

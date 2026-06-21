@@ -15,3 +15,5 @@ notes:
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
   - Host broker repo/project allowlists include model-a-la-carte for branch, PR, and ProjectV2 operations.
   - PR #1 was updated in Project #2 to status Done on 2026-06-20.
+  - PR #3 was merged into dev and updated in Project #2 to status Done on 2026-06-21.
+  - There is no active feature PR after the pricing snapshot task closeout.
