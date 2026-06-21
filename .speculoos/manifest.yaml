@@ -9,11 +9,12 @@ repository:
   base_branch: dev
   working_branch: null
 status:
-  phase: ready-for-next-task
+  phase: ready-for-release-automation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - No active Speculoos task; pricing snapshots PR #3 is merged into dev and its feature branch is deleted.
-    - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
+    - Release-readiness PR #5 is merged into dev; CI, unit tests, and no-key smoke checks passed.
+    - Mergeguez release support is still ChatIndex-specific; add a model-a-la-carte or generic release command before tagging v0.1.0.
+    - GitHub Project #2 is active, but repository-level Project linking is blocked by GitHub permissions for the current broker tokens.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -22,14 +23,14 @@ release_policy:
   integration_branch: dev
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
-  first_tag_status: wait-for-useful-feature-beyond-baseline
+  first_tag_status: ready-after-release-command
 validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
     result: 10 passed, 0 failed
   no_key_smoke:
-    status: planned
+    status: passed
     command: scripts/model-carte-smoke
 commit_identity:
   default_mode: human_approved_agent_assisted
@@ -53,7 +54,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
-    status: active
+    status: active-not-repository-linked
     number: 2
     url: https://github.com/users/fr-meyer/projects/2
     file: .speculoos/surfaces/github.yaml
