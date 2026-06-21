@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-001-pricing-snapshots-and-sources
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/pricing-snapshots-and-sources
+  working_branch: null
 status:
-  phase: feature-implementation
+  phase: ready-for-next-task
   pret_a_coder: satisfied-local
   blocker_summary:
-    - GitHub Project automation is live through the constrained Mergeguez project lane.
+    - No active Speculoos task; pricing snapshots PR #3 is merged into dev and its feature branch is deleted.
     - Vibe sidecar is a surface-fix objective, not required for local package bootstrap.
 release_policy:
   file: docs/release-policy.md
@@ -56,7 +56,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: active
+    status: no-active-pr
     base_branch: dev
   vibe_kanban:
     enabled: planned
