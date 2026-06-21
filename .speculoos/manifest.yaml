@@ -28,6 +28,9 @@ validation:
     status: passed
     command: python -m unittest discover -s tests
     result: 10 passed, 0 failed
+  no_key_smoke:
+    status: planned
+    command: scripts/model-carte-smoke
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only

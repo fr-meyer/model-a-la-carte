@@ -46,7 +46,7 @@ Use SemVer-style annotated Git tags:
 - `v0.MINOR.PATCH` for bugfixes, hardening, documentation that affects use, or release-process fixes.
 - `v1.0.0` only once the CLI/API, route policy, and evaluation workflow are stable enough for broader reuse.
 
-The first stable tag should wait until there is a useful feature beyond the package baseline, likely after the route smoke harness and basic CI are in place.
+The first stable tag should wait until there is a useful feature beyond the package baseline and basic CI plus the no-key smoke harness are in place.
 
 ## Release Evidence
 

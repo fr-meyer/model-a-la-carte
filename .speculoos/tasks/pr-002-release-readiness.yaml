@@ -1,0 +1,20 @@
+id: pr-002-release-readiness
+title: Release readiness baseline
+status: in-progress
+scope:
+  - add Apache-2.0 licensing for public release posture
+  - add GitHub Actions CI for supported Python versions
+  - add a no-key smoke script for local and CI validation
+  - document the release checklist
+  - bump the package version to 0.1.0
+out_of_scope:
+  - publishing the v0.1.0 GitHub Release
+  - adding Mergeguez release automation
+  - changing the GitHub default branch
+  - adding live provider smoke tests
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes without provider keys
+  - GitHub Actions CI runs the same no-key checks
+  - package metadata declares Apache-2.0 and version 0.1.0
