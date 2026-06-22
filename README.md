@@ -52,6 +52,7 @@ scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
 scripts/model-carte source-fetch --source huggingface-leaderboards --dry-run --pretty
 scripts/model-carte source-refresh --all --dry-run --pretty
+scripts/model-carte eval-plan --pretty
 ```
 
 The keyed adapters read only environment variables:
@@ -65,6 +66,15 @@ When a required key is absent, `source-fetch` returns a secret-safe `missing_key
 For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
 Use `source-doctor` before refreshing to inspect local snapshot freshness without making network requests. It reports latest snapshot paths, parsed capture age, stale/missing sources, missing-key blockers, and the Artificial Analysis same-day quota guard.
+
+Create and validate an offline eval template before any live model calls:
+
+```bash
+scripts/model-carte eval-plan --task paper-classification-v1 --pretty
+scripts/model-carte eval-validate --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl --pretty
+```
+
+The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before adding any model execution step.
 
 ## Current Scope
 
@@ -83,6 +93,7 @@ Use `source-doctor` before refreshing to inspect local snapshot freshness withou
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
+- Generate and validate a synthetic offline eval-plan template without provider calls.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
 
