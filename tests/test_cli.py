@@ -143,6 +143,43 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("local_litellm_alias", {route["layer"] for route in qwen["routes"]})
         self.assertFalse(any(str(route["layer"]).endswith("_env") for route in qwen["routes"]))
 
+    def test_route_health_reports_litellm_alias_wiring(self) -> None:
+        self.run_cli("init")
+        litellm_config = self.root / "litellm.yaml"
+        litellm_config.write_text(
+            """
+model_list:
+  - model_name: openkb-qwen
+    litellm_params:
+      model: dashscope/qwen3.7-max
+""".lstrip(),
+            encoding="utf-8",
+        )
+        openclaw_config = self.root / "openclaw.json"
+        openclaw_config.write_text(json.dumps({"models": {"litellm/openkb-qwen": {"enabled": True}}}), encoding="utf-8")
+        secrets = self.root / "missing-secrets.json"
+        data = json.loads(
+            self.run_cli(
+                "route-health",
+                "--model",
+                "qwen3-7-max",
+                "--litellm-config",
+                str(litellm_config),
+                "--openclaw-config",
+                str(openclaw_config),
+                "--openclaw-secrets",
+                str(secrets),
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["route_groups"]["runnable_now"], ["qwen3-7-max"])
+        self.assertIn("openkb-qwen", data["litellm"]["configured_aliases"])
+        self.assertIn("litellm/openkb-qwen", data["litellm"]["openclaw_model_refs"])
+        qwen = data["models_detail"][0]
+        self.assertEqual(qwen["best_route"]["layer"], "local_litellm_alias")
+        self.assertEqual(qwen["best_route"]["action"], "use_litellm_alias")
+
     def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
         data = json.loads(
             self.run_cli(

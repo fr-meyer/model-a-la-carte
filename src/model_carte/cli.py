@@ -1503,11 +1503,17 @@ def route_signal(
     return RouteSignal(False, "unknown", "unknown_layer", "fix_route_layer_metadata", f"unknown route layer: {layer or 'empty'}")
 
 
-def route_diagnostics(row: sqlite3.Row) -> dict[str, Any]:
+def route_diagnostics(
+    row: sqlite3.Row,
+    *,
+    litellm_aliases: set[str] | None = None,
+    openclaw_litellm_refs: set[str] | None = None,
+    secret_paths: set[str] | None = None,
+) -> dict[str, Any]:
     routes = safe_routes_from_row(row)
-    litellm_aliases = set(read_litellm_model_aliases())
-    openclaw_litellm_refs = set(read_openclaw_litellm_refs())
-    secret_paths = private_secret_key_paths(OPENCLAW_SECRETS)
+    litellm_aliases = litellm_aliases if litellm_aliases is not None else set(read_litellm_model_aliases())
+    openclaw_litellm_refs = openclaw_litellm_refs if openclaw_litellm_refs is not None else set(read_openclaw_litellm_refs())
+    secret_paths = secret_paths if secret_paths is not None else private_secret_key_paths(OPENCLAW_SECRETS)
     details = []
     best: dict[str, Any] | None = None
 
@@ -2514,6 +2520,72 @@ def command_doctor(args: argparse.Namespace) -> int:
             "needs_route": [row["id"] for row in rows if row["route_readiness"] == "needs_route"],
             "needs_route_discovery": [row["id"] for row in rows if row["route_readiness"] == "needs_route_discovery"],
         },
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_route_health(args: argparse.Namespace) -> int:
+    litellm_config = Path(args.litellm_config) if args.litellm_config else LITELLM_CONFIG
+    openclaw_config = Path(args.openclaw_config) if args.openclaw_config else OPENCLAW_CONFIG
+    openclaw_secrets = Path(args.openclaw_secrets) if args.openclaw_secrets else OPENCLAW_SECRETS
+    litellm_aliases = set(read_litellm_model_aliases(litellm_config))
+    openclaw_litellm_refs = set(read_openclaw_litellm_refs(openclaw_config))
+    secret_paths = private_secret_key_paths(openclaw_secrets)
+    wanted_models = set(args.model or [])
+    wanted_layer = args.layer
+
+    with connect(Path(args.db)) as conn:
+        models = fetch_models(conn)
+
+    rows = []
+    action_summary: dict[str, int] = {}
+    for row in models:
+        if wanted_models and row["id"] not in wanted_models:
+            continue
+        diagnostics = route_diagnostics(
+            row,
+            litellm_aliases=litellm_aliases,
+            openclaw_litellm_refs=openclaw_litellm_refs,
+            secret_paths=secret_paths,
+        )
+        routes = diagnostics["routes"]
+        if wanted_layer:
+            routes = [route for route in routes if route.get("layer") == wanted_layer]
+        for route in routes:
+            action = str(route.get("action") or "unknown")
+            action_summary[action] = action_summary.get(action, 0) + 1
+        rows.append(
+            {
+                "id": row["id"],
+                "name": row["canonical_name"],
+                "provider": row["provider"],
+                "role": row["role"],
+                "route_readiness": diagnostics["readiness"],
+                "best_route": diagnostics["best_route"],
+                "routes": routes,
+                "promo_warnings": diagnostics["promo_warnings"],
+            }
+        )
+
+    output = {
+        "secret_safe": True,
+        "models": len(rows),
+        "litellm": {
+            "config_path_provided": bool(args.litellm_config),
+            "configured_aliases": sorted(litellm_aliases),
+            "openclaw_model_refs": sorted(openclaw_litellm_refs),
+            "secretref_hint": any("litellm" in path.lower() for path in secret_paths),
+            "used_as_fit_score_input": False,
+        },
+        "route_groups": {
+            "runnable_now": [row["id"] for row in rows if row["route_readiness"] == "runnable_now"],
+            "needs_key": [row["id"] for row in rows if row["route_readiness"] == "needs_key"],
+            "needs_route": [row["id"] for row in rows if row["route_readiness"] == "needs_route"],
+            "needs_route_discovery": [row["id"] for row in rows if row["route_readiness"] == "needs_route_discovery"],
+        },
+        "action_summary": dict(sorted(action_summary.items())),
+        "models_detail": rows,
     }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
@@ -3736,6 +3808,15 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p = sub.add_parser("doctor", help="show secret-safe readiness and missing-key diagnostics")
     doctor_p.add_argument("--pretty", action="store_true")
     doctor_p.set_defaults(func=command_doctor)
+
+    route_health_p = sub.add_parser("route-health", help="show route readiness and LiteLLM alias wiring")
+    route_health_p.add_argument("--model", action="append", help="limit output to one model id; repeatable")
+    route_health_p.add_argument("--layer", choices=sorted(ROUTE_LAYER_PRIORITY), help="limit route details to one route layer")
+    route_health_p.add_argument("--litellm-config", help="LiteLLM config path override for validation")
+    route_health_p.add_argument("--openclaw-config", help="OpenClaw config path override for validation")
+    route_health_p.add_argument("--openclaw-secrets", help="OpenClaw secrets path override for validation")
+    route_health_p.add_argument("--pretty", action="store_true")
+    route_health_p.set_defaults(func=command_route_health)
 
     source_status_p = sub.add_parser("source-status", help="show secret-safe source adapter and key readiness")
     source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")

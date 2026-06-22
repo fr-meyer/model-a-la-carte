@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-016-provider-smoke-probes
+canonical_task: pr-017-route-health-litellm
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/provider-smoke-probes
+  working_branch: feat/route-health-litellm
 status:
   phase: implementation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-016 provider smoke probes are active on a feature branch.
+    - PR-017 route health and LiteLLM integration diagnostics are active on a feature branch.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -27,7 +27,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 27 passed, 0 failed
+    result: 31 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke

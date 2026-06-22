@@ -26,6 +26,8 @@ The first import layer is offline and file-based. Supported source families are 
 
 `provider-smoke` is the non-writing provider reachability lane. In default mode it reports key/header readiness without network calls. With `--live`, it performs metadata endpoint probes and reports only status, row counts, and safe response headers. It never writes source snapshots or prints credential values.
 
+`route-health` is the non-writing route-readiness lane. It reads local route metadata, optional LiteLLM alias configuration, OpenClaw model refs, and SecretRef path hints to group models into runnable, missing-key, missing-route, and route-discovery states. It reports route names, alias names, env-var names, and action hints only. LiteLLM/OpenClaw wiring is diagnostic evidence and is not used as fit-score input.
+
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
 
 Recommendation scoring is controlled by the task spec weights plus optional per-run CLI overrides. `recommend --score-profile`, repeated `--weight key=value`, and max price constraint overrides alter only the recorded advisory run. They do not change live routing defaults or provider credentials, and reports render the normalized score policy for auditability.
@@ -43,6 +45,8 @@ Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation
 Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates, `eval-validate` checks JSONL shape, and `eval-run` invokes a local evaluator command once per case with the case JSON on stdin. These commands do not call providers themselves. `eval-run` filters key-like environment variables by default and writes per-case stdout/stderr only to ignored local artifacts. Real task cases and outputs should be sanitized local artifacts unless a fixture is deliberately safe for Git.
 
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
+
+Route-health reports may read local OpenClaw and LiteLLM config files to verify alias wiring, but they must remain advisory and secret-safe. They can say that an alias or model ref exists; they cannot print credential values, mutate config, or update live routing defaults.
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.
 
