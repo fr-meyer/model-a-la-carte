@@ -218,6 +218,40 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "notes": "Cheap challenger with good broad benchmark signal; direct key missing.",
     },
     {
+        "id": "mistral-medium-3-5",
+        "canonical_name": "Mistral Medium 3.5",
+        "provider": "mistral",
+        "route": "mistral/mistral-medium-3.5",
+        "role": "balanced_reader",
+        "status": "available_if_key",
+        "context_tokens": 131_072,
+        "input_price_per_million": 0.4,
+        "output_price_per_million": 2.0,
+        "quality_prior": 80,
+        "speed_prior": 70,
+        "cost_prior": 82,
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "low_cost"],
+        "credential_env": ["MISTRAL_API_KEY"],
+        "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
+    },
+    {
+        "id": "kimi-k2-6",
+        "canonical_name": "Kimi K2.6",
+        "provider": "moonshot",
+        "route": "moonshot/kimi-k2.6",
+        "role": "frontier_reader",
+        "status": "available_if_key",
+        "context_tokens": 1_000_000,
+        "input_price_per_million": 0.6,
+        "output_price_per_million": 2.5,
+        "quality_prior": 84,
+        "speed_prior": 58,
+        "cost_prior": 78,
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning"],
+        "credential_env": ["MOONSHOT_API_KEY", "KIMI_API_KEY"],
+        "notes": "Moonshot Kimi profile added for benchmark/pricing source matching; direct route remains unverified.",
+    },
+    {
         "id": "nex-n2-pro-openrouter",
         "canonical_name": "Nex-N2-Pro",
         "provider": "openrouter",
@@ -492,6 +526,38 @@ PROFILE_ENV_FIELDS = {
     "OPENROUTER_API_KEY": "openrouter_api_key",
     "AA_API_KEY": "aa_api_key",
     "HF_TOKEN": "hf_token",
+}
+MODEL_ALIAS_SEEDS = {
+    "claude-opus-4-8-max": [
+        "anthropic/claude-4.8-opus",
+        "anthropic/claude-4-8-opus",
+        "anthropic/claude-opus-4.8",
+        "anthropic/claude-opus-4-8",
+    ],
+    "claude-sonnet-4-6-max": [
+        "anthropic/claude-4.6-sonnet",
+        "anthropic/claude-4-6-sonnet",
+        "anthropic/claude-sonnet-4.6",
+        "anthropic/claude-sonnet-4-6",
+    ],
+    "deepseek-v4-flash-max": ["deepseek/deepseek-v4-flash"],
+    "deepseek-v4-pro-max": ["deepseek/deepseek-v4-pro"],
+    "gemini-3-5-flash": [
+        "google/gemini-3.5-flash",
+        "google/gemini-3-5-flash",
+        "gemini-3-5-flash-high",
+    ],
+    "glm-5-2-max": ["z-ai/glm-5-2", "zai/glm-5-2", "glm-5-2"],
+    "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5-5"],
+    "kimi-k2-6": ["moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2-6"],
+    "minimax-m3": ["minimax/minimax-m3"],
+    "mistral-medium-3-5": [
+        "mistralai/mistral-medium-3.5",
+        "mistralai/mistral-medium-3-5",
+        "mistral-medium-3-5",
+    ],
+    "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
+    "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
 }
 
 
@@ -885,6 +951,26 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
                 "notes": "Aggregator route candidate; direct Xiaomi route remains the primary provider route if MIMO_API_KEY is added.",
             }
         )
+    elif model_id == "mistral-medium-3-5":
+        routes.append(
+            {
+                "layer": "openrouter",
+                "route": "openrouter/mistralai/mistral-medium-3.5",
+                "credential_env": ["OPENROUTER_API_KEY"],
+                "status": "available_if_key",
+                "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+            }
+        )
+    elif model_id == "kimi-k2-6":
+        routes.append(
+            {
+                "layer": "openrouter",
+                "route": "openrouter/moonshotai/kimi-k2.6",
+                "credential_env": ["OPENROUTER_API_KEY"],
+                "status": "available_if_key",
+                "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+            }
+        )
 
     return routes
 
@@ -1172,7 +1258,24 @@ def key_variants(value: Any) -> set[str]:
 def model_match_keys(row: sqlite3.Row) -> set[str]:
     keys = {clean_key(row["id"]), clean_key(row["canonical_name"]), clean_key(row["route"])}
     route = clean_key(row["route"])
-    for prefix in ("openrouter/", "google/", "dashscope/", "anthropic/", "openai/", "deepseek/", "minimax/", "xiaomi/", "zai/"):
+    provider_prefixes = (
+        "openrouter/",
+        "google/",
+        "dashscope/",
+        "anthropic/",
+        "openai/",
+        "deepseek/",
+        "minimax/",
+        "mistral/",
+        "mistralai/",
+        "moonshot/",
+        "moonshotai/",
+        "qwen/",
+        "xiaomi/",
+        "z-ai/",
+        "zai/",
+    )
+    for prefix in provider_prefixes:
         if route.startswith(prefix):
             keys.add(route.removeprefix(prefix))
     for route_info in safe_routes_from_row(row):
@@ -1182,14 +1285,23 @@ def model_match_keys(row: sqlite3.Row) -> set[str]:
             keys.add(route_id)
             if route_id.startswith("openrouter/"):
                 keys.add(route_id.removeprefix("openrouter/"))
+            for prefix in provider_prefixes:
+                if route_id.startswith(prefix):
+                    keys.add(route_id.removeprefix(prefix))
             if route_id.startswith("litellm/"):
                 keys.add(route_id.removeprefix("litellm/"))
         if alias:
             keys.add(alias)
             keys.add(f"litellm/{alias}")
+    for alias in MODEL_ALIAS_SEEDS.get(str(row["id"]), []):
+        keys.add(clean_key(alias))
     expanded: set[str] = set()
     for key in keys:
         expanded.update(key_variants(key))
+        stripped = strip_date_suffix(key)
+        expanded.update(key_variants(stripped))
+        if "/" in stripped:
+            expanded.update(key_variants(stripped.split("/", 1)[1]))
     return {key for key in expanded if key}
 
 

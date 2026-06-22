@@ -71,12 +71,12 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 14)
+        self.assertEqual(result["seeded_models"], 16)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 14)
+        self.assertEqual(model_count, 16)
         self.assertEqual(task_count, 1)
 
     def test_recommend_records_ranked_rows(self) -> None:
@@ -96,7 +96,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 14)
+        self.assertEqual(doctor["models"], 16)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -255,7 +255,7 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_recommend_exposes_task_profile_issues(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "14").stdout)
+        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20").stdout)
         qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
@@ -271,13 +271,13 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_route_readiness_does_not_change_fit_rank(self) -> None:
         self.run_cli("init")
-        without_keys = json.loads(self.run_cli("recommend", "--pretty", "--limit", "14", "--no-record").stdout)
+        without_keys = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20", "--no-record").stdout)
         with_keys = json.loads(
             self.run_cli(
                 "recommend",
                 "--pretty",
                 "--limit",
-                "14",
+                "20",
                 "--no-record",
                 env={
                     "GEMINI_API_KEY": "fake-gemini-key",
@@ -516,6 +516,55 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(rows[0][0], "gpt-5-5-high")
         self.assertEqual(rows[0][1], "openrouter:artificial-analysis")
         self.assertEqual(rows[0][4], "https://openrouter.ai/api/v1/benchmarks")
+
+    def test_benchmark_import_matches_source_alias_variants(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "model_permaslug": "anthropic/claude-4.8-opus-20260528",
+                            "display_name": "Claude Opus 4.8",
+                            "intelligence_index": 60.0,
+                        },
+                        {
+                            "model_permaslug": "qwen/qwen3.7-max-20260520",
+                            "display_name": "Qwen3.7 Max",
+                            "intelligence_index": 55.0,
+                        },
+                        {
+                            "model_permaslug": "mistralai/mistral-medium-3.5-20260430",
+                            "display_name": "Mistral Medium 3.5",
+                            "intelligence_index": 50.0,
+                        },
+                        {
+                            "model_permaslug": "moonshotai/kimi-k2.6-20260420",
+                            "display_name": "Kimi K2.6",
+                            "intelligence_index": 57.0,
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 4)
+        self.assertEqual(
+            result["matched_models"],
+            ["claude-opus-4-8-max", "kimi-k2-6", "mistral-medium-3-5", "qwen3-7-max"],
+        )
 
     def test_benchmark_import_artificial_analysis_records_eval_and_performance(self) -> None:
         self.run_cli("init")
