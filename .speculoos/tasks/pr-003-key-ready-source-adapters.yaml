@@ -1,6 +1,6 @@
 id: pr-003-key-ready-source-adapters
 title: Key-ready source adapters
-status: ready-for-pr
+status: merged-to-dev
 scope:
   - add secret-safe source readiness diagnostics for OpenRouter, Artificial Analysis, and Hugging Face
   - add dry-run and live raw snapshot fetching for configured JSON source APIs
@@ -25,3 +25,5 @@ evidence:
   - source-status --pretty reported OpenRouter and Artificial Analysis as missing_key without printing secret values
   - source-fetch --source openrouter-benchmarks --dry-run --pretty returned missing_key with exit code 0
   - source-fetch --source huggingface-leaderboards --pretty wrote a public 34-row snapshot to /tmp/model-carte-source-check
+  - GitHub PR #10 merged into dev at 3cbc01abe073a46906f56d3fff76ba7ae4abe2ed and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #10 was moved to Done
