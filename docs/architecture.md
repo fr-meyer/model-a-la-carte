@@ -24,6 +24,8 @@ The first import layer is offline and file-based. Supported source families are 
 
 `source-fetch` adds a narrow live snapshot lane for sources that expose JSON APIs. It stores raw source responses under `.model-carte/sources/` and leaves normalization to explicit follow-up commands such as `pricing-import`. This keeps live network access, raw evidence capture, and registry mutation as separate steps.
 
+`provider-smoke` is the non-writing provider reachability lane. In default mode it reports key/header readiness without network calls. With `--live`, it performs metadata endpoint probes and reports only status, row counts, and safe response headers. It never writes source snapshots or prints credential values.
+
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
 
 Recommendation scoring is controlled by the task spec weights plus optional per-run CLI overrides. `recommend --score-profile`, repeated `--weight key=value`, and max price constraint overrides alter only the recorded advisory run. They do not change live routing defaults or provider credentials, and reports render the normalized score policy for auditability.

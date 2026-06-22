@@ -1,0 +1,29 @@
+id: pr-016-provider-smoke-probes
+title: Provider smoke probes
+status: in-progress
+scope:
+  - add a provider-smoke CLI command for source/provider endpoint readiness checks
+  - keep provider-smoke dry-run/no-network by default
+  - allow explicit --live metadata endpoint probes without writing source payloads
+  - load the OpenClaw model-carte private profile without printing credential values
+  - include provider-smoke in no-key smoke coverage and documentation
+out_of_scope:
+  - model inference calls
+  - paid benchmark/API calls beyond configured metadata endpoints
+  - storing raw provider payloads from smoke probes
+  - changing live routing defaults
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - provider-smoke dry-run reports missing keys with exit code 0
+  - provider-smoke can load the model-carte profile without printing key values
+  - provider-smoke --live reports endpoint status without writing snapshots
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 30 tests
+  - scripts/model-carte-smoke passed
+  - scripts/model-carte provider-smoke --all --live --pretty passed without writing artifacts
+  - live provider-smoke rows_seen retained locally for validation only: Artificial Analysis 200, Hugging Face 34, OpenRouter benchmarks 61, OpenRouter models 340
+  - Artificial Analysis free-tier response headers were secret-safe and showed remaining quota 98 after the live probe
+  - speculoos-loop validate --repo . --task pr-016-provider-smoke-probes --json passed with only expected dirty-worktree warning before commit

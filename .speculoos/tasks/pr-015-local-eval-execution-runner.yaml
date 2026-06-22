@@ -1,6 +1,6 @@
 id: pr-015-local-eval-execution-runner
 title: Local eval execution runner
-status: in-progress
+status: merged-to-dev
 scope:
   - add an eval-run CLI command that executes a local evaluator once per JSONL eval case
   - pass the complete case JSON object on stdin to each evaluator invocation
@@ -23,3 +23,6 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 28 tests
   - scripts/model-carte-smoke passed
   - speculoos-loop validate --repo . --task pr-015-local-eval-execution-runner --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #26 merged into dev at d3d1aa31780433e3bd61eb8b4af618895bc946e0 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #26 on run 27947660458
+  - GitHub Project #2 item for PR #26 was moved to Done
