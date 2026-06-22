@@ -1,0 +1,23 @@
+id: pr-008-report-quality-sections
+title: Report quality sections
+status: in-progress
+scope:
+  - add a Recommendation Brief to Markdown reports before the detailed evidence tables
+  - derive first-test, budget, premium judge, open-weight, and evidence-gap sections from stored recommendation rationale
+  - keep scoring, registry schema, and route readiness unchanged
+out_of_scope:
+  - changing recommendation scores
+  - adding local task eval execution
+  - fetching live source data
+  - changing live OpenClaw routing defaults
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - reports contain Recommendation Brief sections for Try First, budget candidates, premium judges, open-weight watchlist, and evidence gaps
+  - report output remains secret-safe
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 21 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-008-report-quality-sections --json passed with only expected dirty-worktree warning before commit
