@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-006-model-alias-expansion
+canonical_task: pr-007-recommendation-report-benchmarks
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/model-alias-expansion
+  working_branch: feat/recommendation-report-benchmarks
 status:
   phase: active-pr
   pret_a_coder: satisfied-local
@@ -16,7 +16,8 @@ status:
     - Key-ready source adapters are merged into dev via PR #10.
     - Benchmark normalization merged via PR #12.
     - Source refresh/profile loading merged via PR #13.
-    - Model alias expansion is in progress on a feature branch.
+    - Model alias expansion merged via PR #14.
+    - Recommendation reports are being extended with normalized benchmark evidence.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev

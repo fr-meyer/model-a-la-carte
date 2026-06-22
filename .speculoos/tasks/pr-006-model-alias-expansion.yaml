@@ -1,6 +1,6 @@
 id: pr-006-model-alias-expansion
 title: Model alias expansion
-status: in-progress
+status: merged-to-dev
 scope:
   - add explicit source aliases for tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, MiniMax, Mistral, and Kimi model families
   - add Mistral Medium 3.5 and Kimi K2.6 seed profiles for source matching
@@ -22,3 +22,5 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 21 tests
   - scripts/model-carte-smoke passed
   - scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-006-model-alias-expansion --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #14 merged into dev at 04d44a686fde5bf1e751a128f429f0785b1d0298 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #14 was moved to Done

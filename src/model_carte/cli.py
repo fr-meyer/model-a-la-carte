@@ -1745,6 +1745,62 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
     }
 
 
+def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dict[str, Any]]:
+    rows = list(
+        conn.execute(
+            """
+            SELECT *
+            FROM benchmark_scores
+            WHERE model_id = ?
+            ORDER BY extracted_at DESC, id DESC
+            """,
+            (model_id,),
+        )
+    )
+    latest: dict[tuple[str, str], sqlite3.Row] = {}
+    for row in rows:
+        key = (row["benchmark"], row["metric"])
+        if key not in latest:
+            latest[key] = row
+    return [
+        {
+            "benchmark": row["benchmark"],
+            "metric": row["metric"],
+            "score": row["score"],
+            "rank": row["rank"],
+            "url": row["url"],
+            "extracted_at": row["extracted_at"],
+            "notes": row["notes"],
+        }
+        for row in latest.values()
+    ]
+
+
+def benchmark_summary(scores: list[dict[str, Any]]) -> str:
+    if not scores:
+        return "missing"
+    priority = [
+        "intelligence_index",
+        "artificial_analysis_intelligence_index",
+        "coding_index",
+        "artificial_analysis_coding_index",
+        "agentic_index",
+        "artificial_analysis_agentic_index",
+        "median_output_tokens_per_second",
+    ]
+    by_metric = {row["metric"]: row for row in scores}
+    parts = []
+    for metric in priority:
+        row = by_metric.get(metric)
+        if row and row.get("score") is not None:
+            parts.append(f"{metric} {float(row['score']):.3g}")
+    if not parts:
+        for row in scores[:3]:
+            if row.get("score") is not None:
+                parts.append(f"{row['metric']} {float(row['score']):.3g}")
+    return ", ".join(parts) if parts else "present"
+
+
 def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> list[str]:
     if not snapshot:
         return [f"- `{model_name}` has no dated pricing snapshot yet; registry seed prices are only advisory priors."]
@@ -2430,8 +2486,11 @@ def command_recommend(args: argparse.Namespace) -> int:
         for row in fetch_models(conn):
             score, rationale = score_model(row, task_spec)
             pricing = latest_pricing_snapshot(conn, row["id"])
+            benchmark_scores = latest_benchmark_scores(conn, row["id"])
             rationale["pricing_snapshot"] = pricing
             rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
+            rationale["benchmark_scores"] = benchmark_scores
+            rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
             scored.append((score, row, rationale))
         scored.sort(key=lambda item: item[0], reverse=True)
 
@@ -2469,6 +2528,8 @@ def command_recommend(args: argparse.Namespace) -> int:
             "promo_warnings": rationale["route_diagnostics"]["promo_warnings"],
             "pricing_snapshot": rationale.get("pricing_snapshot"),
             "pricing_warnings": rationale.get("pricing_warnings", []),
+            "benchmark_scores": rationale.get("benchmark_scores", []),
+            "benchmark_summary": rationale.get("benchmark_summary", "missing"),
             "rationale": {
                 "quality_prior": rationale["quality_prior"],
                 "cost_prior": rationale["cost_prior"],
@@ -2501,6 +2562,11 @@ def command_recommend(args: argparse.Namespace) -> int:
             "snapshots_missing": [row["model_id"] for row in recommendations if not row.get("pricing_snapshot")],
             "used_as_fit_score_input": False,
         },
+        "benchmarks": {
+            "scores_present": [row["model_id"] for row in recommendations if row.get("benchmark_scores")],
+            "scores_missing": [row["model_id"] for row in recommendations if not row.get("benchmark_scores")],
+            "used_as_fit_score_input": False,
+        },
         "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
     }
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
@@ -2511,13 +2577,21 @@ def command_report(args: argparse.Namespace) -> int:
     db_path = Path(args.db)
     root = Path(args.root)
     with connect(db_path) as conn:
-        run_id = args.run_id
+        run_id = args.run_id or args.target
         if not run_id:
             row = conn.execute("SELECT id FROM runs ORDER BY created_at DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("no runs recorded yet")
             run_id = row["id"]
         run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if run is None and args.target and not args.run_id:
+            row = conn.execute(
+                "SELECT id FROM runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+                (args.target,),
+            ).fetchone()
+            if row is not None:
+                run_id = row["id"]
+                run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None:
             raise ValueError(f"run not found: {run_id}")
         task = conn.execute("SELECT * FROM tasks WHERE id = ?", (run["task_id"],)).fetchone()
@@ -2567,6 +2641,8 @@ def command_report(args: argparse.Namespace) -> int:
     promo_warnings: list[str] = []
     pricing_lines: list[str] = []
     missing_pricing: list[str] = []
+    benchmark_lines: list[str] = []
+    missing_benchmarks: list[str] = []
     for row in rows:
         rationale = json.loads(row["rationale_json"])
         route_info = rationale.get("route_diagnostics") or {}
@@ -2607,6 +2683,11 @@ def command_report(args: argparse.Namespace) -> int:
             missing_pricing.append(row["canonical_name"])
         for warning in rationale.get("pricing_warnings") or []:
             promo_warnings.append(str(warning))
+        benchmark_scores = rationale.get("benchmark_scores") or []
+        if benchmark_scores:
+            benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
+        else:
+            missing_benchmarks.append(row["canonical_name"])
     lines.extend(
         [
             "",
@@ -2628,13 +2709,19 @@ def command_report(args: argparse.Namespace) -> int:
     if missing_pricing:
         lines.append("")
         lines.append("- Missing dated pricing snapshots: " + ", ".join(missing_pricing))
+    lines.extend(["", "## Benchmark Evidence", ""])
+    if benchmark_lines:
+        lines.extend(benchmark_lines)
+    if missing_benchmarks:
+        lines.append("")
+        lines.append("- Missing normalized benchmark scores: " + ", ".join(missing_benchmarks))
     lines.extend(
         [
             "",
             "## Best Fit Ranking",
             "",
-            "| Rank | Model | Provider | Role | Score | Best route now | Pricing snapshot | Credential | Main rationale |",
-            "|---:|---|---|---|---:|---|---|---|---|",
+            "| Rank | Model | Provider | Role | Score | Best route now | Pricing snapshot | Benchmark evidence | Credential | Main rationale |",
+            "|---:|---|---|---|---:|---|---|---|---|---|",
         ]
     )
     for row in rows:
@@ -2655,6 +2742,7 @@ def command_report(args: argparse.Namespace) -> int:
             )
         else:
             pricing_text = "missing"
+        benchmark_text = benchmark_summary(rationale.get("benchmark_scores") or [])
         hits = rationale.get("preferred_hits", [])
         missing = rationale.get("required_missing", [])
         parts = [
@@ -2673,7 +2761,7 @@ def command_report(args: argparse.Namespace) -> int:
         if note:
             parts.append(note)
         lines.append(
-            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{pricing}` | `{credential}` | {reason} |".format(
+            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{pricing}` | `{benchmark}` | `{credential}` | {reason} |".format(
                 rank=row["rank"],
                 model=row["canonical_name"],
                 provider=row["provider"],
@@ -2681,6 +2769,7 @@ def command_report(args: argparse.Namespace) -> int:
                 score=float(row["score"]),
                 best_route=str(best_route_text).replace("|", "\\|"),
                 pricing=str(pricing_text).replace("|", "\\|"),
+                benchmark=str(benchmark_text).replace("|", "\\|"),
                 credential=credential,
                 reason="; ".join(parts).replace("|", "\\|"),
             )
@@ -2782,6 +2871,7 @@ def build_parser() -> argparse.ArgumentParser:
     recommend_p.set_defaults(func=command_recommend)
 
     report_p = sub.add_parser("report", help="render a recorded recommendation run to Markdown")
+    report_p.add_argument("target", nargs="?", help="run ID or task ID; defaults to latest run")
     report_p.add_argument("--run-id", help="run ID; defaults to latest run")
     report_p.add_argument("--output-dir", help="report directory; defaults to <root>/reports")
     report_p.add_argument("--output", help="explicit output Markdown path")
