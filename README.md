@@ -10,6 +10,7 @@ The current package is an advisory CLI. It does not change live OpenClaw default
 scripts/model-carte init
 scripts/model-carte task-profiles --pretty
 scripts/model-carte doctor --pretty
+scripts/model-carte route-health --pretty
 scripts/model-carte recommend --pretty
 scripts/model-carte recommend --task coding-v1 --pretty
 scripts/model-carte report paper-classification-v1
@@ -45,10 +46,11 @@ scripts/model-carte benchmark-import \
 
 Supported benchmark source families are `openrouter-benchmarks` and `artificial-analysis-language-models`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
 
-Check live source readiness without printing key values:
+Check route and source readiness without printing key values:
 
 ```bash
 scripts/model-carte source-status --pretty
+scripts/model-carte route-health --pretty
 scripts/model-carte provider-smoke --all --pretty
 scripts/model-carte provider-smoke --all --live --pretty
 scripts/model-carte source-doctor --pretty
@@ -69,6 +71,8 @@ The keyed adapters read only environment variables:
 When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence, and benchmark snapshots can be imported into benchmark score evidence, with the `next_commands` value printed by `source-fetch`.
 
 Use `provider-smoke` before source refreshes or live eval work to check endpoint/key readiness without writing snapshots. By default it is a no-network readiness probe. Add `--live` to perform metadata endpoint probes; the command reports row counts and rate-limit headers but does not store response payloads.
+
+Use `route-health` before live eval work to inspect model route readiness and LiteLLM/OpenClaw alias wiring. It reports runnable groups, missing-key groups, route-discovery gaps, and action hints without printing credential values. LiteLLM alias presence is diagnostic only and is not used as recommendation fit-score input.
 
 For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 

@@ -1,6 +1,6 @@
 id: pr-016-provider-smoke-probes
 title: Provider smoke probes
-status: in-progress
+status: merged-to-dev
 scope:
   - add a provider-smoke CLI command for source/provider endpoint readiness checks
   - keep provider-smoke dry-run/no-network by default
@@ -27,3 +27,6 @@ evidence:
   - live provider-smoke rows_seen retained locally for validation only: Artificial Analysis 200, Hugging Face 34, OpenRouter benchmarks 61, OpenRouter models 340
   - Artificial Analysis free-tier response headers were secret-safe and showed remaining quota 98 after the live probe
   - speculoos-loop validate --repo . --task pr-016-provider-smoke-probes --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #27 merged into dev at 47e5badda37e4ec7c669fe35331b14260ccabc60 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #27 on run 27948034146
+  - GitHub Project #2 item for PR #27 was moved to Done
