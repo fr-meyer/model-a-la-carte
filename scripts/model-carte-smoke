@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+PYTHON="${PYTHON:-python3}"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+export PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+
+ROOT="$TMPDIR/model-carte"
+DB="$ROOT/registry.sqlite"
+CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
+
+"${CLI[@]}" init > "$TMPDIR/init.json"
+"${CLI[@]}" doctor --pretty > "$TMPDIR/doctor.json"
+"${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
+"${CLI[@]}" report > "$TMPDIR/report.json"
+
+"$PYTHON" - "$TMPDIR" <<'PY'
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+tmpdir = Path(sys.argv[1])
+init = json.loads((tmpdir / "init.json").read_text(encoding="utf-8"))
+doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
+recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
+report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
+report_path = Path(report_result["report"])
+report_text = report_path.read_text(encoding="utf-8")
+
+assert init["seeded_models"] >= 1
+assert doctor["models"] == init["seeded_models"]
+assert recommend["recommendations"]
+assert "route_readiness" in recommend["recommendations"][0]
+assert "Model a la Carte Report" in report_text
+assert "Pricing Snapshot Coverage" in report_text
+
+for text in [
+    json.dumps(doctor),
+    json.dumps(recommend),
+    report_text,
+]:
+    assert "fake-test-key" not in text
+    assert "sk-" not in text
+
+print("model-carte smoke: ok")
+PY

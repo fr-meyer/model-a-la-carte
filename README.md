@@ -13,6 +13,12 @@ scripts/model-carte recommend --pretty
 scripts/model-carte report
 ```
 
+Run the no-key smoke check:
+
+```bash
+scripts/model-carte-smoke
+```
+
 Runtime artifacts are written to `.model-carte/` by default and are ignored by Git. Private OpenClaw memory, raw model outputs, and provider secrets do not belong in this repository.
 
 Import dated pricing snapshots from structured source files:
@@ -42,6 +48,10 @@ Route metadata may contain route names, alias names, env-var names, SecretRef/pr
 ## Project Workflow
 
 Development targets `dev` first. Stable releases are promoted separately from `dev` to `main` and tagged only after the promotion lands. See [docs/release-policy.md](docs/release-policy.md).
+
+## License
+
+Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 ## Not Yet In Scope
 
