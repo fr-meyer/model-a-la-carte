@@ -1,0 +1,26 @@
+id: pr-005-source-refresh-profile
+title: Source refresh and OpenClaw profile loading
+status: in-progress
+scope:
+  - add source-refresh for all or selected source adapters
+  - load process-local source credentials from the OpenClaw private model-carte profile without printing values
+  - fetch ready snapshots and run known local pricing/benchmark imports
+  - skip repeated same-day Artificial Analysis refreshes by default to preserve the free daily quota
+  - quote source-fetch follow-up commands safely
+out_of_scope:
+  - installing cron jobs
+  - changing live model routing
+  - storing credential values in repository files
+  - fetching paid benchmark endpoints
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - source-refresh --all --dry-run loads profile names without printing values
+  - source-refresh skips same-day Artificial Analysis snapshots unless forced
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 20 tests
+  - scripts/model-carte-smoke passed
+  - scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-005-source-refresh-profile --json passed with only expected dirty-worktree warning before commit
+  - scripts/model-carte source-refresh --all --dry-run --pretty loaded the private model-carte profile without printing values, reported no missing keys, and skipped the same-day Artificial Analysis snapshot

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import re
+import shlex
 import sqlite3
 import sys
 import urllib.error
@@ -485,6 +488,11 @@ SOURCE_ALIASES = {
     "openrouter": "openrouter-models",
 }
 SOURCE_CHOICES = sorted(set(SOURCE_ADAPTERS) | set(SOURCE_ALIASES))
+PROFILE_ENV_FIELDS = {
+    "OPENROUTER_API_KEY": "openrouter_api_key",
+    "AA_API_KEY": "aa_api_key",
+    "HF_TOKEN": "hf_token",
+}
 
 
 def now() -> str:
@@ -570,6 +578,44 @@ def resolve_source_adapter(source: str) -> SourceAdapter:
     except KeyError as exc:
         known = ", ".join(sorted(SOURCE_ADAPTERS))
         raise ValueError(f"unsupported source adapter: {source}; expected one of {known}") from exc
+
+
+def read_openclaw_profile_values(profile: str, path: Path = OPENCLAW_SECRETS) -> dict[str, str]:
+    if not profile or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    profiles = data.get("auth", {}).get("profiles", {}) if isinstance(data, dict) else {}
+    entry = profiles.get(profile) if isinstance(profiles, dict) else None
+    if not isinstance(entry, dict):
+        return {}
+    values: dict[str, str] = {}
+    for env_name, field in PROFILE_ENV_FIELDS.items():
+        value = entry.get(field)
+        if isinstance(value, str) and value:
+            values[env_name] = value
+    return values
+
+
+def load_openclaw_profile_env(profile: str, *, override: bool = False) -> dict[str, Any]:
+    values = read_openclaw_profile_values(profile)
+    applied = []
+    skipped_existing = []
+    for env_name, value in values.items():
+        if os.environ.get(env_name) and not override:
+            skipped_existing.append(env_name)
+            continue
+        os.environ[env_name] = value
+        applied.append(env_name)
+    return {
+        "profile": profile,
+        "profile_present": bool(values),
+        "applied_env_names": sorted(applied),
+        "skipped_existing_env_names": sorted(skipped_existing),
+        "available_env_names": sorted(values),
+    }
 
 
 def source_env_status(adapter: SourceAdapter) -> dict[str, Any]:
@@ -682,6 +728,34 @@ def default_source_output_path(root: Path, adapter: SourceAdapter, captured_at: 
     return root / "sources" / f"{adapter.id}-{stamp}.json"
 
 
+def source_snapshot_date_from_name(adapter: SourceAdapter, path: Path) -> str | None:
+    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T", path.name)
+    if not match:
+        return None
+    stamp = match.group(1)
+    return f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}"
+
+
+def latest_source_snapshot(root: Path, adapter: SourceAdapter) -> Path | None:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return None
+    matches = sorted(source_dir.glob(f"{adapter.id}-*.json"))
+    if not matches:
+        return None
+    return matches[-1]
+
+
+def has_source_snapshot_for_utc_date(root: Path, adapter: SourceAdapter, date_yyyy_mm_dd: str) -> bool:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return False
+    for path in source_dir.glob(f"{adapter.id}-*.json"):
+        if source_snapshot_date_from_name(adapter, path) == date_yyyy_mm_dd:
+            return True
+    return False
+
+
 def resolve_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str, output: str | None) -> Path:
     if not output:
         return default_source_output_path(root, adapter, captured_at)
@@ -692,14 +766,17 @@ def resolve_source_output_path(root: Path, adapter: SourceAdapter, captured_at: 
 
 
 def source_next_commands(adapter: SourceAdapter, output_path: Path, captured_at: str) -> list[str]:
+    quoted_path = shlex.quote(str(output_path))
+    quoted_endpoint = shlex.quote(adapter.endpoint)
+    quoted_captured_at = shlex.quote(captured_at)
     if adapter.pricing_source_type:
         return [
             (
                 "scripts/model-carte pricing-import "
                 f"--source-type {adapter.pricing_source_type} "
-                f"--file {output_path} "
-                f"--source-url {adapter.endpoint} "
-                f"--captured-at {captured_at}"
+                f"--file {quoted_path} "
+                f"--source-url {quoted_endpoint} "
+                f"--captured-at {quoted_captured_at}"
             )
         ]
     if adapter.id in BENCHMARK_SOURCE_TYPES:
@@ -707,9 +784,9 @@ def source_next_commands(adapter: SourceAdapter, output_path: Path, captured_at:
             (
                 "scripts/model-carte benchmark-import "
                 f"--source-type {adapter.id} "
-                f"--file {output_path} "
-                f"--source-url {adapter.endpoint} "
-                f"--captured-at {captured_at}"
+                f"--file {quoted_path} "
+                f"--source-url {quoted_endpoint} "
+                f"--captured-at {quoted_captured_at}"
             )
         ]
     return []
@@ -1915,6 +1992,135 @@ def command_source_fetch(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_import_for_source(
+    adapter: SourceAdapter,
+    *,
+    db: str,
+    output_path: Path,
+    captured_at: str,
+) -> dict[str, Any] | None:
+    if adapter.pricing_source_type:
+        import_args = argparse.Namespace(
+            source_type=adapter.pricing_source_type,
+            file=str(output_path),
+            source_url=adapter.endpoint,
+            name=None,
+            captured_at=captured_at,
+            currency="USD",
+            unit="1M tokens",
+            notes="",
+            dry_run=False,
+            pretty=False,
+            db=db,
+        )
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            command_pricing_import(import_args)
+        return json.loads(buffer.getvalue())
+    if adapter.id in BENCHMARK_SOURCE_TYPES:
+        import_args = argparse.Namespace(
+            source_type=adapter.id,
+            file=str(output_path),
+            source_url=adapter.endpoint,
+            captured_at=captured_at,
+            dry_run=False,
+            pretty=False,
+            db=db,
+        )
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            command_benchmark_import(import_args)
+        return json.loads(buffer.getvalue())
+    return None
+
+
+def command_source_refresh(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    profile_result = None
+    if args.use_openclaw_profile:
+        profile_result = load_openclaw_profile_env(args.use_openclaw_profile, override=args.profile_override)
+
+    if args.all:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    elif args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        raise ValueError("source-refresh requires --all or at least one --source")
+
+    captured_base = args.captured_at or now()
+    refresh_date = captured_base[:10]
+    results = []
+    for adapter in adapters:
+        captured_at = captured_base if args.captured_at else now()
+        output_path = resolve_source_output_path(root, adapter, captured_at, args.output_dir)
+        status = source_status_item(adapter)
+        headers = source_fetch_headers(adapter)
+        item: dict[str, Any] = {
+            "source": adapter.id,
+            "status": status["status"],
+            "captured_at": captured_at,
+            "output": str(output_path),
+            "required_env": status["required_env"],
+            "ready_required_env_names": status["ready_required_env_names"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "ready_optional_env_names": status["ready_optional_env_names"],
+            "request_header_names": safe_header_names(headers),
+            "next_commands": source_next_commands(adapter, output_path, captured_at),
+        }
+        if adapter.id == "artificial-analysis-language-models" and not args.force:
+            if has_source_snapshot_for_utc_date(root, adapter, refresh_date):
+                latest = latest_source_snapshot(root, adapter)
+                item.update(
+                    {
+                        "status": "skipped_existing_daily_snapshot",
+                        "written": False,
+                        "output": str(latest) if latest else str(output_path),
+                        "next_commands": [],
+                        "reason": "Artificial Analysis free-tier quota is daily; use --force to fetch another same-day snapshot.",
+                    }
+                )
+                results.append(item)
+                continue
+        if status["status"] == "missing_key":
+            item.update({"written": False})
+            results.append(item)
+            continue
+        if args.dry_run:
+            item.update({"status": "dry_run", "written": False})
+            results.append(item)
+            continue
+
+        payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+        item.update(
+            {
+                "status": "fetched",
+                "written": True,
+                "rows_seen": source_payload_count(payload),
+                "response_headers": rate_limit,
+            }
+        )
+        if args.import_sources:
+            imported = run_import_for_source(adapter, db=args.db, output_path=output_path, captured_at=captured_at)
+            if imported is not None:
+                item["import"] = imported
+        results.append(item)
+
+    output = {
+        "secret_safe": True,
+        "dry_run": bool(args.dry_run),
+        "profile": profile_result,
+        "sources": results,
+        "fetched": [row["source"] for row in results if row["status"] == "fetched"],
+        "skipped": [row["source"] for row in results if str(row["status"]).startswith("skipped")],
+        "missing_key": [row["source"] for row in results if row["status"] == "missing_key"],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_pricing_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in PRICING_SOURCE_TYPES:
@@ -2416,6 +2622,20 @@ def build_parser() -> argparse.ArgumentParser:
     source_fetch_p.add_argument("--dry-run", action="store_true", help="show endpoint/key readiness without making a network request")
     source_fetch_p.add_argument("--pretty", action="store_true")
     source_fetch_p.set_defaults(func=command_source_fetch)
+
+    source_refresh_p = sub.add_parser("source-refresh", help="refresh source snapshots and run known local imports")
+    source_refresh_p.add_argument("--all", action="store_true", help="refresh all configured source adapters")
+    source_refresh_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to refresh; repeatable")
+    source_refresh_p.add_argument("--output-dir", help="output directory; defaults to <root>/sources")
+    source_refresh_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    source_refresh_p.add_argument("--timeout", type=int, default=30)
+    source_refresh_p.add_argument("--dry-run", action="store_true", help="show planned fetches/imports without network requests")
+    source_refresh_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
+    source_refresh_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    source_refresh_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    source_refresh_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
+    source_refresh_p.add_argument("--pretty", action="store_true")
+    source_refresh_p.set_defaults(func=command_source_refresh, import_sources=True)
 
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))
