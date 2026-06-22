@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-003-key-ready-source-adapters
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/key-ready-source-adapters
+  working_branch: null
 status:
-  phase: ready-for-pr
+  phase: ready-for-next-task
   pret_a_coder: satisfied-local
   blocker_summary:
     - v0.1.0 is published on main.
-    - Key-ready source adapters passed local validation and are ready for PR review.
+    - Key-ready source adapters are merged into dev via PR #10.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -60,7 +60,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending-feature-pr
+    status: no-active-pr
     base_branch: dev
   vibe_kanban:
     enabled: planned

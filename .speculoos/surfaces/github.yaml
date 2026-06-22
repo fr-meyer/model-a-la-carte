@@ -24,4 +24,5 @@ notes:
   - PR #4 was merged into dev as the metadata closeout and updated in Project #2 to status Done on 2026-06-21.
   - PR #5 was merged into dev for release readiness and updated in Project #2 to status Done on 2026-06-22.
   - Project #2 is linked to the repository as of 2026-06-22.
-  - There is no active feature PR after the release-readiness task closeout.
+  - PR #10 was merged into dev for key-ready source adapters and updated in Project #2 to status Done on 2026-06-22.
+  - There is no active feature PR after the key-ready source adapter task closeout.
