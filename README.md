@@ -50,6 +50,7 @@ scripts/model-carte source-status --pretty
 scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
 scripts/model-carte source-fetch --source huggingface-leaderboards --dry-run --pretty
+scripts/model-carte source-refresh --all --dry-run --pretty
 ```
 
 The keyed adapters read only environment variables:
@@ -59,6 +60,8 @@ The keyed adapters read only environment variables:
 - `HF_TOKEN` optionally for Hugging Face gated datasets; public official benchmark discovery does not require it.
 
 When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence, and benchmark snapshots can be imported into benchmark score evidence, with the `next_commands` value printed by `source-fetch`.
+
+For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
 ## Current Scope
 
@@ -72,6 +75,7 @@ When a required key is absent, `source-fetch` returns a secret-safe `missing_key
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
+- Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
 

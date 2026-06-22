@@ -1,20 +1,21 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-004-benchmark-normalization
+canonical_task: pr-005-source-refresh-profile
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/benchmark-normalization
+  working_branch: feat/source-refresh-profile
 status:
   phase: active-pr
   pret_a_coder: satisfied-local
   blocker_summary:
     - v0.1.0 is published on main.
     - Key-ready source adapters are merged into dev via PR #10.
-    - Benchmark normalization is in progress on a feature branch.
+    - Benchmark normalization merged via PR #12.
+    - Source refresh/profile loading is in progress on a feature branch.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev

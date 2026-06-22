@@ -49,6 +49,26 @@ class ModelCarteCliTests(unittest.TestCase):
             self.fail(f"command failed: {cmd}\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}")
         return completed
 
+    def write_openclaw_profile(self, home: Path) -> None:
+        secrets = home / ".openclaw" / "private" / "openclaw-secrets.json"
+        secrets.parent.mkdir(parents=True, exist_ok=True)
+        secrets.write_text(
+            json.dumps(
+                {
+                    "auth": {
+                        "profiles": {
+                            "model-carte": {
+                                "openrouter_api_key": "fake-openrouter-key",
+                                "aa_api_key": "fake-aa-key",
+                                "hf_token": "fake-hf-token",
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
         self.assertEqual(result["seeded_models"], 14)
@@ -145,6 +165,75 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(data["status"], "dry_run")
         self.assertIn("Authorization", data["request_header_names"])
         self.assertNotIn("fake-openrouter-key", json.dumps(data))
+        self.assertIn("pricing-import", data["next_commands"][0])
+
+    def test_source_fetch_benchmark_next_command_quotes_url(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter-benchmarks",
+                "--dry-run",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": "fake-openrouter-key"},
+            ).stdout
+        )
+        self.assertEqual(data["status"], "dry_run")
+        self.assertIn("benchmark-import", data["next_commands"][0])
+        self.assertIn("'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&max_results=100'", data["next_commands"][0])
+        self.assertNotIn("fake-openrouter-key", json.dumps(data))
+
+    def test_source_refresh_dry_run_loads_openclaw_profile_without_values(self) -> None:
+        self.run_cli("init")
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        data = json.loads(
+            self.run_cli(
+                "source-refresh",
+                "--all",
+                "--dry-run",
+                "--pretty",
+                env={
+                    "HOME": str(home),
+                    "OPENROUTER_API_KEY": "",
+                    "AA_API_KEY": "",
+                    "HF_TOKEN": "",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["missing_key"], [])
+        self.assertIn("OPENROUTER_API_KEY", data["profile"]["applied_env_names"])
+        encoded = json.dumps(data)
+        self.assertIn("AA_API_KEY", encoded)
+        self.assertNotIn("fake-openrouter-key", encoded)
+        self.assertNotIn("fake-aa-key", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
+    def test_source_refresh_skips_same_day_artificial_analysis_without_force(self) -> None:
+        self.run_cli("init")
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        existing = sources / "artificial-analysis-language-models-20260622T010000Z.json"
+        existing.write_text('{"data": []}\n', encoding="utf-8")
+        data = json.loads(
+            self.run_cli(
+                "source-refresh",
+                "--source",
+                "artificial-analysis-language-models",
+                "--captured-at",
+                "2026-06-22T05:00:00+00:00",
+                "--pretty",
+                env={"HOME": str(home), "AA_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["sources"][0]["status"], "skipped_existing_daily_snapshot")
+        self.assertFalse(data["sources"][0]["written"])
+        self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
 
     def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
         data = json.loads(

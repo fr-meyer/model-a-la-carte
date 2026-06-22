@@ -1,6 +1,6 @@
 id: pr-004-benchmark-normalization
 title: Benchmark snapshot normalization
-status: in-progress
+status: merged-to-dev
 scope:
   - add benchmark-import for OpenRouter benchmark aggregate snapshots
   - add benchmark-import for Artificial Analysis language-model snapshots
@@ -24,3 +24,5 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 17 tests
   - scripts/model-carte-smoke passed
   - scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-004-benchmark-normalization --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #12 merged into dev at f43650cc1235789cd7c0211a2b61cb814a5211e4 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #12 was moved to Done
