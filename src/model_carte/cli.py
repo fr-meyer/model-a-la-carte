@@ -1801,6 +1801,28 @@ def benchmark_summary(scores: list[dict[str, Any]]) -> str:
     return ", ".join(parts) if parts else "present"
 
 
+def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
+    if not pricing:
+        return "pricing missing"
+    parts = []
+    if pricing.get("input_price_per_million") is not None:
+        parts.append(f"in {pricing['input_price_per_million']:.3g}")
+    if pricing.get("output_price_per_million") is not None:
+        parts.append(f"out {pricing['output_price_per_million']:.3g}")
+    if pricing.get("promo"):
+        parts.append("promo")
+    source = pricing.get("source_type") or pricing.get("source_name") or "snapshot"
+    return f"{', '.join(parts) if parts else 'price unknown'} from {source}"
+
+
+def append_report_section(lines: list[str], title: str, items: list[str], empty: str) -> None:
+    lines.extend(["", f"### {title}", ""])
+    if items:
+        lines.extend(items)
+    else:
+        lines.append(f"- {empty}")
+
+
 def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> list[str]:
     if not snapshot:
         return [f"- `{model_name}` has no dated pricing snapshot yet; registry seed prices are only advisory priors."]
@@ -2643,10 +2665,26 @@ def command_report(args: argparse.Namespace) -> int:
     missing_pricing: list[str] = []
     benchmark_lines: list[str] = []
     missing_benchmarks: list[str] = []
+    try_first_lines: list[str] = []
+    budget_lines: list[str] = []
+    premium_lines: list[str] = []
+    open_weight_lines: list[str] = []
+    evidence_gap_lines: list[str] = []
     for row in rows:
         rationale = json.loads(row["rationale_json"])
         route_info = rationale.get("route_diagnostics") or {}
         readiness = route_info.get("readiness")
+        capabilities = set(rationale.get("capabilities") or [])
+        benchmark_scores = rationale.get("benchmark_scores") or []
+        pricing = rationale.get("pricing_snapshot")
+        brief_line = "- #{rank} `{model}` ({role}, {readiness}): {benchmark}; {pricing}.".format(
+            rank=row["rank"],
+            model=row["canonical_name"],
+            role=row["recommendation_role"],
+            readiness=readiness or "unknown",
+            benchmark=benchmark_summary(benchmark_scores),
+            pricing=report_pricing_summary(pricing),
+        )
         if readiness == "runnable_now":
             route_groups["Runnable Now"].append(row["canonical_name"])
         elif readiness == "needs_key":
@@ -2659,7 +2697,6 @@ def command_report(args: argparse.Namespace) -> int:
             warning_route = warning.get("route") or row["canonical_name"]
             promo_end = warning.get("promo_end") or "unknown"
             promo_warnings.append(f"- `{warning_route}` promo/temporary pricing should be rechecked after `{promo_end}`.")
-        pricing = rationale.get("pricing_snapshot")
         if pricing:
             price_bits = []
             if pricing.get("input_price_per_million") is not None:
@@ -2683,15 +2720,43 @@ def command_report(args: argparse.Namespace) -> int:
             missing_pricing.append(row["canonical_name"])
         for warning in rationale.get("pricing_warnings") or []:
             promo_warnings.append(str(warning))
-        benchmark_scores = rationale.get("benchmark_scores") or []
         if benchmark_scores:
             benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
         else:
             missing_benchmarks.append(row["canonical_name"])
+        missing_required = rationale.get("required_missing") or []
+        if int(row["rank"]) <= 5 and not missing_required:
+            try_first_lines.append(brief_line)
+        if "low_cost" in capabilities or "cheap_extraction" in capabilities or float(rationale.get("cost_prior") or 0) >= 90:
+            budget_lines.append(brief_line)
+        if "judge" in capabilities or str(row["recommendation_role"]).startswith("premium"):
+            premium_lines.append(brief_line)
+        if "open_weight_candidate" in capabilities:
+            open_weight_lines.append(brief_line)
+        gaps = []
+        if not pricing:
+            gaps.append("pricing")
+        if not benchmark_scores:
+            gaps.append("benchmarks")
+        if missing_required:
+            gaps.append("required profile capability: " + ", ".join(missing_required))
+        if gaps:
+            evidence_gap_lines.append(f"- `{row['canonical_name']}`: " + "; ".join(gaps))
     lines.extend(
         [
             "",
             "This is an advisory benchmark-prior recommendation. It does not replace a local task eval.",
+            "",
+            "## Recommendation Brief",
+        ]
+    )
+    append_report_section(lines, "Try First", try_first_lines, "No complete top-five candidate is ready for first-pass testing.")
+    append_report_section(lines, "Budget / Cheap Extraction Candidates", budget_lines, "No budget candidate is in this recommendation set.")
+    append_report_section(lines, "Premium Judge Candidates", premium_lines, "No premium judge candidate is in this recommendation set.")
+    append_report_section(lines, "Open-Weight Watchlist", open_weight_lines, "No open-weight candidate is in this recommendation set.")
+    append_report_section(lines, "Evidence Gaps", evidence_gap_lines, "No pricing, benchmark, or required-capability gaps were detected.")
+    lines.extend(
+        [
             "",
             "## Route Readiness",
             "",

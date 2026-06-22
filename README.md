@@ -75,6 +75,7 @@ For regular local refreshes, `source-refresh --all` loads the OpenClaw private `
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
+- Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.

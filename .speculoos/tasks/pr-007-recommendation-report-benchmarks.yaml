@@ -1,6 +1,6 @@
 id: pr-007-recommendation-report-benchmarks
 title: Recommendation report benchmark evidence
-status: in-progress
+status: merged-to-dev
 scope:
   - attach latest normalized benchmark scores to recommendation JSON output
   - add benchmark coverage summaries alongside pricing coverage
@@ -23,3 +23,5 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 21 tests
   - scripts/model-carte-smoke passed
   - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-007-recommendation-report-benchmarks --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #15 merged into dev at 2125aa2f86340e3d51123a8d377adb8a796e0fa1 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #15 was moved to Done
