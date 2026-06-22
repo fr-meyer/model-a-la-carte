@@ -382,6 +382,141 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 5.0)
         self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 25.0)
 
+    def test_benchmark_import_openrouter_records_index_scores(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "source": "artificial-analysis",
+                            "model_permaslug": "openai/gpt-5.5-20260423",
+                            "display_name": "GPT-5.5 (xhigh)",
+                            "intelligence_index": 74.5,
+                            "coding_index": 65.0,
+                            "agentic_index": 58.25,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["rows_seen"], 1)
+        self.assertEqual(result["imported_scores"], 3)
+        self.assertEqual(result["matched_models"], ["gpt-5-5-high"])
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute(
+                "SELECT model_id, benchmark, metric, score, url FROM benchmark_scores ORDER BY metric"
+            ).fetchall()
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0][0], "gpt-5-5-high")
+        self.assertEqual(rows[0][1], "openrouter:artificial-analysis")
+        self.assertEqual(rows[0][4], "https://openrouter.ai/api/v1/benchmarks")
+
+    def test_benchmark_import_artificial_analysis_records_eval_and_performance(self) -> None:
+        self.run_cli("init")
+        source = self.root / "aa-language-models.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "name": "MiniMax-M3",
+                            "slug": "minimax-m3",
+                            "model_creator": {"name": "MiniMax"},
+                            "evaluations": {
+                                "artificial_analysis_intelligence_index": 51.2,
+                                "artificial_analysis_coding_index": 47.3,
+                                "artificial_analysis_agentic_index": None,
+                            },
+                            "performance": {
+                                "median_output_tokens_per_second": 37.5,
+                                "median_time_to_first_token_seconds": 0.9,
+                            },
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "artificial-analysis-language-models",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://artificialanalysis.ai/api/v2/language/models/free",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+            ).stdout
+        )
+        self.assertEqual(result["rows_seen"], 1)
+        self.assertEqual(result["imported_scores"], 4)
+        self.assertEqual(result["matched_models"], ["minimax-m3"])
+        self.assertNotIn("api_key", json.dumps(result).lower())
+        with sqlite3.connect(self.db) as conn:
+            metrics = {
+                row[0]: row[1]
+                for row in conn.execute(
+                    "SELECT metric, score FROM benchmark_scores WHERE model_id = ?",
+                    ("minimax-m3",),
+                )
+            }
+        self.assertAlmostEqual(metrics["artificial_analysis_intelligence_index"], 51.2)
+        self.assertAlmostEqual(metrics["median_output_tokens_per_second"], 37.5)
+
+    def test_benchmark_import_dry_run_does_not_write_scores(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "model_permaslug": "deepseek/deepseek-v4-pro-20260423",
+                            "display_name": "DeepSeek V4 Pro",
+                            "intelligence_index": 55.0,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+                "--dry-run",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 1)
+        self.assertEqual(result["matched_models"], ["deepseek-v4-pro-max"])
+        with sqlite3.connect(self.db) as conn:
+            count = conn.execute("SELECT COUNT(*) FROM benchmark_scores").fetchone()[0]
+        self.assertEqual(count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

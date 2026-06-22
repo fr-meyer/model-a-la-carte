@@ -5,6 +5,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sqlite3
 import sys
 import urllib.error
@@ -701,6 +702,16 @@ def source_next_commands(adapter: SourceAdapter, output_path: Path, captured_at:
                 f"--captured-at {captured_at}"
             )
         ]
+    if adapter.id in BENCHMARK_SOURCE_TYPES:
+        return [
+            (
+                "scripts/model-carte benchmark-import "
+                f"--source-type {adapter.id} "
+                f"--file {output_path} "
+                f"--source-url {adapter.endpoint} "
+                f"--captured-at {captured_at}"
+            )
+        ]
     return []
 
 
@@ -1067,6 +1078,7 @@ def route_diagnostics(row: sqlite3.Row) -> dict[str, Any]:
 
 
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"}
+BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models"}
 
 
 def clean_key(value: Any) -> str:
@@ -1257,6 +1269,143 @@ def pricing_model_candidates(row: dict[str, Any]) -> list[str]:
         if value:
             candidates.extend(sorted(key_variants(value)))
     return candidates
+
+
+def strip_date_suffix(value: str) -> str:
+    return re.sub(r"-(?:19|20)\d{6}$", "", value)
+
+
+def benchmark_rows_from_payload(source_type: str, payload: Any) -> list[dict[str, Any]]:
+    if source_type == "openrouter-benchmarks" and isinstance(payload, dict):
+        rows = payload.get("data")
+        if isinstance(rows, list):
+            return [item for item in rows if isinstance(item, dict)]
+    if source_type == "artificial-analysis-language-models" and isinstance(payload, dict):
+        rows = payload.get("data")
+        if isinstance(rows, list):
+            return [item for item in rows if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        for key in ("data", "models", "items", "results"):
+            rows = payload.get(key)
+            if isinstance(rows, list):
+                return [item for item in rows if isinstance(item, dict)]
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def benchmark_source_model_id(source_type: str, row: dict[str, Any]) -> str:
+    if source_type == "openrouter-benchmarks":
+        return str(row.get("model_permaslug") or row.get("id") or row.get("model") or "")
+    if source_type == "artificial-analysis-language-models":
+        return str(row.get("slug") or row.get("id") or row.get("name") or "")
+    return str(row.get("model_id") or row.get("id") or row.get("slug") or row.get("name") or "")
+
+
+def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[str]:
+    raw_values: list[str] = []
+    for name in ["model_id", "model", "model_permaslug", "slug", "id", "name", "display_name", "source_model_id"]:
+        value = row.get(name)
+        if value:
+            raw_values.append(str(value))
+    creator = row.get("model_creator")
+    if isinstance(creator, dict) and row.get("slug"):
+        creator_name = str(creator.get("name") or "").strip().lower()
+        slug = str(row["slug"])
+        provider_prefixes = {
+            "anthropic": "anthropic",
+            "deepseek": "deepseek",
+            "google": "google",
+            "minimax": "minimax",
+            "openai": "openai",
+            "z ai": "zai",
+        }
+        prefix = provider_prefixes.get(creator_name)
+        if prefix:
+            raw_values.append(f"{prefix}/{slug}")
+
+    candidates: set[str] = set()
+    for raw in raw_values:
+        for variant in key_variants(raw):
+            candidates.add(variant)
+            stripped = strip_date_suffix(variant)
+            candidates.add(stripped)
+            if "/" in stripped:
+                candidates.add(stripped.split("/", 1)[1])
+    return sorted(candidate for candidate in candidates if candidate)
+
+
+def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, float]:
+    metrics: dict[str, float] = {}
+    if source_type == "openrouter-benchmarks":
+        metric_names = ["intelligence_index", "coding_index", "agentic_index"]
+        for name in metric_names:
+            value = parse_float(row.get(name))
+            if value is not None:
+                metrics[name] = value
+        return metrics
+
+    if source_type == "artificial-analysis-language-models":
+        evaluations = row.get("evaluations") if isinstance(row.get("evaluations"), dict) else {}
+        for name in [
+            "artificial_analysis_intelligence_index",
+            "artificial_analysis_coding_index",
+            "artificial_analysis_agentic_index",
+        ]:
+            value = parse_float(evaluations.get(name))
+            if value is not None:
+                metrics[name] = value
+        performance = row.get("performance") if isinstance(row.get("performance"), dict) else {}
+        for name in [
+            "median_output_tokens_per_second",
+            "median_time_to_first_token_seconds",
+            "median_time_to_first_answer_token_seconds",
+            "median_end_to_end_response_time_seconds",
+        ]:
+            value = parse_float(performance.get(name))
+            if value is not None:
+                metrics[name] = value
+        return metrics
+
+    return metrics
+
+
+def normalize_benchmark_row(
+    source_type: str,
+    row: dict[str, Any],
+    *,
+    alias_map: dict[str, str],
+    captured_at: str,
+    source_url: str,
+) -> dict[str, Any]:
+    model_id = None
+    for candidate in benchmark_model_candidates(source_type, row):
+        if candidate in alias_map:
+            model_id = alias_map[candidate]
+            break
+    source_model_id = benchmark_source_model_id(source_type, row)
+    benchmark_name = (
+        "openrouter:artificial-analysis"
+        if source_type == "openrouter-benchmarks"
+        else "artificial-analysis:language-models"
+    )
+    creator = row.get("model_creator")
+    creator_name = creator.get("name") if isinstance(creator, dict) else None
+    notes = {
+        "source_model_id": source_model_id,
+        "source_name": row.get("display_name") or row.get("name"),
+        "source_creator": creator_name,
+        "source_url": source_url,
+    }
+    return {
+        "model_id": model_id,
+        "source_model_id": source_model_id,
+        "benchmark": benchmark_name,
+        "metrics": benchmark_metric_values(source_type, row),
+        "url": source_url,
+        "extracted_at": captured_at,
+        "notes": json_dumps({key: value for key, value in notes.items() if value is not None}),
+    }
 
 
 def normalize_pricing_row(
@@ -1874,6 +2023,85 @@ def command_pricing_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_benchmark_import(args: argparse.Namespace) -> int:
+    source_type = args.source_type
+    if source_type not in BENCHMARK_SOURCE_TYPES:
+        raise ValueError(f"unsupported benchmark source type: {source_type}")
+    source_path = Path(args.file)
+    payload = load_json_value(source_path)
+    captured_at = args.captured_at or now()
+    with connect(Path(args.db)) as conn:
+        alias_map = build_model_alias_map(conn)
+        rows = benchmark_rows_from_payload(source_type, payload)
+        normalized = [
+            normalize_benchmark_row(
+                source_type,
+                row,
+                alias_map=alias_map,
+                captured_at=captured_at,
+                source_url=args.source_url,
+            )
+            for row in rows
+        ]
+
+        imported: list[dict[str, Any]] = []
+        unmatched: list[str] = []
+        skipped: list[str] = []
+        for item in normalized:
+            source_model_id = str(item.get("source_model_id") or "")
+            if not item.get("model_id"):
+                unmatched.append(source_model_id or "<missing-model-id>")
+                continue
+            metrics = item.get("metrics") or {}
+            if not metrics:
+                skipped.append(source_model_id or str(item["model_id"]))
+                continue
+            for metric, score in sorted(metrics.items()):
+                if not args.dry_run:
+                    conn.execute(
+                        """
+                        INSERT INTO benchmark_scores (model_id, benchmark, metric, score, rank, url, extracted_at, notes)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            item["model_id"],
+                            item["benchmark"],
+                            metric,
+                            score,
+                            None,
+                            item["url"],
+                            item["extracted_at"],
+                            item["notes"],
+                        ),
+                    )
+                imported.append(
+                    {
+                        "model_id": item["model_id"],
+                        "source_model_id": source_model_id,
+                        "benchmark": item["benchmark"],
+                        "metric": metric,
+                        "score": score,
+                    }
+                )
+        if not args.dry_run:
+            conn.commit()
+
+    result = {
+        "source_type": source_type,
+        "source_url": args.source_url,
+        "captured_at": captured_at,
+        "dry_run": bool(args.dry_run),
+        "rows_seen": len(rows),
+        "imported_scores": len(imported),
+        "matched_models": sorted({row["model_id"] for row in imported}),
+        "unmatched": sorted(set(unmatched)),
+        "skipped_without_scores": sorted(set(skipped)),
+        "scores": imported,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_recommend(args: argparse.Namespace) -> int:
     task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
     task_spec = load_json(task_path)
@@ -2201,6 +2429,15 @@ def build_parser() -> argparse.ArgumentParser:
     pricing_p.add_argument("--dry-run", action="store_true")
     pricing_p.add_argument("--pretty", action="store_true")
     pricing_p.set_defaults(func=command_pricing_import)
+
+    benchmark_p = sub.add_parser("benchmark-import", help="import normalized benchmark scores from a source snapshot")
+    benchmark_p.add_argument("--source-type", required=True, choices=sorted(BENCHMARK_SOURCE_TYPES))
+    benchmark_p.add_argument("--file", required=True, help="JSON file exported from the benchmark source")
+    benchmark_p.add_argument("--source-url", required=True, help="public source URL for attribution and freshness checks")
+    benchmark_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    benchmark_p.add_argument("--dry-run", action="store_true")
+    benchmark_p.add_argument("--pretty", action="store_true")
+    benchmark_p.set_defaults(func=command_benchmark_import)
 
     recommend_p = sub.add_parser("recommend", help="score model profiles against a task spec")
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")

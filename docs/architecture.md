@@ -40,6 +40,8 @@ Route-layer metadata is allowed to name execution surfaces such as `litellm/open
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.
 
+Benchmark metadata may store normalized source identifiers, public source URLs, metric names, scores, capture timestamps, and compact source notes. It must not store raw authenticated payloads in Git; raw snapshots stay under the ignored `.model-carte/sources/` working directory unless deliberately sanitized as test fixtures.
+
 ## Source Adapters
 
 Source adapters are secret-safe descriptors for external model metadata APIs:
@@ -50,3 +52,11 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 - `huggingface-official-benchmarks`: public official benchmark discovery; `HF_TOKEN` is optional for gated dataset access.
 
 `source-status` and `source-fetch --dry-run` report only env-var names, endpoints, docs URLs, request header names, and planned output paths. They never print token values. If a required key is missing, `source-fetch` reports `missing_key` with exit code 0 so automation can distinguish configuration gaps from command failures.
+
+`source-fetch` prints import follow-up commands where a source has a known local normalizer:
+
+- OpenRouter model catalog snapshots feed `pricing-import --source-type openrouter`.
+- OpenRouter benchmark aggregate snapshots feed `benchmark-import --source-type openrouter-benchmarks`.
+- Artificial Analysis language-model snapshots feed `benchmark-import --source-type artificial-analysis-language-models`.
+
+Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped.

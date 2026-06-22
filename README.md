@@ -32,6 +32,17 @@ scripts/model-carte pricing-import \
 
 Supported source families are `llm-prices`, `genai-prices`, `litellm`, `openrouter`, and `official-provider`. Imports are offline normalization steps: the CLI reads a local JSON file, records source URL/capture metadata, converts prices to per-million-token units where possible, and never calls provider APIs by itself.
 
+Import benchmark snapshots into normalized score evidence:
+
+```bash
+scripts/model-carte benchmark-import \
+  --source-type artificial-analysis-language-models \
+  --file tmp/aa-language-models.json \
+  --source-url https://artificialanalysis.ai/api/v2/language/models/free
+```
+
+Supported benchmark source families are `openrouter-benchmarks` and `artificial-analysis-language-models`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
+
 Check live source readiness without printing key values:
 
 ```bash
@@ -47,7 +58,7 @@ The keyed adapters read only environment variables:
 - `AA_API_KEY` for Artificial Analysis language-model data.
 - `HF_TOKEN` optionally for Hugging Face gated datasets; public official benchmark discovery does not require it.
 
-When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence with the `next_commands` value printed by `source-fetch`.
+When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence, and benchmark snapshots can be imported into benchmark score evidence, with the `next_commands` value printed by `source-fetch`.
 
 ## Current Scope
 
@@ -58,6 +69,7 @@ When a required key is absent, `source-fetch` returns a secret-safe `missing_key
 - Keep route readiness separate from fit ranking.
 - Model multiple route layers per candidate, including local LiteLLM aliases, direct provider routes, OpenRouter routes, self-host candidates, and benchmark-only placeholders.
 - Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
+- Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 
@@ -76,5 +88,4 @@ Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE
 - Live provider smoke tests.
 - Automatic routing.
 - Paid benchmark/API calls.
-- Benchmark normalization from live source snapshots into the `benchmark_scores` table.
 - Vibe/GitHub writes without explicit approval.
