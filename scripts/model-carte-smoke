@@ -16,6 +16,7 @@ CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
 "${CLI[@]}" init > "$TMPDIR/init.json"
 "${CLI[@]}" task-profiles --pretty > "$TMPDIR/task-profiles.json"
 "${CLI[@]}" doctor --pretty > "$TMPDIR/doctor.json"
+"${CLI[@]}" provider-smoke --source huggingface-official-benchmarks --pretty > "$TMPDIR/provider-smoke.json"
 "${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
 "${CLI[@]}" report > "$TMPDIR/report.json"
 "${CLI[@]}" eval-plan --pretty > "$TMPDIR/eval-plan.json"
@@ -46,6 +47,7 @@ tmpdir = Path(sys.argv[1])
 init = json.loads((tmpdir / "init.json").read_text(encoding="utf-8"))
 task_profiles = json.loads((tmpdir / "task-profiles.json").read_text(encoding="utf-8"))
 doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
+provider_smoke = json.loads((tmpdir / "provider-smoke.json").read_text(encoding="utf-8"))
 recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
 report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
 eval_plan = json.loads((tmpdir / "eval-plan.json").read_text(encoding="utf-8"))
@@ -60,6 +62,8 @@ assert task_profiles["count"] >= 9
 assert "coding-v1" in task_profiles["profile_ids"]
 assert task_profiles["profiles"][0]["benchmark_selectors"]
 assert doctor["models"] == init["seeded_models"]
+assert provider_smoke["ok"] == ["huggingface-official-benchmarks"]
+assert provider_smoke["stores_payloads"] is False
 assert recommend["recommendations"]
 assert recommend["score_policy"]["profile"] == "default"
 assert "route_readiness" in recommend["recommendations"][0]
@@ -74,6 +78,7 @@ assert eval_results.exists()
 
 for text in [
     json.dumps(doctor),
+    json.dumps(provider_smoke),
     json.dumps(task_profiles),
     json.dumps(recommend),
     report_text,

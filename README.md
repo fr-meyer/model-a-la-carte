@@ -49,6 +49,8 @@ Check live source readiness without printing key values:
 
 ```bash
 scripts/model-carte source-status --pretty
+scripts/model-carte provider-smoke --all --pretty
+scripts/model-carte provider-smoke --all --live --pretty
 scripts/model-carte source-doctor --pretty
 scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
@@ -65,6 +67,8 @@ The keyed adapters read only environment variables:
 - `HF_TOKEN` optionally for Hugging Face gated datasets; public official benchmark discovery does not require it.
 
 When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence, and benchmark snapshots can be imported into benchmark score evidence, with the `next_commands` value printed by `source-fetch`.
+
+Use `provider-smoke` before source refreshes or live eval work to check endpoint/key readiness without writing snapshots. By default it is a no-network readiness probe. Add `--live` to perform metadata endpoint probes; the command reports row counts and rate-limit headers but does not store response payloads.
 
 For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
@@ -136,6 +140,7 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
+- Run secret-safe provider smoke probes without writing snapshots or printing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
 - Prune old ignored source snapshots only when explicitly applying retention.
@@ -155,7 +160,6 @@ Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE
 
 ## Not Yet In Scope
 
-- Live provider smoke tests.
 - Automatic routing.
 - Paid benchmark/API calls.
 - Vibe/GitHub writes without explicit approval.

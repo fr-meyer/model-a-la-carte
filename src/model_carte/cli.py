@@ -2535,6 +2535,83 @@ def command_source_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_provider_smoke(args: argparse.Namespace) -> int:
+    if args.use_openclaw_profile:
+        profile_result = load_openclaw_profile_env(args.use_openclaw_profile, override=args.profile_override)
+    else:
+        profile_result = None
+
+    if args.all:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    elif args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        raise ValueError("provider-smoke requires --all or at least one --source")
+
+    rows = []
+    for adapter in adapters:
+        status = source_status_item(adapter)
+        headers = source_fetch_headers(adapter)
+        item: dict[str, Any] = {
+            "source": adapter.id,
+            "label": adapter.label,
+            "source_family": adapter.source_family,
+            "endpoint": adapter.endpoint,
+            "docs_url": adapter.docs_url,
+            "required_env": status["required_env"],
+            "optional_env": status["optional_env"],
+            "ready_required_env_names": status["ready_required_env_names"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "ready_optional_env_names": status["ready_optional_env_names"],
+            "request_header_names": safe_header_names(headers),
+            "dry_run": not args.live,
+            "writes_artifacts": False,
+        }
+        if status["status"] == "missing_key":
+            item.update({"status": "missing_key", "ok": False, "action": "configure_required_env"})
+            rows.append(item)
+            continue
+        if not args.live:
+            item.update({"status": "ready", "ok": True, "action": "run_with_--live_to_probe_endpoint"})
+            rows.append(item)
+            continue
+        try:
+            payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+            item.update(
+                {
+                    "status": "probe_ok",
+                    "ok": True,
+                    "rows_seen": source_payload_count(payload),
+                    "response_headers": rate_limit,
+                    "action": "endpoint_reachable",
+                }
+            )
+        except ValueError as exc:
+            item.update(
+                {
+                    "status": "probe_failed",
+                    "ok": False,
+                    "error": str(exc),
+                    "action": "inspect_provider_status_or_credentials",
+                }
+            )
+        rows.append(item)
+
+    output = {
+        "secret_safe": True,
+        "live": bool(args.live),
+        "profile": profile_result,
+        "sources": rows,
+        "ok": [row["source"] for row in rows if row.get("ok")],
+        "missing_key": [row["source"] for row in rows if row["status"] == "missing_key"],
+        "failed": [row["source"] for row in rows if row["status"] == "probe_failed"],
+        "writes_artifacts": False,
+        "stores_payloads": False,
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_source_doctor(args: argparse.Namespace) -> int:
     root = Path(args.root)
     if args.source:
@@ -3664,6 +3741,16 @@ def build_parser() -> argparse.ArgumentParser:
     source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")
     source_status_p.add_argument("--pretty", action="store_true")
     source_status_p.set_defaults(func=command_source_status)
+
+    provider_smoke_p = sub.add_parser("provider-smoke", help="secret-safe provider metadata endpoint smoke probes")
+    provider_smoke_p.add_argument("--all", action="store_true", help="probe all configured provider/source adapters")
+    provider_smoke_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to probe; repeatable")
+    provider_smoke_p.add_argument("--live", action="store_true", help="perform network probes; default only checks readiness")
+    provider_smoke_p.add_argument("--timeout", type=int, default=15)
+    provider_smoke_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    provider_smoke_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    provider_smoke_p.add_argument("--pretty", action="store_true")
+    provider_smoke_p.set_defaults(func=command_provider_smoke)
 
     source_doctor_p = sub.add_parser("source-doctor", help="inspect local source snapshot freshness without fetching")
     source_doctor_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to inspect; repeatable")

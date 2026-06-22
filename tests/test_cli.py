@@ -180,6 +180,45 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertFalse(data["written"])
         self.assertIn("OPENROUTER_API_KEY", data["missing_required_env_names"])
 
+    def test_provider_smoke_dry_run_reports_missing_keys_without_writes(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "provider-smoke",
+                "--source",
+                "openrouter-models",
+                "--use-openclaw-profile",
+                "",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertFalse(data["live"])
+        self.assertFalse(data["writes_artifacts"])
+        self.assertFalse(data["stores_payloads"])
+        self.assertEqual(data["missing_key"], ["openrouter-models"])
+        self.assertEqual(data["sources"][0]["status"], "missing_key")
+        self.assertFalse((self.root / "sources").exists())
+
+    def test_provider_smoke_loads_profile_without_printing_values(self) -> None:
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        data = json.loads(
+            self.run_cli(
+                "provider-smoke",
+                "--source",
+                "openrouter-models",
+                "--pretty",
+                env={"HOME": str(home), "OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["ok"], ["openrouter-models"])
+        self.assertEqual(data["sources"][0]["status"], "ready")
+        self.assertIn("Authorization", data["sources"][0]["request_header_names"])
+        encoded = json.dumps(data)
+        self.assertIn("OPENROUTER_API_KEY", encoded)
+        self.assertNotIn("fake-openrouter-key", encoded)
+
     def test_source_fetch_accepts_alias_and_does_not_print_key(self) -> None:
         data = json.loads(
             self.run_cli(
