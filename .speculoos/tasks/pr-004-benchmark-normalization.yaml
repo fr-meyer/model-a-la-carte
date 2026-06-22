@@ -1,0 +1,26 @@
+id: pr-004-benchmark-normalization
+title: Benchmark snapshot normalization
+status: in-progress
+scope:
+  - add benchmark-import for OpenRouter benchmark aggregate snapshots
+  - add benchmark-import for Artificial Analysis language-model snapshots
+  - normalize matched benchmark metrics into the benchmark_scores registry table
+  - keep broad source catalogs conservative by reporting unmatched rows instead of auto-creating model profiles
+  - document benchmark import behavior and source-fetch next commands
+out_of_scope:
+  - changing live routing defaults
+  - paid benchmark runs
+  - adding new model registry profiles
+  - using benchmark scores in fit ranking
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - benchmark-import records OpenRouter index scores for matched local models
+  - benchmark-import records Artificial Analysis evaluation and performance metrics for matched local models
+  - dry-run benchmark imports do not write benchmark_scores rows
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 17 tests
+  - scripts/model-carte-smoke passed
+  - scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-004-benchmark-normalization --json passed with only expected dirty-worktree warning before commit
