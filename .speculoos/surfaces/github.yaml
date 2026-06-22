@@ -25,4 +25,7 @@ notes:
   - PR #5 was merged into dev for release readiness and updated in Project #2 to status Done on 2026-06-22.
   - Project #2 is linked to the repository as of 2026-06-22.
   - PR #10 was merged into dev for key-ready source adapters and updated in Project #2 to status Done on 2026-06-22.
-  - There is no active feature PR after the key-ready source adapter task closeout.
+  - PR #21 was merged into dev for v0.1.1 release preparation on 2026-06-22.
+  - PR #22 promoted dev to main for v0.1.1 on 2026-06-22.
+  - v0.1.1 was published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1 on 2026-06-22.
+  - There is no active feature PR after the v0.1.1 publication metadata closeout.

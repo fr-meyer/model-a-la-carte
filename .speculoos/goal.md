@@ -4,11 +4,11 @@ Build a self-managed model-selection workbench that recommends task-fit models u
 
 ## Current Phase
 
-Ready for the next feature task:
+Ready for the next feature task after the v0.1.1 closeout:
 
-- package baseline, pricing snapshot imports, release readiness, the first GitHub Release, and key-ready source adapters are complete;
+- package baseline, pricing snapshot imports, release readiness, the first GitHub Release, key-ready source adapters, benchmark/report/eval/scoring/retention helpers, and the v0.1.1 GitHub Release are complete;
 - future OpenRouter, Artificial Analysis, and Hugging Face source snapshots now only need the relevant env keys added before running `source-fetch`;
-- repo-local release metadata records `v0.1.0` as published;
+- repo-local release metadata records `v0.1.0` and `v0.1.1` as published;
 - GitHub Project is active and linked through the constrained Mergeguez lane;
 - Vibe remains a planned cockpit/status surface, not a blocker for local package bootstrap.
 

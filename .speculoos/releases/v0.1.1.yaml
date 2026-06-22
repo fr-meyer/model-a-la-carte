@@ -1,6 +1,6 @@
 schema_version: 0.1
 tag: v0.1.1
-status: planned
+status: published
 previous_tag: v0.1.0
 source_branch: dev
 target_branch: main
@@ -43,6 +43,9 @@ included_pull_requests:
   - number: 20
     title: "feat: add refresh retention helpers"
     merge_commit: 850dc636af998e1e78cfe424b089b7b8c2e3f65b
+  - number: 21
+    title: "release: prepare v0.1.1"
+    merge_commit: f9d5f1e2a03532404a7170ca7aaa5d0c166416bf
 validation:
   local:
     - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
@@ -55,12 +58,19 @@ validation:
     - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-013-release-v0.1.1 --json
       status: passed
   github_actions:
-    - status: pending
+    - run_id: 27935152596
+      branch: dev
+      head_sha: f9d5f1e2a03532404a7170ca7aaa5d0c166416bf
+      status: passed
+    - run_id: 27935306794
+      branch: main
+      head_sha: 22a0dc3aad0be8d17885d31a79eec8e08fc0ab0f
+      status: passed
 publication:
-  release_pr: pending
-  final_main_target_sha: pending
-  annotated_tag_object_sha: pending
-  github_release_url: pending
+  release_pr: 22
+  final_main_target_sha: 22a0dc3aad0be8d17885d31a79eec8e08fc0ab0f
+  annotated_tag_object_sha: 29a39aced9b7804ef5d25d80ff9e104a63d3af15
+  github_release_url: https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1
 notes:
   - v0.1.1 release prep records the post-v0.1.0 source, benchmark, report, eval, scoring, and retention stack.
-  - Generic model-a-la-carte tag/GitHub Release publication requires a brokered release path after the main promotion lands.
+  - Published through the dev-to-main release PR, annotated SemVer tag, and GitHub Release flow on 2026-06-22.

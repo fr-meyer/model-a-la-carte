@@ -1,6 +1,6 @@
 # Release Notes
 
-## v0.1.1 - Planned
+## v0.1.1 - Published
 
 Model a la Carte v0.1.1 promotes the key-ready source and reporting stack that
 landed after the first stable baseline.
