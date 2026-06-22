@@ -59,7 +59,7 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 - OpenRouter benchmark aggregate snapshots feed `benchmark-import --source-type openrouter-benchmarks`.
 - Artificial Analysis language-model snapshots feed `benchmark-import --source-type artificial-analysis-language-models`.
 
-Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped.
+Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped. Recommendation runs attach the latest normalized benchmark rows per model as advisory evidence, and Markdown reports surface compact benchmark summaries next to route and pricing evidence. Benchmark scores are still reported as priors rather than used as fit-score input.
 
 `source-refresh` is the orchestration layer for local refresh runs. It can load the OpenClaw private `model-carte` profile into process-local env vars, fetch all ready adapters, and invoke the same pricing/benchmark import paths used by manual commands. Its output reports only profile presence, env-var names, request header names, row counts, paths, and import summaries. To protect the Artificial Analysis free tier, it skips a second same-day `artificial-analysis-language-models` fetch unless `--force` is supplied.
 

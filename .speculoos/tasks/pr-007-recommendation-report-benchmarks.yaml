@@ -1,0 +1,25 @@
+id: pr-007-recommendation-report-benchmarks
+title: Recommendation report benchmark evidence
+status: in-progress
+scope:
+  - attach latest normalized benchmark scores to recommendation JSON output
+  - add benchmark coverage summaries alongside pricing coverage
+  - render benchmark evidence in Markdown recommendation reports
+  - allow report lookup by task id, such as report paper-classification-v1
+out_of_scope:
+  - using benchmark scores as fit-score input
+  - changing live OpenClaw routing defaults
+  - adding local task eval execution
+  - storing raw authenticated source payloads in Git
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - recommendations expose benchmark_scores and benchmark_summary without secret values
+  - reports include a Benchmark Evidence section and benchmark evidence column
+  - report paper-classification-v1 resolves the latest recorded run for that task
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 21 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-007-recommendation-report-benchmarks --json passed with only expected dirty-worktree warning before commit

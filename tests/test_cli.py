@@ -297,8 +297,39 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_report_writes_markdown_for_latest_run(self) -> None:
         self.run_cli("init")
-        self.run_cli("recommend", env={"GEMINI_API_KEY": "fake-test-key"})
-        result = json.loads(self.run_cli("report").stdout)
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "source": "artificial-analysis",
+                            "model_permaslug": "openai/gpt-5.5-20260423",
+                            "display_name": "GPT-5.5 (xhigh)",
+                            "intelligence_index": 74.5,
+                            "coding_index": 65.0,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "openrouter-benchmarks",
+            "--file",
+            str(source),
+            "--source-url",
+            "https://openrouter.ai/api/v1/benchmarks",
+            "--captured-at",
+            "2026-06-22T00:00:00+00:00",
+        )
+        recommend = json.loads(self.run_cli("recommend", "--limit", "20", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
+        gpt = [row for row in recommend["recommendations"] if row["model_id"] == "gpt-5-5-high"][0]
+        self.assertIn("gpt-5-5-high", recommend["benchmarks"]["scores_present"])
+        self.assertIn("intelligence_index", gpt["benchmark_summary"])
+        result = json.loads(self.run_cli("report", "paper-classification-v1").stdout)
         report = Path(result["report"])
         self.assertTrue(report.exists())
         text = report.read_text(encoding="utf-8")
@@ -307,6 +338,9 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("## Route Readiness", text)
         self.assertIn("Best route now", text)
         self.assertIn("## Pricing Snapshot Coverage", text)
+        self.assertIn("## Benchmark Evidence", text)
+        self.assertIn("Benchmark evidence", text)
+        self.assertIn("intelligence_index 74.5", text)
         self.assertNotIn("fake-test-key", text)
 
     def test_pricing_import_openrouter_records_promo_snapshot(self) -> None:

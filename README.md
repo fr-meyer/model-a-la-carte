@@ -10,7 +10,7 @@ The current package is an advisory CLI. It does not change live OpenClaw default
 scripts/model-carte init
 scripts/model-carte doctor --pretty
 scripts/model-carte recommend --pretty
-scripts/model-carte report
+scripts/model-carte report paper-classification-v1
 ```
 
 Run the no-key smoke check:
@@ -74,6 +74,7 @@ For regular local refreshes, `source-refresh --all` loads the OpenClaw private `
 - Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
+- Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
