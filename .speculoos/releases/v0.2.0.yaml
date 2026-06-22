@@ -1,0 +1,62 @@
+schema_version: 0.1
+tag: v0.2.0
+status: planned
+previous_tag: v0.1.1
+source_branch: dev
+target_branch: main
+release_notes_source: RELEASE_NOTES.md
+version:
+  pyproject: 0.2.0
+  package: 0.2.0
+  policy: SemVer annotated tag
+included_pull_requests:
+  - number: 23
+    title: "chore: close v0.1.1 release metadata"
+    merge_commit: ba23e66a68422e9057b10115bfb18b6ba2480651
+  - number: 24
+    title: "feat: add task-family benchmark selectors"
+    merge_commit: 6309846e4c0593c51728ceb236346d3ba08b52b5
+  - number: 25
+    title: "chore: close task-family selector metadata"
+    merge_commit: e0623fa45b531666edf47ba06861fd7a07c938ff
+  - number: 26
+    title: "feat: add local eval execution runner"
+    merge_commit: d3d1aa31780433e3bd61eb8b4af618895bc946e0
+  - number: 27
+    title: "feat: add provider smoke probes"
+    merge_commit: 47e5badda37e4ec7c669fe35331b14260ccabc60
+  - number: 28
+    title: "feat: add route health diagnostics"
+    merge_commit: 66d995ac0a5baede16944896a0f0b25733b27c01
+  - number: 29
+    title: "feat: add scheduled source refresh lane"
+    merge_commit: 1c57b7b3a3c1fde29f0883060c69e1ebd08d2bef
+  - number: 30
+    title: "docs: add external layer ADRs"
+    merge_commit: 77b2bcf3c015f07e3a426b775e0755c330555a70
+  - number: 31
+    title: "chore: record Vibe sidecar repair status"
+    merge_commit: 29b35d411c7e7ae083fbc109d23ca150e6e0a2de
+  - number: 32
+    title: "docs: record Vibe local self-hosted strategy"
+    merge_commit: 44fb45ef9f75c98e7c86be4f0b070982f19b6d38
+validation:
+  local:
+    - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+      status: passed
+    - command: python3 -m unittest discover -s tests -v
+      status: passed
+      result: 32 tests
+    - command: scripts/model-carte-smoke
+      status: passed
+    - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-022-release-v0.2.0 --json
+      status: passed
+  github_actions: []
+publication:
+  release_pr: null
+  final_main_target_sha: null
+  annotated_tag_object_sha: null
+  github_release_url: null
+notes:
+  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and Vibe local self-hosted status.
+  - Publication fields will be filled after the dev-to-main release PR, annotated tag, and GitHub Release are complete.

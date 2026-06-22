@@ -72,19 +72,38 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
         self.assertEqual(result["seeded_models"], 16)
+        self.assertEqual(result["task_profiles"], 9)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
+        self.assertIn("embeddings-retrieval-v1", result["wrote_default_tasks"])
         self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
         self.assertEqual(model_count, 16)
-        self.assertEqual(task_count, 1)
+        self.assertEqual(task_count, 9)
+
+    def test_task_profiles_list_benchmark_selectors(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
+        self.assertEqual(data["count"], 9)
+        self.assertIn("coding-v1", data["profile_ids"])
+        self.assertIn("long-context-research-v1", data["profile_ids"])
+        self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
+        coding = [row for row in data["profiles"] if row["id"] == "coding-v1"][0]
+        self.assertEqual(coding["task_family"], "coding")
+        self.assertTrue(coding["benchmark_selectors"])
+        selector_names = {row["benchmark"] for row in coding["benchmark_selectors"]}
+        self.assertIn("SWE-bench Verified", selector_names)
+        filtered = json.loads(self.run_cli("task-profiles", "--profile", "tool-use-v1", "--pretty").stdout)
+        self.assertEqual(filtered["profile_ids"], ["tool-use-v1"])
 
     def test_recommend_records_ranked_rows(self) -> None:
         self.run_cli("init")
         completed = self.run_cli("recommend", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"})
         data = json.loads(completed.stdout)
         self.assertEqual(data["task_id"], "paper-classification-v1")
+        self.assertEqual(data["task_profile"]["task_family"], "document_classification")
         self.assertGreaterEqual(len(data["recommendations"]), 3)
         names = [row["model"] for row in data["recommendations"]]
         self.assertIn("Gemini 3.5 Flash", names)
@@ -93,6 +112,16 @@ class ModelCarteCliTests(unittest.TestCase):
             rec_count = conn.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0]
         self.assertEqual(run_count, 1)
         self.assertGreaterEqual(rec_count, 3)
+
+    def test_recommend_accepts_builtin_task_profile_id(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("recommend", "--task", "coding-v1", "--limit", "20", "--pretty").stdout)
+        self.assertEqual(data["task_id"], "coding-v1")
+        self.assertEqual(data["task_profile"]["task_family"], "coding")
+        self.assertIn("SWE-bench Verified", {row["benchmark"] for row in data["task_profile"]["benchmark_selectors"]})
+        nex = [row for row in data["recommendations"] if row["model_id"] == "nex-n2-pro-openrouter"][0]
+        self.assertEqual(nex["rationale"]["required_capability_status"]["coding"], "declared_unverified")
+        self.assertIn("tool_calling", nex["rationale"]["preferred_hits"])
 
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
@@ -113,6 +142,43 @@ class ModelCarteCliTests(unittest.TestCase):
         qwen = [row for row in doctor["models_detail"] if row["id"] == "qwen3-7-max"][0]
         self.assertIn("local_litellm_alias", {route["layer"] for route in qwen["routes"]})
         self.assertFalse(any(str(route["layer"]).endswith("_env") for route in qwen["routes"]))
+
+    def test_route_health_reports_litellm_alias_wiring(self) -> None:
+        self.run_cli("init")
+        litellm_config = self.root / "litellm.yaml"
+        litellm_config.write_text(
+            """
+model_list:
+  - model_name: openkb-qwen
+    litellm_params:
+      model: dashscope/qwen3.7-max
+""".lstrip(),
+            encoding="utf-8",
+        )
+        openclaw_config = self.root / "openclaw.json"
+        openclaw_config.write_text(json.dumps({"models": {"litellm/openkb-qwen": {"enabled": True}}}), encoding="utf-8")
+        secrets = self.root / "missing-secrets.json"
+        data = json.loads(
+            self.run_cli(
+                "route-health",
+                "--model",
+                "qwen3-7-max",
+                "--litellm-config",
+                str(litellm_config),
+                "--openclaw-config",
+                str(openclaw_config),
+                "--openclaw-secrets",
+                str(secrets),
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["route_groups"]["runnable_now"], ["qwen3-7-max"])
+        self.assertIn("openkb-qwen", data["litellm"]["configured_aliases"])
+        self.assertIn("litellm/openkb-qwen", data["litellm"]["openclaw_model_refs"])
+        qwen = data["models_detail"][0]
+        self.assertEqual(qwen["best_route"]["layer"], "local_litellm_alias")
+        self.assertEqual(qwen["best_route"]["action"], "use_litellm_alias")
 
     def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
         data = json.loads(
@@ -150,6 +216,45 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(data["status"], "missing_key")
         self.assertFalse(data["written"])
         self.assertIn("OPENROUTER_API_KEY", data["missing_required_env_names"])
+
+    def test_provider_smoke_dry_run_reports_missing_keys_without_writes(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "provider-smoke",
+                "--source",
+                "openrouter-models",
+                "--use-openclaw-profile",
+                "",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertFalse(data["live"])
+        self.assertFalse(data["writes_artifacts"])
+        self.assertFalse(data["stores_payloads"])
+        self.assertEqual(data["missing_key"], ["openrouter-models"])
+        self.assertEqual(data["sources"][0]["status"], "missing_key")
+        self.assertFalse((self.root / "sources").exists())
+
+    def test_provider_smoke_loads_profile_without_printing_values(self) -> None:
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        data = json.loads(
+            self.run_cli(
+                "provider-smoke",
+                "--source",
+                "openrouter-models",
+                "--pretty",
+                env={"HOME": str(home), "OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["ok"], ["openrouter-models"])
+        self.assertEqual(data["sources"][0]["status"], "ready")
+        self.assertIn("Authorization", data["sources"][0]["request_header_names"])
+        encoded = json.dumps(data)
+        self.assertIn("OPENROUTER_API_KEY", encoded)
+        self.assertNotIn("fake-openrouter-key", encoded)
 
     def test_source_fetch_accepts_alias_and_does_not_print_key(self) -> None:
         data = json.loads(
@@ -235,6 +340,31 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(data["sources"][0]["status"], "skipped_existing_daily_snapshot")
         self.assertFalse(data["sources"][0]["written"])
         self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
+
+    def test_source_refresh_schedule_is_install_free_and_secret_safe(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-refresh-schedule",
+                "--source",
+                "openrouter-models",
+                "--cron",
+                "11 4 * * *",
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertFalse(data["install_changes"])
+        self.assertEqual(data["cron"]["expression"], "11 4 * * *")
+        self.assertIn("mkdir -p", data["cron"]["example"])
+        self.assertEqual(data["mode"], "dry_run")
+        self.assertEqual(data["targets"], ["openrouter-models"])
+        self.assertIn("model-carte-refresh-scheduled", data["command"])
+        self.assertIn("--dry-run", data["command"])
+        self.assertIn("--source openrouter-models", data["command"])
+        self.assertFalse(data["writes"]["scheduler_install"])
+        self.assertFalse(data["writes"]["source_snapshots"])
+        self.assertFalse(data["writes"]["retention_deletes"])
+        self.assertTrue(data["guards"]["dry_run_default"])
 
     def test_source_doctor_reports_freshness_without_fetching_or_secrets(self) -> None:
         self.run_cli("init")
@@ -330,6 +460,50 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(repeated["status"], "exists")
         encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
         self.assertNotIn("api_key", encoded.lower())
+
+    def test_eval_run_executes_local_command_with_filtered_env(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(self.run_cli("eval-plan", "--pretty").stdout)
+        cases = Path(planned["cases"])
+        evaluator = self.root / "evaluator.py"
+        evaluator.write_text(
+            """
+import json
+import os
+import sys
+
+case = json.loads(sys.stdin.read())
+if os.environ.get("OPENAI_API_KEY"):
+    print(json.dumps({"case_id": case["id"], "secret_leaked": True}))
+    sys.exit(3)
+print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"]}))
+""".lstrip(),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "eval-run",
+                "--cases",
+                str(cases),
+                "--command",
+                f"{sys.executable} {evaluator}",
+                "--timeout",
+                "5",
+                "--pretty",
+                env={"OPENAI_API_KEY": "fake-openai-key"},
+            ).stdout
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["case_count"], 2)
+        self.assertEqual(result["passed"], 2)
+        self.assertEqual(result["failed"], 0)
+        self.assertIn("OPENAI_API_KEY", result["environment"]["removed_env_names"])
+        encoded = json.dumps(result)
+        self.assertNotIn("fake-openai-key", encoded)
+        rows = [json.loads(line) for line in Path(result["results"]).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual({row["status"] for row in rows}, {"passed"})
+        self.assertEqual(rows[0]["stdout_json"]["decision"], "include")
+        self.assertNotIn("fake-openai-key", json.dumps(rows))
 
     def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
         data = json.loads(
@@ -457,6 +631,8 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("## Route Readiness", text)
         self.assertIn("## Score Policy", text)
         self.assertIn("Score profile: `default`", text)
+        self.assertIn("## Task Benchmark Selectors", text)
+        self.assertIn("Artificial Analysis language models", text)
         self.assertIn("## Recommendation Brief", text)
         self.assertIn("### Try First", text)
         self.assertIn("### Budget / Cheap Extraction Candidates", text)

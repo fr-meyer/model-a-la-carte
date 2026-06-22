@@ -1,0 +1,24 @@
+id: pr-021-vibe-local-self-hosted-strategy
+title: Vibe local self-hosted strategy
+status: merged-to-dev
+scope:
+  - record self-hosted/local Vibe as the chosen strategy
+  - clarify that Vibe cloud-auth MCP organization/project write surfaces are intentionally not configured
+  - keep Mergeguez as the owner of GitHub/Project writes
+  - keep local SQLite helpers as the standard Vibe task bridge
+out_of_scope:
+  - configuring Vibe OAuth/session auth
+  - relying on Vibe cloud organization/project write APIs
+  - changing package runtime behavior
+acceptance:
+  - .speculoos/surfaces/vibe-kanban.yaml marks service health as local self-hosted
+  - manifest Vibe status no longer presents cloud auth as pending work
+  - Speculoos validation passes
+evidence:
+  - scripts/openclaw-vibe-mcp status --timeout 20 reported status ok, local_read ok, and cloud_auth_not_configured for cloud organization/project write APIs
+  - scripts/openclaw-vibe-kanban-service status reported Vibe healthy on 127.0.0.1:40141 with forwarder on 40142
+  - speculoos-loop status --repo . --json reported vibe.http_ok true and vibe.forward_alive true
+  - speculoos-loop validate --repo . --task pr-021-vibe-local-self-hosted-strategy --json passed with only expected dirty-worktree/no-upstream warnings before commit
+  - GitHub PR #32 merged into dev at 44fb45ef9f75c98e7c86be4f0b070982f19b6d38 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #32 on run 27952485876
+  - GitHub Project #2 item for PR #32 was moved to Done

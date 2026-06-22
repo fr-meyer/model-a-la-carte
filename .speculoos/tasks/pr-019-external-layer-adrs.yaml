@@ -1,0 +1,28 @@
+id: pr-019-external-layer-adrs
+title: External-layer ADRs
+status: merged-to-dev
+scope:
+  - add ADRs for package advisory boundaries
+  - add ADRs for source refresh evidence and external scheduler boundaries
+  - add ADRs for route/eval external integration boundaries
+  - link ADRs from README and architecture docs
+out_of_scope:
+  - changing runtime behavior
+  - changing live routing defaults
+  - installing or repairing external services
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - docs/adr contains accepted ADRs for the external-layer decisions
+  - README and docs/architecture.md link to the ADR index
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 32 tests
+  - scripts/model-carte-smoke passed
+  - docs/adr contains three accepted ADRs plus an index
+  - README.md and docs/architecture.md link to docs/adr
+  - speculoos-loop validate --repo . --task pr-019-external-layer-adrs --json passed with only expected dirty-worktree/no-upstream warnings before commit
+  - GitHub PR #30 merged into dev at 77b2bcf3c015f07e3a426b775e0755c330555a70 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #30 on run 27949615391
+  - GitHub Project #2 item for PR #30 was moved to Done

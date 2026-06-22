@@ -8,8 +8,11 @@ The current package is an advisory CLI. It does not change live OpenClaw default
 
 ```bash
 scripts/model-carte init
+scripts/model-carte task-profiles --pretty
 scripts/model-carte doctor --pretty
+scripts/model-carte route-health --pretty
 scripts/model-carte recommend --pretty
+scripts/model-carte recommend --task coding-v1 --pretty
 scripts/model-carte report paper-classification-v1
 ```
 
@@ -43,15 +46,19 @@ scripts/model-carte benchmark-import \
 
 Supported benchmark source families are `openrouter-benchmarks` and `artificial-analysis-language-models`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
 
-Check live source readiness without printing key values:
+Check route and source readiness without printing key values:
 
 ```bash
 scripts/model-carte source-status --pretty
+scripts/model-carte route-health --pretty
+scripts/model-carte provider-smoke --all --pretty
+scripts/model-carte provider-smoke --all --live --pretty
 scripts/model-carte source-doctor --pretty
 scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
 scripts/model-carte source-fetch --source huggingface-leaderboards --dry-run --pretty
 scripts/model-carte source-refresh --all --dry-run --pretty
+scripts/model-carte source-refresh-schedule --pretty
 scripts/model-carte source-prune --keep-per-source 14 --pretty
 scripts/model-carte eval-plan --pretty
 ```
@@ -63,6 +70,10 @@ The keyed adapters read only environment variables:
 - `HF_TOKEN` optionally for Hugging Face gated datasets; public official benchmark discovery does not require it.
 
 When a required key is absent, `source-fetch` returns a secret-safe `missing_key` JSON result and exits successfully. When the key is present, it writes the raw provider JSON under `.model-carte/sources/`. OpenRouter model snapshots can then be imported into pricing evidence, and benchmark snapshots can be imported into benchmark score evidence, with the `next_commands` value printed by `source-fetch`.
+
+Use `provider-smoke` before source refreshes or live eval work to check endpoint/key readiness without writing snapshots. By default it is a no-network readiness probe. Add `--live` to perform metadata endpoint probes; the command reports row counts and rate-limit headers but does not store response payloads.
+
+Use `route-health` before live eval work to inspect model route readiness and LiteLLM/OpenClaw alias wiring. It reports runnable groups, missing-key groups, route-discovery gaps, and action hints without printing credential values. LiteLLM alias presence is diagnostic only and is not used as recommendation fit-score input.
 
 For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
@@ -82,6 +93,15 @@ scripts/model-carte-refresh-daily --dry-run
 
 The helper runs `source-doctor`, `source-refresh --all`, and `source-prune`. Retention deletion still requires `--apply-prune`.
 
+For a scheduler-safe lane, first inspect the install-free plan, then run the wrapper in dry-run mode:
+
+```bash
+scripts/model-carte source-refresh-schedule --pretty
+scripts/model-carte-refresh-scheduled --dry-run
+```
+
+`source-refresh-schedule` prints an example cron command but does not install it. `model-carte-refresh-scheduled` uses a local lock under `.model-carte/`, writes per-stage JSON under `.model-carte/refresh-runs/`, and defaults to dry-run. Use `--live` only when the source profile and quotas are ready. Retention deletion still requires `--apply-prune`.
+
 Create and validate an offline eval template before any live model calls:
 
 ```bash
@@ -89,7 +109,16 @@ scripts/model-carte eval-plan --task paper-classification-v1 --pretty
 scripts/model-carte eval-validate --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl --pretty
 ```
 
-The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before adding any model execution step.
+Run a local evaluator command once per sanitized case:
+
+```bash
+scripts/model-carte eval-run \
+  --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl \
+  --command 'python path/to/local_evaluator.py' \
+  --pretty
+```
+
+The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
 
 Use score controls when you want a different advisory ranking emphasis without editing the task spec file:
 
@@ -98,6 +127,15 @@ scripts/model-carte recommend --score-profile budget --weight quality=0.2 --max-
 ```
 
 Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeated `--weight key=value` overrides accept `quality`, `cost`, `speed`, and `capability`. Reports include the normalized score policy used for the recorded run.
+
+List built-in task families and their benchmark selectors:
+
+```bash
+scripts/model-carte task-profiles --pretty
+scripts/model-carte task-profiles --profile tool-use-v1 --pretty
+```
+
+Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
 
 ## Current Scope
 
@@ -109,15 +147,20 @@ Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeat
 - Model multiple route layers per candidate, including local LiteLLM aliases, direct provider routes, OpenRouter routes, self-host candidates, and benchmark-only placeholders.
 - Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
+- Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, and adjudication.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
+- Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
+- Run secret-safe provider smoke probes without writing snapshots or printing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
+- Plan and run scheduler-safe source refreshes with lock and per-run artifacts, while leaving scheduler installation external.
 - Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
+- Execute local eval commands against sanitized JSONL cases without provider calls from the runner.
 - Override advisory score profile, weights, and price constraints per recommendation run.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
@@ -126,13 +169,14 @@ Route metadata may contain route names, alias names, env-var names, SecretRef/pr
 
 Development targets `dev` first. Stable releases are promoted separately from `dev` to `main` and tagged only after the promotion lands. See [docs/release-policy.md](docs/release-policy.md).
 
+External-layer boundaries are captured in [docs/adr/](docs/adr/): the package remains advisory, source refresh stays evidence-based, and live route/eval integration remains explicit.
+
 ## License
 
 Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 ## Not Yet In Scope
 
-- Live provider smoke tests.
 - Automatic routing.
 - Paid benchmark/API calls.
 - Vibe/GitHub writes without explicit approval.

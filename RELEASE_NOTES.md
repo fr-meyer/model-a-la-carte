@@ -1,6 +1,39 @@
 # Release Notes
 
-## v0.1.1 - Planned
+## Unreleased
+
+- Nothing yet.
+
+## v0.2.0 - Planned
+
+- Seed built-in task-family profiles for coding, long-context research, tool
+  use, OCR/document extraction, summarization, translation,
+  embeddings/retrieval, and adjudication.
+- Add `task-profiles` to list task profiles and benchmark selectors.
+- Let `recommend --task <profile-id>` load seeded task profiles by id, while
+  keeping custom JSON task specs supported.
+- Include task benchmark selector metadata in recommendation JSON and Markdown
+  reports.
+- Add `eval-run` for local evaluator command execution against sanitized JSONL
+  cases, with filtered environment variables and ignored local artifacts.
+- Add secret-safe `provider-smoke` probes for provider metadata endpoint
+  readiness and optional live checks.
+- Add `route-health` diagnostics for provider routes, LiteLLM aliases,
+  OpenClaw model refs, and SecretRef readiness without changing live routing.
+- Add `source-refresh-schedule` and `scripts/model-carte-refresh-scheduled`
+  for scheduler-safe dry runs and guarded live source refreshes.
+- Add ADRs for the package advisory boundary, source refresh evidence boundary,
+  and route/eval external boundary.
+- Record the repaired Vibe sidecar status and the local self-hosted Vibe
+  strategy used by the Speculoos cockpit.
+
+Release validation:
+
+- Unit tests pass without provider keys.
+- `scripts/model-carte-smoke` passes without provider keys.
+- GitHub Actions CI runs the no-key checks on Python 3.10 and 3.12.
+
+## v0.1.1 - Published
 
 Model a la Carte v0.1.1 promotes the key-ready source and reporting stack that
 landed after the first stable baseline.

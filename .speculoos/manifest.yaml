@@ -1,29 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-013-release-v0.1.1
+canonical_task: pr-022-release-v0.2.0
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: release/prepare-v0.1.1
+  working_branch: release/v0.2.0
 status:
-  phase: active-pr
+  phase: release-prep
   pret_a_coder: satisfied-local
   blocker_summary:
-    - v0.1.0 is published on main.
-    - Key-ready source adapters are merged into dev via PR #10.
-    - Benchmark normalization merged via PR #12.
-    - Source refresh/profile loading merged via PR #13.
-    - Model alias expansion merged via PR #14.
-    - Recommendation report benchmark evidence merged via PR #15.
-    - Report quality sections merged via PR #16.
-    - Source freshness doctor merged via PR #17.
-    - Offline eval harness skeleton merged via PR #18.
-    - Per-run scoring formula controls merged via PR #19.
-    - Refresh helper and local snapshot retention merged via PR #20.
-    - v0.1.1 release prep is in progress.
+    - PR-022 prepares v0.2.0 release metadata for dev-to-main promotion.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -33,12 +22,12 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  current_release_evidence: .speculoos/releases/v0.1.1.yaml
+  current_release_evidence: .speculoos/releases/v0.2.0.yaml
 validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 14 passed, 0 failed
+    result: 32 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -70,11 +59,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: local-branch-not-yet-published
+    status: release-prep-pending-publication
     base_branch: dev
   vibe_kanban:
-    enabled: planned
-    status: blocked-on-sidecar-fix
+    enabled: true
+    status: service-healthy-local-self-hosted
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:

@@ -1,0 +1,29 @@
+id: pr-017-route-health-litellm
+title: Route health and LiteLLM diagnostics
+status: merged-to-dev
+scope:
+  - add a route-health CLI command for route readiness and LiteLLM/OpenClaw alias wiring
+  - report runnable, missing-key, missing-route, and route-discovery model groups
+  - keep LiteLLM/OpenClaw route evidence advisory and excluded from fit-score input
+  - support local config path overrides for deterministic no-secret tests
+  - include route-health in no-key smoke coverage and documentation
+out_of_scope:
+  - changing live OpenClaw routing defaults
+  - invoking model inference providers
+  - writing LiteLLM or OpenClaw config files
+  - printing credential values
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - route-health reports LiteLLM/OpenClaw alias wiring without printing credential values
+  - route-health output states that LiteLLM wiring is not used as fit-score input
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 31 tests
+  - scripts/model-carte-smoke passed
+  - scripts/model-carte route-health --pretty passed and reported LiteLLM/OpenClaw alias wiring without credential values
+  - speculoos-loop validate --repo . --task pr-017-route-health-litellm --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #28 merged into dev at 66d995ac0a5baede16944896a0f0b25733b27c01 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #28 on run 27948618448
+  - GitHub Project #2 item for PR #28 was moved to Done

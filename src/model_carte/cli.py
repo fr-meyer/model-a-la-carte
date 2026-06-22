@@ -10,7 +10,9 @@ import os
 import re
 import shlex
 import sqlite3
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -410,6 +412,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
 DEFAULT_TASK: dict[str, Any] = {
     "id": "paper-classification-v1",
     "name": "Zotero/PageIndex paper classification gate",
+    "task_family": "document_classification",
     "task_type": "document_classification",
     "description": "Choose models for source-backed research-paper classification before running the actual corpus eval.",
     "required_capabilities": ["structured_json", "document_reasoning"],
@@ -427,7 +430,199 @@ DEFAULT_TASK: dict[str, Any] = {
         "private_data_allowed_providers": ["google", "dashscope", "openai", "anthropic", "zai", "deepseek", "minimax"],
         "advisory_only": True,
     },
+    "benchmark_selectors": [
+        {
+            "id": "aa-intelligence",
+            "benchmark": "Artificial Analysis language models",
+            "metrics": ["artificial_analysis_intelligence_index"],
+            "use": "general reasoning prior for source-backed paper triage",
+        },
+        {
+            "id": "openrouter-aa",
+            "benchmark": "OpenRouter Artificial Analysis aggregate",
+            "metrics": ["intelligence_index"],
+            "use": "cross-check imported benchmark priors against route catalog aliases",
+        },
+        {
+            "id": "local-paper-classification",
+            "benchmark": "local eval",
+            "metrics": ["schema_validity", "label_accuracy", "evidence_grounding"],
+            "use": "highest-weight evidence once private/sanitized cases exist",
+        },
+    ],
 }
+
+
+def task_spec(
+    *,
+    id: str,
+    name: str,
+    task_family: str,
+    task_type: str,
+    description: str,
+    required_capabilities: list[str],
+    preferred_capabilities: list[str],
+    preferred_roles: list[str],
+    weights: dict[str, float],
+    benchmark_selectors: list[dict[str, Any]],
+    max_input_price: float = 8.0,
+    max_output_price: float = 8.0,
+) -> dict[str, Any]:
+    return {
+        "id": id,
+        "name": name,
+        "task_family": task_family,
+        "task_type": task_type,
+        "description": description,
+        "required_capabilities": required_capabilities,
+        "preferred_capabilities": preferred_capabilities,
+        "preferred_roles": preferred_roles,
+        "weights": weights,
+        "constraints": {
+            "max_input_price_per_million": max_input_price,
+            "max_output_price_per_million": max_output_price,
+            "advisory_only": True,
+        },
+        "benchmark_selectors": benchmark_selectors,
+    }
+
+
+DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
+    DEFAULT_TASK["id"]: DEFAULT_TASK,
+    "coding-v1": task_spec(
+        id="coding-v1",
+        name="Coding and code-review model selection",
+        task_family="coding",
+        task_type="coding",
+        description="Choose models for implementation, code review, and repository maintenance tasks.",
+        required_capabilities=["structured_json", "coding"],
+        preferred_capabilities=["tool_calling", "reasoning", "fast"],
+        preferred_roles=["agentic_tool_coder", "frontier_reader", "premium_judge", "balanced_reader"],
+        weights={"quality": 0.55, "cost": 0.18, "speed": 0.17, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
+            {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/tool coding prior"},
+            {"id": "aa-coding", "benchmark": "Artificial Analysis coding index", "metrics": ["artificial_analysis_coding_index"], "use": "broad coding prior"},
+            {"id": "local-repo-smoke", "benchmark": "local eval", "metrics": ["tests_passed", "diff_validity"], "use": "highest-weight evidence before trusting a coding route"},
+        ],
+    ),
+    "long-context-research-v1": task_spec(
+        id="long-context-research-v1",
+        name="Long-context research synthesis",
+        task_family="long_context_research",
+        task_type="research_synthesis",
+        description="Choose models for long-document reading, evidence synthesis, and source-grounded research reports.",
+        required_capabilities=["long_context", "document_reasoning", "structured_json"],
+        preferred_capabilities=["judge", "low_cost"],
+        preferred_roles=["frontier_reader", "balanced_reader", "premium_judge", "low_cost_reader"],
+        weights={"quality": 0.58, "cost": 0.20, "speed": 0.10, "capability": 0.12},
+        benchmark_selectors=[
+            {"id": "longbench", "benchmark": "LongBench / long-context QA", "metrics": ["qa_accuracy", "retrieval_accuracy"], "use": "long-context prior"},
+            {"id": "ruler", "benchmark": "RULER", "metrics": ["needle_retrieval", "multi_hop"], "use": "context-window reliability prior"},
+            {"id": "aa-intelligence", "benchmark": "Artificial Analysis intelligence index", "metrics": ["artificial_analysis_intelligence_index"], "use": "general reasoning prior"},
+            {"id": "local-source-grounding", "benchmark": "local eval", "metrics": ["citation_precision", "answer_grounding"], "use": "highest-weight evidence for private corpora"},
+        ],
+    ),
+    "tool-use-v1": task_spec(
+        id="tool-use-v1",
+        name="Tool-use and agentic workflow selection",
+        task_family="tool_use",
+        task_type="tool_use",
+        description="Choose models for function calling, CLI/tool orchestration, and agentic workflows.",
+        required_capabilities=["tool_calling", "structured_json"],
+        preferred_capabilities=["reasoning", "coding", "fast"],
+        preferred_roles=["agentic_tool_coder", "frontier_reader", "premium_judge"],
+        weights={"quality": 0.50, "cost": 0.16, "speed": 0.18, "capability": 0.16},
+        benchmark_selectors=[
+            {"id": "bfcl", "benchmark": "Berkeley Function Calling Leaderboard", "metrics": ["function_call_accuracy"], "use": "function-calling prior"},
+            {"id": "tau-bench", "benchmark": "Tau-Bench", "metrics": ["task_success"], "use": "agentic workflow prior"},
+            {"id": "aa-agentic", "benchmark": "Artificial Analysis agentic index", "metrics": ["artificial_analysis_agentic_index"], "use": "broad agentic prior"},
+            {"id": "local-tool-smoke", "benchmark": "local eval", "metrics": ["tool_plan_validity", "tool_error_recovery"], "use": "highest-weight evidence for OpenClaw workflows"},
+        ],
+    ),
+    "ocr-docs-v1": task_spec(
+        id="ocr-docs-v1",
+        name="OCR and document extraction",
+        task_family="ocr_docs",
+        task_type="document_extraction",
+        description="Choose models for OCR-adjacent document understanding, extraction, and structured parsing.",
+        required_capabilities=["document_reasoning", "structured_json"],
+        preferred_capabilities=["vision", "ocr", "long_context"],
+        preferred_roles=["balanced_reader", "frontier_reader", "cheap_extractor", "premium_judge"],
+        weights={"quality": 0.52, "cost": 0.22, "speed": 0.12, "capability": 0.14},
+        benchmark_selectors=[
+            {"id": "ocrbench", "benchmark": "OCRBench", "metrics": ["ocr_accuracy"], "use": "OCR prior when vision/OCR routes exist"},
+            {"id": "docvqa", "benchmark": "DocVQA", "metrics": ["answer_accuracy"], "use": "document QA prior"},
+            {"id": "local-doc-extract", "benchmark": "local eval", "metrics": ["field_f1", "schema_validity"], "use": "highest-weight extraction evidence"},
+        ],
+    ),
+    "summarization-v1": task_spec(
+        id="summarization-v1",
+        name="Summarization and briefing",
+        task_family="summarization",
+        task_type="summarization",
+        description="Choose models for source-faithful summaries, briefs, and report distillation.",
+        required_capabilities=["long_context", "structured_json"],
+        preferred_capabilities=["document_reasoning", "fast", "low_cost"],
+        preferred_roles=["balanced_reader", "low_cost_reader", "cheap_extractor", "frontier_reader"],
+        weights={"quality": 0.44, "cost": 0.28, "speed": 0.18, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "longbench-summary", "benchmark": "LongBench summarization", "metrics": ["summary_quality"], "use": "long-summary prior"},
+            {"id": "summ-eval", "benchmark": "SummEval / factual consistency", "metrics": ["coherence", "faithfulness"], "use": "summary quality prior"},
+            {"id": "local-summary-qa", "benchmark": "local eval", "metrics": ["faithfulness", "omission_rate"], "use": "highest-weight summary evidence"},
+        ],
+    ),
+    "translation-v1": task_spec(
+        id="translation-v1",
+        name="Translation and multilingual transfer",
+        task_family="translation",
+        task_type="translation",
+        description="Choose models for translation, bilingual normalization, and multilingual extraction tasks.",
+        required_capabilities=["structured_json"],
+        preferred_capabilities=["multilingual", "translation", "low_cost"],
+        preferred_roles=["balanced_reader", "low_cost_reader", "frontier_reader"],
+        weights={"quality": 0.50, "cost": 0.25, "speed": 0.15, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "wmt", "benchmark": "WMT", "metrics": ["translation_quality"], "use": "translation prior"},
+            {"id": "flores-200", "benchmark": "FLORES-200", "metrics": ["multilingual_accuracy"], "use": "multilingual coverage prior"},
+            {"id": "local-bilingual-check", "benchmark": "local eval", "metrics": ["meaning_preservation", "terminology_accuracy"], "use": "highest-weight task evidence"},
+        ],
+    ),
+    "embeddings-retrieval-v1": task_spec(
+        id="embeddings-retrieval-v1",
+        name="Embeddings and retrieval",
+        task_family="embeddings_retrieval",
+        task_type="retrieval",
+        description="Choose embedding or retrieval routes for search, clustering, and RAG support.",
+        required_capabilities=["embeddings"],
+        preferred_capabilities=["retrieval", "multilingual", "low_cost"],
+        preferred_roles=["embedding_retriever", "cheap_extractor", "low_cost_reader"],
+        weights={"quality": 0.50, "cost": 0.30, "speed": 0.10, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "mteb", "benchmark": "MTEB", "metrics": ["mean_score", "retrieval_score"], "use": "embedding quality prior"},
+            {"id": "beir", "benchmark": "BEIR", "metrics": ["nDCG@10"], "use": "retrieval prior"},
+            {"id": "miracl", "benchmark": "MIRACL", "metrics": ["multilingual_retrieval"], "use": "multilingual retrieval prior"},
+            {"id": "local-rag-retrieval", "benchmark": "local eval", "metrics": ["recall_at_k", "citation_hit_rate"], "use": "highest-weight RAG evidence"},
+        ],
+    ),
+    "adjudication-v1": task_spec(
+        id="adjudication-v1",
+        name="Adjudication and judging",
+        task_family="adjudication",
+        task_type="adjudication",
+        description="Choose models for judging, tie-breaking, rubric scoring, and disagreement resolution.",
+        required_capabilities=["judge", "structured_json"],
+        preferred_capabilities=["document_reasoning", "reasoning", "long_context"],
+        preferred_roles=["premium_judge", "frontier_reader", "balanced_reader"],
+        weights={"quality": 0.68, "cost": 0.10, "speed": 0.08, "capability": 0.14},
+        benchmark_selectors=[
+            {"id": "hle", "benchmark": "Humanity's Last Exam / expert QA", "metrics": ["accuracy"], "use": "hard-reasoning prior"},
+            {"id": "arena-hard", "benchmark": "Arena-Hard / pairwise judging", "metrics": ["win_rate"], "use": "judgment prior"},
+            {"id": "local-adjudication", "benchmark": "local eval", "metrics": ["rubric_agreement", "calibration"], "use": "highest-weight adjudication evidence"},
+        ],
+    ),
+}
+DEFAULT_TASK_IDS = tuple(DEFAULT_TASK_SPECS)
 
 DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
     {
@@ -932,6 +1127,71 @@ def write_default_task(path: Path) -> bool:
     return True
 
 
+def clone_json(value: Any) -> Any:
+    return json.loads(json.dumps(value))
+
+
+def default_task_spec(task_id: str) -> dict[str, Any]:
+    try:
+        return clone_json(DEFAULT_TASK_SPECS[task_id])
+    except KeyError as exc:
+        known = ", ".join(DEFAULT_TASK_IDS)
+        raise ValueError(f"unknown default task profile: {task_id}; expected one of {known}") from exc
+
+
+def write_default_task_specs(root: Path) -> list[str]:
+    task_dir = root / "task-specs"
+    task_dir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    for task_id in DEFAULT_TASK_IDS:
+        path = task_dir / f"{task_id}.json"
+        if path.exists():
+            continue
+        path.write_text(json.dumps(default_task_spec(task_id), indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+        written.append(task_id)
+    return written
+
+
+def load_default_or_file_task_specs(root: Path) -> list[dict[str, Any]]:
+    task_dir = root / "task-specs"
+    specs: dict[str, dict[str, Any]] = {task_id: default_task_spec(task_id) for task_id in DEFAULT_TASK_IDS}
+    if task_dir.exists():
+        for path in sorted(task_dir.glob("*.json")):
+            try:
+                spec = load_json(path)
+            except (OSError, json.JSONDecodeError, ValueError):
+                continue
+            task_id = str(spec.get("id") or path.stem)
+            specs[task_id] = spec
+    return [specs[task_id] for task_id in sorted(specs)]
+
+
+def task_profile_summary(spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": spec.get("id"),
+        "name": spec.get("name"),
+        "task_family": spec.get("task_family") or spec.get("task_type"),
+        "task_type": spec.get("task_type"),
+        "description": spec.get("description"),
+        "required_capabilities": spec.get("required_capabilities") or [],
+        "preferred_capabilities": spec.get("preferred_capabilities") or [],
+        "preferred_roles": spec.get("preferred_roles") or [],
+        "weights": spec.get("weights") or {},
+        "benchmark_selectors": spec.get("benchmark_selectors") or [],
+    }
+
+
+def benchmark_selector_lines(selectors: list[dict[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    for selector in selectors:
+        benchmark = selector.get("benchmark") or selector.get("id") or "unnamed benchmark"
+        metrics = ", ".join(str(metric) for metric in selector.get("metrics") or [])
+        use = selector.get("use") or "advisory prior"
+        suffix = f" ({metrics})" if metrics else ""
+        lines.append(f"- `{benchmark}`{suffix}: {use}.")
+    return lines
+
+
 def upsert_task(conn: sqlite3.Connection, spec: dict[str, Any]) -> None:
     required = ["id", "name", "task_type"]
     missing = [k for k in required if not spec.get(k)]
@@ -1243,11 +1503,17 @@ def route_signal(
     return RouteSignal(False, "unknown", "unknown_layer", "fix_route_layer_metadata", f"unknown route layer: {layer or 'empty'}")
 
 
-def route_diagnostics(row: sqlite3.Row) -> dict[str, Any]:
+def route_diagnostics(
+    row: sqlite3.Row,
+    *,
+    litellm_aliases: set[str] | None = None,
+    openclaw_litellm_refs: set[str] | None = None,
+    secret_paths: set[str] | None = None,
+) -> dict[str, Any]:
     routes = safe_routes_from_row(row)
-    litellm_aliases = set(read_litellm_model_aliases())
-    openclaw_litellm_refs = set(read_openclaw_litellm_refs())
-    secret_paths = private_secret_key_paths(OPENCLAW_SECRETS)
+    litellm_aliases = litellm_aliases if litellm_aliases is not None else set(read_litellm_model_aliases())
+    openclaw_litellm_refs = openclaw_litellm_refs if openclaw_litellm_refs is not None else set(read_openclaw_litellm_refs())
+    secret_paths = secret_paths if secret_paths is not None else private_secret_key_paths(OPENCLAW_SECRETS)
     details = []
     best: dict[str, Any] | None = None
 
@@ -2090,16 +2356,27 @@ def command_init(args: argparse.Namespace) -> int:
     root = Path(args.root)
     db_path = Path(args.db) if args.db else root / "registry.sqlite"
     ensure_dirs(root)
-    wrote_task = write_default_task(root / "task-specs" / "paper-classification-v1.json")
+    wrote_tasks = write_default_task_specs(root)
     with connect(db_path) as conn:
         if args.seed:
             seeded = seed_models(conn)
-            task_spec = load_json(root / "task-specs" / "paper-classification-v1.json")
-            upsert_task(conn, task_spec)
+            for task_spec in load_default_or_file_task_specs(root):
+                upsert_task(conn, task_spec)
             conn.commit()
         else:
             seeded = 0
-    print(json_dumps({"db": str(db_path), "root": str(root), "seeded_models": seeded, "wrote_default_task": wrote_task}))
+    print(
+        json_dumps(
+            {
+                "db": str(db_path),
+                "root": str(root),
+                "seeded_models": seeded,
+                "wrote_default_task": DEFAULT_TASK["id"] in wrote_tasks,
+                "wrote_default_tasks": wrote_tasks,
+                "task_profiles": len(DEFAULT_TASK_SPECS),
+            }
+        )
+    )
     return 0
 
 
@@ -2133,6 +2410,24 @@ def command_status(args: argparse.Namespace) -> int:
                 }
             )
     output = {"db": args.db, "models": len(models), "tasks": tasks, "runs": runs, "credential_audit": rows}
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_task_profiles(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    specs = load_default_or_file_task_specs(root)
+    if args.profile:
+        specs = [spec for spec in specs if spec.get("id") == args.profile]
+        if not specs:
+            raise ValueError(f"task profile not found: {args.profile}")
+    rows = [task_profile_summary(spec) for spec in specs]
+    output = {
+        "default_task": DEFAULT_TASK["id"],
+        "profiles": rows,
+        "profile_ids": [row["id"] for row in rows],
+        "count": len(rows),
+    }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
 
@@ -2230,6 +2525,72 @@ def command_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_route_health(args: argparse.Namespace) -> int:
+    litellm_config = Path(args.litellm_config) if args.litellm_config else LITELLM_CONFIG
+    openclaw_config = Path(args.openclaw_config) if args.openclaw_config else OPENCLAW_CONFIG
+    openclaw_secrets = Path(args.openclaw_secrets) if args.openclaw_secrets else OPENCLAW_SECRETS
+    litellm_aliases = set(read_litellm_model_aliases(litellm_config))
+    openclaw_litellm_refs = set(read_openclaw_litellm_refs(openclaw_config))
+    secret_paths = private_secret_key_paths(openclaw_secrets)
+    wanted_models = set(args.model or [])
+    wanted_layer = args.layer
+
+    with connect(Path(args.db)) as conn:
+        models = fetch_models(conn)
+
+    rows = []
+    action_summary: dict[str, int] = {}
+    for row in models:
+        if wanted_models and row["id"] not in wanted_models:
+            continue
+        diagnostics = route_diagnostics(
+            row,
+            litellm_aliases=litellm_aliases,
+            openclaw_litellm_refs=openclaw_litellm_refs,
+            secret_paths=secret_paths,
+        )
+        routes = diagnostics["routes"]
+        if wanted_layer:
+            routes = [route for route in routes if route.get("layer") == wanted_layer]
+        for route in routes:
+            action = str(route.get("action") or "unknown")
+            action_summary[action] = action_summary.get(action, 0) + 1
+        rows.append(
+            {
+                "id": row["id"],
+                "name": row["canonical_name"],
+                "provider": row["provider"],
+                "role": row["role"],
+                "route_readiness": diagnostics["readiness"],
+                "best_route": diagnostics["best_route"],
+                "routes": routes,
+                "promo_warnings": diagnostics["promo_warnings"],
+            }
+        )
+
+    output = {
+        "secret_safe": True,
+        "models": len(rows),
+        "litellm": {
+            "config_path_provided": bool(args.litellm_config),
+            "configured_aliases": sorted(litellm_aliases),
+            "openclaw_model_refs": sorted(openclaw_litellm_refs),
+            "secretref_hint": any("litellm" in path.lower() for path in secret_paths),
+            "used_as_fit_score_input": False,
+        },
+        "route_groups": {
+            "runnable_now": [row["id"] for row in rows if row["route_readiness"] == "runnable_now"],
+            "needs_key": [row["id"] for row in rows if row["route_readiness"] == "needs_key"],
+            "needs_route": [row["id"] for row in rows if row["route_readiness"] == "needs_route"],
+            "needs_route_discovery": [row["id"] for row in rows if row["route_readiness"] == "needs_route_discovery"],
+        },
+        "action_summary": dict(sorted(action_summary.items())),
+        "models_detail": rows,
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_source_status(args: argparse.Namespace) -> int:
     if args.source:
         adapters = [resolve_source_adapter(args.source)]
@@ -2241,6 +2602,83 @@ def command_source_status(args: argparse.Namespace) -> int:
         "sources": rows,
         "ready": [row["id"] for row in rows if row["status"] == "ready"],
         "missing_key": [row["id"] for row in rows if row["status"] == "missing_key"],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_provider_smoke(args: argparse.Namespace) -> int:
+    if args.use_openclaw_profile:
+        profile_result = load_openclaw_profile_env(args.use_openclaw_profile, override=args.profile_override)
+    else:
+        profile_result = None
+
+    if args.all:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    elif args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        raise ValueError("provider-smoke requires --all or at least one --source")
+
+    rows = []
+    for adapter in adapters:
+        status = source_status_item(adapter)
+        headers = source_fetch_headers(adapter)
+        item: dict[str, Any] = {
+            "source": adapter.id,
+            "label": adapter.label,
+            "source_family": adapter.source_family,
+            "endpoint": adapter.endpoint,
+            "docs_url": adapter.docs_url,
+            "required_env": status["required_env"],
+            "optional_env": status["optional_env"],
+            "ready_required_env_names": status["ready_required_env_names"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "ready_optional_env_names": status["ready_optional_env_names"],
+            "request_header_names": safe_header_names(headers),
+            "dry_run": not args.live,
+            "writes_artifacts": False,
+        }
+        if status["status"] == "missing_key":
+            item.update({"status": "missing_key", "ok": False, "action": "configure_required_env"})
+            rows.append(item)
+            continue
+        if not args.live:
+            item.update({"status": "ready", "ok": True, "action": "run_with_--live_to_probe_endpoint"})
+            rows.append(item)
+            continue
+        try:
+            payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+            item.update(
+                {
+                    "status": "probe_ok",
+                    "ok": True,
+                    "rows_seen": source_payload_count(payload),
+                    "response_headers": rate_limit,
+                    "action": "endpoint_reachable",
+                }
+            )
+        except ValueError as exc:
+            item.update(
+                {
+                    "status": "probe_failed",
+                    "ok": False,
+                    "error": str(exc),
+                    "action": "inspect_provider_status_or_credentials",
+                }
+            )
+        rows.append(item)
+
+    output = {
+        "secret_safe": True,
+        "live": bool(args.live),
+        "profile": profile_result,
+        "sources": rows,
+        "ok": [row["source"] for row in rows if row.get("ok")],
+        "missing_key": [row["source"] for row in rows if row["status"] == "missing_key"],
+        "failed": [row["source"] for row in rows if row["status"] == "probe_failed"],
+        "writes_artifacts": False,
+        "stores_payloads": False,
     }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
@@ -2546,6 +2984,87 @@ def command_source_refresh(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_refresh_schedule(args: argparse.Namespace) -> int:
+    target_args: list[str] = []
+    if args.source:
+        for source in args.source:
+            target_args.extend(["--source", source])
+    else:
+        target_args.append("--all")
+
+    command = [
+        "scripts/model-carte-refresh-scheduled",
+        "--root",
+        str(args.root),
+        "--db",
+        str(args.db),
+        "--keep-per-source",
+        str(args.keep_per_source),
+    ]
+    command.extend(target_args)
+    command.append("--live" if args.live else "--dry-run")
+    if args.apply_prune:
+        command.append("--apply-prune")
+    if args.force:
+        command.append("--force")
+    if not args.import_sources:
+        command.append("--no-import")
+    if args.use_openclaw_profile != "model-carte":
+        command.extend(["--use-openclaw-profile", args.use_openclaw_profile])
+    if args.profile_override:
+        command.append("--profile-override")
+
+    command_text = shlex.join(command)
+    log_dir = Path(args.root) / "logs"
+    log_path = log_dir / "source-refresh-scheduled.log"
+    cron_example = (
+        f"{args.cron} cd {shlex.quote(args.cwd)} && "
+        f"mkdir -p {shlex.quote(str(log_dir))} && "
+        f"{command_text} >> {shlex.quote(str(log_path))} 2>&1"
+    )
+    output = {
+        "secret_safe": True,
+        "install_changes": False,
+        "scheduler": "external",
+        "cadence": "daily",
+        "timezone": args.timezone,
+        "cron": {
+            "expression": args.cron,
+            "example": cron_example,
+        },
+        "command": command_text,
+        "mode": "live" if args.live else "dry_run",
+        "targets": args.source or ["all"],
+        "lock": {
+            "strategy": "mkdir",
+            "path": str(Path(args.root) / "source-refresh.lock"),
+        },
+        "artifacts": {
+            "run_dir": str(Path(args.root) / "refresh-runs" / "<timestamp>"),
+            "log": str(log_path),
+            "summary": "summary.json",
+            "stage_outputs": ["source-doctor.json", "source-refresh.json", "source-prune.json"],
+        },
+        "writes": {
+            "scheduler_install": False,
+            "source_snapshots": bool(args.live),
+            "retention_deletes": bool(args.apply_prune),
+        },
+        "guards": {
+            "dry_run_default": not args.live,
+            "retention_delete_requires_apply_prune": True,
+            "artificial_analysis_same_day_guard": not args.force,
+        },
+        "next_steps": [
+            "Review the generated command.",
+            "Run scripts/model-carte-refresh-scheduled --dry-run before enabling a live scheduler.",
+            "Install the cron/systemd entry outside this package when ready.",
+        ],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
     if task:
         path = Path(task)
@@ -2554,13 +3073,13 @@ def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
         task_path = root / "task-specs" / f"{task}.json"
         if task_path.exists():
             return load_json(task_path)
-        if task == DEFAULT_TASK["id"]:
-            return dict(DEFAULT_TASK)
+        if task in DEFAULT_TASK_SPECS:
+            return default_task_spec(task)
         raise ValueError(f"task spec not found: {task}")
     default_path = root / "task-specs" / f"{DEFAULT_TASK['id']}.json"
     if default_path.exists():
         return load_json(default_path)
-    return dict(DEFAULT_TASK)
+    return default_task_spec(DEFAULT_TASK["id"])
 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -2651,6 +3170,125 @@ def command_eval_validate(args: argparse.Namespace) -> int:
         "no_provider_calls": True,
     }
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+SENSITIVE_ENV_MARKERS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "COOKIE", "CREDENTIAL")
+
+
+def load_eval_cases(path: Path) -> list[dict[str, Any]]:
+    count, invalid = validate_eval_cases(path)
+    if invalid:
+        raise ValueError("; ".join(invalid[:5]))
+    if count == 0:
+        raise ValueError(f"eval cases file is empty: {path}")
+    cases = []
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.strip()
+            if stripped:
+                cases.append(json.loads(stripped))
+    return cases
+
+
+def filtered_command_env() -> tuple[dict[str, str], list[str]]:
+    env: dict[str, str] = {}
+    removed: list[str] = []
+    for key, value in os.environ.items():
+        upper = key.upper()
+        if any(marker in upper for marker in SENSITIVE_ENV_MARKERS):
+            removed.append(key)
+            continue
+        env[key] = value
+    return env, sorted(removed)
+
+
+def command_eval_run(args: argparse.Namespace) -> int:
+    cases_path = Path(args.cases)
+    cases = load_eval_cases(cases_path)
+    command = shlex.split(args.command)
+    if not command:
+        raise ValueError("eval-run requires a non-empty --command")
+    run_id = args.run_id or f"{cases_path.stem}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    output_dir = Path(args.output_dir) if args.output_dir else cases_path.parent / "runs" / run_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results_path = output_dir / "results.jsonl"
+    summary_path = output_dir / "summary.json"
+    env, removed_env_names = (os.environ.copy(), []) if args.inherit_env else filtered_command_env()
+
+    rows: list[dict[str, Any]] = []
+    for index, case in enumerate(cases, 1):
+        started_at = now()
+        start = time.monotonic()
+        case_id = str(case.get("id") or f"case-{index}")
+        try:
+            completed = subprocess.run(
+                command,
+                input=json.dumps(case, ensure_ascii=True) + "\n",
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=args.cwd,
+                env=env,
+                timeout=args.timeout,
+                check=False,
+            )
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            row: dict[str, Any] = {
+                "case_id": case_id,
+                "index": index,
+                "status": "passed" if completed.returncode == 0 else "failed",
+                "exit_code": completed.returncode,
+                "started_at": started_at,
+                "elapsed_ms": elapsed_ms,
+                "stdout": completed.stdout,
+                "stderr": completed.stderr,
+            }
+            if args.parse_json and completed.stdout.strip():
+                try:
+                    row["stdout_json"] = json.loads(completed.stdout)
+                except json.JSONDecodeError:
+                    row["stdout_json_error"] = "stdout was not valid JSON"
+        except subprocess.TimeoutExpired as exc:
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            stdout = exc.stdout if isinstance(exc.stdout, str) else ""
+            stderr = exc.stderr if isinstance(exc.stderr, str) else ""
+            row = {
+                "case_id": case_id,
+                "index": index,
+                "status": "timeout",
+                "exit_code": None,
+                "started_at": started_at,
+                "elapsed_ms": elapsed_ms,
+                "stdout": stdout,
+                "stderr": stderr,
+            }
+        rows.append(row)
+
+    write_jsonl(results_path, rows)
+    summary = {
+        "secret_safe": True,
+        "status": "completed",
+        "run_id": run_id,
+        "cases": str(cases_path),
+        "results": str(results_path),
+        "summary": str(summary_path),
+        "case_count": len(rows),
+        "passed": sum(1 for row in rows if row["status"] == "passed"),
+        "failed": sum(1 for row in rows if row["status"] == "failed"),
+        "timed_out": sum(1 for row in rows if row["status"] == "timeout"),
+        "command": command,
+        "timeout_seconds": args.timeout,
+        "stdin": "one eval case JSON object per command invocation",
+        "runner_provider_calls": False,
+        "environment": {
+            "mode": "inherited" if args.inherit_env else "filtered_sensitive_names",
+            "removed_env_names": removed_env_names,
+        },
+        "artifact_note": "Per-case stdout/stderr stay in local ignored eval artifacts; do not commit private eval outputs.",
+    }
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
 
 
@@ -2842,8 +3480,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
 
 
 def command_recommend(args: argparse.Namespace) -> int:
-    task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
-    task_spec = apply_score_controls(load_json(task_path), args)
+    task_spec = apply_score_controls(resolve_task_spec(Path(args.root), args.task), args)
     run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     with connect(Path(args.db)) as conn:
         upsert_task(conn, task_spec)
@@ -2913,6 +3550,7 @@ def command_recommend(args: argparse.Namespace) -> int:
     result = {
         "run_id": run_id,
         "task_id": task_spec["id"],
+        "task_profile": task_profile_summary(task_spec),
         "advisory_only": True,
         "score_policy": task_spec.get("score_policy"),
         "recommendations": recommendations,
@@ -3107,6 +3745,18 @@ def command_report(args: argparse.Namespace) -> int:
             "- Constraint overrides: "
             + (json.dumps(score_policy.get("constraint_overrides"), sort_keys=True) if score_policy.get("constraint_overrides") else "none"),
             "",
+            "## Task Benchmark Selectors",
+            "",
+        ]
+    )
+    selector_lines = benchmark_selector_lines(task_spec.get("benchmark_selectors") or [])
+    if selector_lines:
+        lines.extend(selector_lines)
+    else:
+        lines.append("- No task-specific benchmark selectors are configured.")
+    lines.extend(
+        [
+            "",
             "## Recommendation Brief",
         ]
     )
@@ -3231,14 +3881,38 @@ def build_parser() -> argparse.ArgumentParser:
     status_p.add_argument("--pretty", action="store_true")
     status_p.set_defaults(func=command_status)
 
+    task_profiles_p = sub.add_parser("task-profiles", help="list built-in task profiles and benchmark selectors")
+    task_profiles_p.add_argument("--profile", help="limit output to one task profile id")
+    task_profiles_p.add_argument("--pretty", action="store_true")
+    task_profiles_p.set_defaults(func=command_task_profiles)
+
     doctor_p = sub.add_parser("doctor", help="show secret-safe readiness and missing-key diagnostics")
     doctor_p.add_argument("--pretty", action="store_true")
     doctor_p.set_defaults(func=command_doctor)
+
+    route_health_p = sub.add_parser("route-health", help="show route readiness and LiteLLM alias wiring")
+    route_health_p.add_argument("--model", action="append", help="limit output to one model id; repeatable")
+    route_health_p.add_argument("--layer", choices=sorted(ROUTE_LAYER_PRIORITY), help="limit route details to one route layer")
+    route_health_p.add_argument("--litellm-config", help="LiteLLM config path override for validation")
+    route_health_p.add_argument("--openclaw-config", help="OpenClaw config path override for validation")
+    route_health_p.add_argument("--openclaw-secrets", help="OpenClaw secrets path override for validation")
+    route_health_p.add_argument("--pretty", action="store_true")
+    route_health_p.set_defaults(func=command_route_health)
 
     source_status_p = sub.add_parser("source-status", help="show secret-safe source adapter and key readiness")
     source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")
     source_status_p.add_argument("--pretty", action="store_true")
     source_status_p.set_defaults(func=command_source_status)
+
+    provider_smoke_p = sub.add_parser("provider-smoke", help="secret-safe provider metadata endpoint smoke probes")
+    provider_smoke_p.add_argument("--all", action="store_true", help="probe all configured provider/source adapters")
+    provider_smoke_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to probe; repeatable")
+    provider_smoke_p.add_argument("--live", action="store_true", help="perform network probes; default only checks readiness")
+    provider_smoke_p.add_argument("--timeout", type=int, default=15)
+    provider_smoke_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    provider_smoke_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    provider_smoke_p.add_argument("--pretty", action="store_true")
+    provider_smoke_p.set_defaults(func=command_provider_smoke)
 
     source_doctor_p = sub.add_parser("source-doctor", help="inspect local source snapshot freshness without fetching")
     source_doctor_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to inspect; repeatable")
@@ -3277,6 +3951,21 @@ def build_parser() -> argparse.ArgumentParser:
     source_refresh_p.add_argument("--pretty", action="store_true")
     source_refresh_p.set_defaults(func=command_source_refresh, import_sources=True)
 
+    source_refresh_schedule_p = sub.add_parser("source-refresh-schedule", help="print a scheduler-safe source refresh plan")
+    source_refresh_schedule_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to refresh; repeatable; defaults to all")
+    source_refresh_schedule_p.add_argument("--cron", default="17 3 * * *", help="cron expression to include in the generated example")
+    source_refresh_schedule_p.add_argument("--timezone", default="UTC")
+    source_refresh_schedule_p.add_argument("--cwd", default=".", help="working directory to include in the generated cron example")
+    source_refresh_schedule_p.add_argument("--live", action="store_true", help="plan a live refresh; default plan stays dry-run")
+    source_refresh_schedule_p.add_argument("--keep-per-source", type=int, default=14)
+    source_refresh_schedule_p.add_argument("--apply-prune", action="store_true", help="include retention deletion in the scheduled command")
+    source_refresh_schedule_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
+    source_refresh_schedule_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
+    source_refresh_schedule_p.add_argument("--use-openclaw-profile", default="model-carte", help="OpenClaw private profile used by source-refresh")
+    source_refresh_schedule_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    source_refresh_schedule_p.add_argument("--pretty", action="store_true")
+    source_refresh_schedule_p.set_defaults(func=command_source_refresh_schedule, import_sources=True)
+
     eval_plan_p = sub.add_parser("eval-plan", help="write a synthetic offline eval plan template")
     eval_plan_p.add_argument("--task", help="task spec path or task id; defaults to paper-classification-v1")
     eval_plan_p.add_argument("--output-dir", help="output directory; defaults to <root>/evals/<task-id>")
@@ -3289,6 +3978,18 @@ def build_parser() -> argparse.ArgumentParser:
     eval_validate_p.add_argument("--cases", required=True, help="JSONL cases file to validate")
     eval_validate_p.add_argument("--pretty", action="store_true")
     eval_validate_p.set_defaults(func=command_eval_validate)
+
+    eval_run_p = sub.add_parser("eval-run", help="run a local evaluator command once per eval case")
+    eval_run_p.add_argument("--cases", required=True, help="JSONL cases file to execute")
+    eval_run_p.add_argument("--command", required=True, help="local command to run; each case JSON is passed on stdin")
+    eval_run_p.add_argument("--output-dir", help="output directory; defaults to <cases-dir>/runs/<run-id>")
+    eval_run_p.add_argument("--run-id", help="stable run id; defaults to timestamped cases filename")
+    eval_run_p.add_argument("--cwd", help="working directory for the evaluator command")
+    eval_run_p.add_argument("--timeout", type=float, default=30.0, help="per-case timeout in seconds")
+    eval_run_p.add_argument("--no-parse-json", dest="parse_json", action="store_false", help="do not parse stdout as JSON")
+    eval_run_p.add_argument("--inherit-env", action="store_true", help="let the evaluator inherit the full process environment")
+    eval_run_p.add_argument("--pretty", action="store_true")
+    eval_run_p.set_defaults(func=command_eval_run, parse_json=True)
 
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))

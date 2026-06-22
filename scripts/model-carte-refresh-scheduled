@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CLI=("$SCRIPT_DIR/model-carte")
+ROOT=".model-carte"
+DB=".model-carte/registry.sqlite"
+RUN_DIR=""
+KEEP_PER_SOURCE="${MODEL_CARTE_KEEP_PER_SOURCE:-14}"
+LIVE="${MODEL_CARTE_REFRESH_LIVE:-0}"
+APPLY_PRUNE=0
+TARGET_ARGS=()
+REFRESH_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --root)
+      shift
+      ROOT="${1:?missing value for --root}"
+      ;;
+    --db)
+      shift
+      DB="${1:?missing value for --db}"
+      ;;
+    --run-dir)
+      shift
+      RUN_DIR="${1:?missing value for --run-dir}"
+      ;;
+    --keep-per-source)
+      shift
+      KEEP_PER_SOURCE="${1:?missing value for --keep-per-source}"
+      ;;
+    --source)
+      shift
+      TARGET_ARGS+=(--source "${1:?missing value for --source}")
+      ;;
+    --all)
+      TARGET_ARGS+=(--all)
+      ;;
+    --live)
+      LIVE=1
+      ;;
+    --dry-run)
+      LIVE=0
+      ;;
+    --apply-prune)
+      APPLY_PRUNE=1
+      ;;
+    --force|--no-import|--profile-override)
+      REFRESH_ARGS+=("$1")
+      ;;
+    --use-openclaw-profile|--captured-at|--timeout|--output-dir)
+      option="$1"
+      shift
+      REFRESH_ARGS+=("$option" "${1:?missing value for $option}")
+      ;;
+    *)
+      REFRESH_ARGS+=("$1")
+      ;;
+  esac
+  shift
+done
+
+if [[ "${#TARGET_ARGS[@]}" -eq 0 ]]; then
+  TARGET_ARGS=(--all)
+fi
+
+mkdir -p "$ROOT"
+LOCK_DIR="$ROOT/source-refresh.lock"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  python3 - "$LOCK_DIR" <<'PY'
+from __future__ import annotations
+
+import json
+import sys
+
+print(json.dumps({"secret_safe": True, "status": "locked", "lock_dir": sys.argv[1]}, sort_keys=True))
+PY
+  exit 0
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+if [[ -z "$RUN_DIR" ]]; then
+  RUN_DIR="$ROOT/refresh-runs/$STAMP"
+fi
+mkdir -p "$RUN_DIR"
+STATUS_FILE="$RUN_DIR/stages.jsonl"
+: > "$STATUS_FILE"
+
+GLOBAL_ARGS=(--root "$ROOT" --db "$DB")
+
+run_stage() {
+  local name="$1"
+  shift
+  local stdout_path="$RUN_DIR/$name.json"
+  local stderr_path="$RUN_DIR/$name.stderr"
+  set +e
+  "$@" > "$stdout_path" 2> "$stderr_path"
+  local code=$?
+  set -e
+  python3 - "$STATUS_FILE" "$name" "$code" "$stdout_path" "$stderr_path" <<'PY'
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+status_file, name, code, stdout_path, stderr_path = sys.argv[1:]
+stderr_file = Path(stderr_path)
+row = {
+    "name": name,
+    "exit_code": int(code),
+    "stdout": stdout_path,
+    "stderr": stderr_path,
+    "stderr_bytes": stderr_file.stat().st_size if stderr_file.exists() else 0,
+}
+with Path(status_file).open("a", encoding="utf-8") as f:
+    f.write(json.dumps(row, ensure_ascii=True, sort_keys=True) + "\n")
+PY
+}
+
+run_stage source-doctor "${CLI[@]}" "${GLOBAL_ARGS[@]}" source-doctor --pretty
+
+SOURCE_REFRESH_CMD=("${CLI[@]}" "${GLOBAL_ARGS[@]}" source-refresh "${TARGET_ARGS[@]}" "${REFRESH_ARGS[@]}" --pretty)
+if [[ "$LIVE" != "1" ]]; then
+  SOURCE_REFRESH_CMD+=(--dry-run)
+fi
+run_stage source-refresh "${SOURCE_REFRESH_CMD[@]}"
+
+PRUNE_CMD=("${CLI[@]}" "${GLOBAL_ARGS[@]}" source-prune --keep-per-source "$KEEP_PER_SOURCE" --pretty)
+if [[ "$APPLY_PRUNE" == "1" ]]; then
+  PRUNE_CMD+=(--apply)
+fi
+run_stage source-prune "${PRUNE_CMD[@]}"
+
+python3 - "$RUN_DIR" "$STATUS_FILE" "$LIVE" "$APPLY_PRUNE" "$LOCK_DIR" <<'PY'
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+run_dir = Path(sys.argv[1])
+status_file = Path(sys.argv[2])
+live = sys.argv[3] == "1"
+apply_prune = sys.argv[4] == "1"
+lock_dir = sys.argv[5]
+stages = [json.loads(line) for line in status_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+status = "completed" if all(stage["exit_code"] == 0 for stage in stages) else "failed"
+summary = {
+    "secret_safe": True,
+    "status": status,
+    "live": live,
+    "retention_apply": apply_prune,
+    "run_dir": str(run_dir),
+    "lock_dir": lock_dir,
+    "stages": stages,
+}
+summary_path = run_dir / "summary.json"
+summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+print(json.dumps(summary, indent=2, ensure_ascii=True, sort_keys=True))
+if status != "completed":
+    raise SystemExit(1)
+PY

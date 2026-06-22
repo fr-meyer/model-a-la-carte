@@ -2,6 +2,8 @@
 
 Model a la Carte is a package-level project. OpenClaw memory and project-surface state stay outside this repository.
 
+The external-layer boundaries are formalized in [Architecture Decision Records](adr/README.md). ADR-001 keeps the package advisory, ADR-002 keeps source refresh evidence-based, and ADR-003 keeps route and eval integration external.
+
 ## Local Package
 
 - `src/model_carte/`: CLI and library code.
@@ -24,6 +26,10 @@ The first import layer is offline and file-based. Supported source families are 
 
 `source-fetch` adds a narrow live snapshot lane for sources that expose JSON APIs. It stores raw source responses under `.model-carte/sources/` and leaves normalization to explicit follow-up commands such as `pricing-import`. This keeps live network access, raw evidence capture, and registry mutation as separate steps.
 
+`provider-smoke` is the non-writing provider reachability lane. In default mode it reports key/header readiness without network calls. With `--live`, it performs metadata endpoint probes and reports only status, row counts, and safe response headers. It never writes source snapshots or prints credential values.
+
+`route-health` is the non-writing route-readiness lane. It reads local route metadata, optional LiteLLM alias configuration, OpenClaw model refs, and SecretRef path hints to group models into runnable, missing-key, missing-route, and route-discovery states. It reports route names, alias names, env-var names, and action hints only. LiteLLM/OpenClaw wiring is diagnostic evidence and is not used as fit-score input.
+
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
 
 Recommendation scoring is controlled by the task spec weights plus optional per-run CLI overrides. `recommend --score-profile`, repeated `--weight key=value`, and max price constraint overrides alter only the recorded advisory run. They do not change live routing defaults or provider credentials, and reports render the normalized score policy for auditability.
@@ -38,9 +44,11 @@ Recommendation scoring is controlled by the task spec weights plus optional per-
 
 Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation corpora do not belong in this repo. Promote only sanitized fixtures or summaries deliberately.
 
-Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates and `eval-validate` checks JSONL shape; neither command calls providers or stores model outputs. Real task cases should be sanitized local artifacts unless a fixture is deliberately safe for Git.
+Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates, `eval-validate` checks JSONL shape, and `eval-run` invokes a local evaluator command once per case with the case JSON on stdin. These commands do not call providers themselves. `eval-run` filters key-like environment variables by default and writes per-case stdout/stderr only to ignored local artifacts. Real task cases and outputs should be sanitized local artifacts unless a fixture is deliberately safe for Git.
 
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
+
+Route-health reports may read local OpenClaw and LiteLLM config files to verify alias wiring, but they must remain advisory and secret-safe. They can say that an alias or model ref exists; they cannot print credential values, mutate config, or update live routing defaults.
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.
 
@@ -70,5 +78,7 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped. Recommendation runs attach the latest normalized benchmark rows per model as advisory evidence, and Markdown reports surface compact benchmark summaries next to route and pricing evidence. Reports also derive a compact action brief from existing rationale fields so first-test order, budget candidates, premium judges, open-weight candidates, and evidence gaps are visible before the detailed ranking table. Benchmark scores are still reported as priors rather than used as fit-score input.
 
 `source-refresh` is the orchestration layer for local refresh runs. It can load the OpenClaw private `model-carte` profile into process-local env vars, fetch all ready adapters, and invoke the same pricing/benchmark import paths used by manual commands. Its output reports only profile presence, env-var names, request header names, row counts, paths, and import summaries. To protect the Artificial Analysis free tier, it skips a second same-day `artificial-analysis-language-models` fetch unless `--force` is supplied.
+
+`source-refresh-schedule` and `scripts/model-carte-refresh-scheduled` provide the scheduler-safe lane without installing a scheduler. The plan command emits a cron-ready command, lock path, and artifact paths. The wrapper uses a local mkdir lock, writes stage outputs plus `summary.json` under `.model-carte/refresh-runs/`, defaults to dry-run, and requires `--live` for network fetches. Retention deletion remains separately guarded by `--apply-prune`.
 
 Model aliases are explicit source-matching hints for known families rather than automatic catalog expansion. They normalize naming variants such as dotted versus dashed version numbers, provider prefixes, and dated benchmark permaslugs for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax profiles.
