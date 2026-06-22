@@ -1,5 +1,16 @@
 # Release Notes
 
+## Unreleased
+
+- Seed built-in task-family profiles for coding, long-context research, tool
+  use, OCR/document extraction, summarization, translation,
+  embeddings/retrieval, and adjudication.
+- Add `task-profiles` to list task profiles and benchmark selectors.
+- Let `recommend --task <profile-id>` load seeded task profiles by id, while
+  keeping custom JSON task specs supported.
+- Include task benchmark selector metadata in recommendation JSON and Markdown
+  reports.
+
 ## v0.1.1 - Published
 
 Model a la Carte v0.1.1 promotes the key-ready source and reporting stack that

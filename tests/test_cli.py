@@ -72,19 +72,38 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
         self.assertEqual(result["seeded_models"], 16)
+        self.assertEqual(result["task_profiles"], 9)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
+        self.assertIn("embeddings-retrieval-v1", result["wrote_default_tasks"])
         self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
         self.assertEqual(model_count, 16)
-        self.assertEqual(task_count, 1)
+        self.assertEqual(task_count, 9)
+
+    def test_task_profiles_list_benchmark_selectors(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
+        self.assertEqual(data["count"], 9)
+        self.assertIn("coding-v1", data["profile_ids"])
+        self.assertIn("long-context-research-v1", data["profile_ids"])
+        self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
+        coding = [row for row in data["profiles"] if row["id"] == "coding-v1"][0]
+        self.assertEqual(coding["task_family"], "coding")
+        self.assertTrue(coding["benchmark_selectors"])
+        selector_names = {row["benchmark"] for row in coding["benchmark_selectors"]}
+        self.assertIn("SWE-bench Verified", selector_names)
+        filtered = json.loads(self.run_cli("task-profiles", "--profile", "tool-use-v1", "--pretty").stdout)
+        self.assertEqual(filtered["profile_ids"], ["tool-use-v1"])
 
     def test_recommend_records_ranked_rows(self) -> None:
         self.run_cli("init")
         completed = self.run_cli("recommend", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"})
         data = json.loads(completed.stdout)
         self.assertEqual(data["task_id"], "paper-classification-v1")
+        self.assertEqual(data["task_profile"]["task_family"], "document_classification")
         self.assertGreaterEqual(len(data["recommendations"]), 3)
         names = [row["model"] for row in data["recommendations"]]
         self.assertIn("Gemini 3.5 Flash", names)
@@ -93,6 +112,16 @@ class ModelCarteCliTests(unittest.TestCase):
             rec_count = conn.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0]
         self.assertEqual(run_count, 1)
         self.assertGreaterEqual(rec_count, 3)
+
+    def test_recommend_accepts_builtin_task_profile_id(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("recommend", "--task", "coding-v1", "--limit", "20", "--pretty").stdout)
+        self.assertEqual(data["task_id"], "coding-v1")
+        self.assertEqual(data["task_profile"]["task_family"], "coding")
+        self.assertIn("SWE-bench Verified", {row["benchmark"] for row in data["task_profile"]["benchmark_selectors"]})
+        nex = [row for row in data["recommendations"] if row["model_id"] == "nex-n2-pro-openrouter"][0]
+        self.assertEqual(nex["rationale"]["required_capability_status"]["coding"], "declared_unverified")
+        self.assertIn("tool_calling", nex["rationale"]["preferred_hits"])
 
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
@@ -457,6 +486,8 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("## Route Readiness", text)
         self.assertIn("## Score Policy", text)
         self.assertIn("Score profile: `default`", text)
+        self.assertIn("## Task Benchmark Selectors", text)
+        self.assertIn("Artificial Analysis language models", text)
         self.assertIn("## Recommendation Brief", text)
         self.assertIn("### Try First", text)
         self.assertIn("### Budget / Cheap Extraction Candidates", text)
