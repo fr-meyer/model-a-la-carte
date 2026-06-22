@@ -1,5 +1,5 @@
 surface: vibe-kanban
-status: service-healthy-write-auth-pending
+status: service-healthy-local-self-hosted
 authority: cockpit-only
 target: independent-openclaw-vibe-kanban-sidecar
 last_checked_at: 2026-06-22T11:41:14Z
@@ -10,10 +10,11 @@ health:
   forward_port: 40142
   mcp_tools_list: ok
   mcp_local_read: ok
-  mcp_auth_gated_surface: auth_required
+  mcp_cloud_auth_surface: intentionally_not_configured
 notes:
   - .speculoos remains canonical repo state.
   - Vibe is OpenClaw/Speculoos cockpit/status UI.
   - Durable target is the host-side openclaw-vibe-kanban sidecar with bind-mounted repos/state.
   - OpenClaw workspace helper now launches the pinned Vibe binary with setsid so it survives after the launcher shell exits.
-  - Vibe OAuth/session auth is still required before relying on MCP organization, project, or write surfaces.
+  - Self-hosted/local Vibe is the chosen strategy: use the web UI, local repository/task cockpit, local SQLite helper bridge, and Speculoos status.
+  - Vibe cloud organization/project write surfaces are intentionally not configured; GitHub/Project writes remain owned by Mergeguez.

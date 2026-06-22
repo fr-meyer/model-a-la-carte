@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-020-vibe-sidecar-repair-status
+canonical_task: pr-021-vibe-local-self-hosted-strategy
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: chore/vibe-sidecar-repair-status
+  working_branch: docs/vibe-local-self-hosted-strategy
 status:
   phase: implementation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-020 records Vibe sidecar repair status and remaining auth-gated write limitation.
+    - PR-021 records the Vibe local/self-hosted strategy; cloud-auth MCP surfaces are intentionally not configured.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -63,7 +63,7 @@ surfaces:
     base_branch: dev
   vibe_kanban:
     enabled: true
-    status: service-healthy-write-auth-pending
+    status: service-healthy-local-self-hosted
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:
