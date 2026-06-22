@@ -52,6 +52,7 @@ scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
 scripts/model-carte source-fetch --source huggingface-leaderboards --dry-run --pretty
 scripts/model-carte source-refresh --all --dry-run --pretty
+scripts/model-carte source-prune --keep-per-source 14 --pretty
 scripts/model-carte eval-plan --pretty
 ```
 
@@ -66,6 +67,20 @@ When a required key is absent, `source-fetch` returns a secret-safe `missing_key
 For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
 Use `source-doctor` before refreshing to inspect local snapshot freshness without making network requests. It reports latest snapshot paths, parsed capture age, stale/missing sources, missing-key blockers, and the Artificial Analysis same-day quota guard.
+
+Use `source-prune` to inspect retention candidates for ignored local snapshots. It is a dry-run unless `--apply` is passed:
+
+```bash
+scripts/model-carte source-prune --keep-per-source 14 --pretty
+```
+
+For a manual daily refresh lane, run:
+
+```bash
+scripts/model-carte-refresh-daily --dry-run
+```
+
+The helper runs `source-doctor`, `source-refresh --all`, and `source-prune`. Retention deletion still requires `--apply-prune`.
 
 Create and validate an offline eval template before any live model calls:
 
@@ -101,6 +116,7 @@ Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeat
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
+- Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
 - Override advisory score profile, weights, and price constraints per recommendation run.
 

@@ -268,6 +268,45 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertNotIn("fake-aa-key", encoded)
         self.assertNotIn("fake-hf-token", encoded)
 
+    def test_source_prune_is_dry_run_until_apply(self) -> None:
+        self.run_cli("init")
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        old = sources / "openrouter-models-20260620T010000Z.json"
+        mid = sources / "openrouter-models-20260621T010000Z.json"
+        new = sources / "openrouter-models-20260622T010000Z.json"
+        for path in [old, mid, new]:
+            path.write_text('{"data": []}\n', encoding="utf-8")
+        dry_run = json.loads(
+            self.run_cli(
+                "source-prune",
+                "--source",
+                "openrouter-models",
+                "--keep-per-source",
+                "2",
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(dry_run["dry_run"])
+        self.assertEqual(dry_run["prune_candidates"], [str(old)])
+        self.assertTrue(old.exists())
+        applied = json.loads(
+            self.run_cli(
+                "source-prune",
+                "--source",
+                "openrouter-models",
+                "--keep-per-source",
+                "2",
+                "--apply",
+                "--pretty",
+            ).stdout
+        )
+        self.assertFalse(applied["dry_run"])
+        self.assertEqual(applied["removed"], [str(old)])
+        self.assertFalse(old.exists())
+        self.assertTrue(mid.exists())
+        self.assertTrue(new.exists())
+
     def test_eval_plan_writes_and_validates_synthetic_template(self) -> None:
         self.run_cli("init")
         planned = json.loads(

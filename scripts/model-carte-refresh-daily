@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CLI=("$SCRIPT_DIR/model-carte")
+KEEP_PER_SOURCE="${MODEL_CARTE_KEEP_PER_SOURCE:-14}"
+APPLY_PRUNE=0
+REFRESH_ARGS=(--all --pretty)
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run|--force|--no-import|--profile-override)
+      REFRESH_ARGS+=("$1")
+      ;;
+    --keep-per-source)
+      shift
+      KEEP_PER_SOURCE="${1:?missing value for --keep-per-source}"
+      ;;
+    --apply-prune)
+      APPLY_PRUNE=1
+      ;;
+    *)
+      REFRESH_ARGS+=("$1")
+      ;;
+  esac
+  shift
+done
+
+"${CLI[@]}" source-doctor --pretty
+"${CLI[@]}" source-refresh "${REFRESH_ARGS[@]}"
+
+PRUNE_ARGS=(--keep-per-source "$KEEP_PER_SOURCE" --pretty)
+if [[ "$APPLY_PRUNE" == "1" ]]; then
+  PRUNE_ARGS+=(--apply)
+fi
+"${CLI[@]}" source-prune "${PRUNE_ARGS[@]}"
