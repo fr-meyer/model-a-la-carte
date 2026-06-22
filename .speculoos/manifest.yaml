@@ -14,7 +14,6 @@ status:
   blocker_summary:
     - Release-readiness PR #5 is merged into dev; CI, unit tests, and no-key smoke checks passed.
     - Mergeguez release support is still ChatIndex-specific; add a model-a-la-carte or generic release command before tagging v0.1.0.
-    - GitHub Project #2 is active, but repository-level Project linking is blocked by GitHub permissions for the current broker tokens.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -54,7 +53,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
-    status: active-not-repository-linked
+    status: active-repository-linked
     number: 2
     url: https://github.com/users/fr-meyer/projects/2
     file: .speculoos/surfaces/github.yaml
