@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-012-refresh-automation-retention
+canonical_task: pr-013-release-v0.1.1
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/refresh-automation-retention
+  working_branch: release/prepare-v0.1.1
 status:
   phase: active-pr
   pret_a_coder: satisfied-local
@@ -22,7 +22,8 @@ status:
     - Source freshness doctor merged via PR #17.
     - Offline eval harness skeleton merged via PR #18.
     - Per-run scoring formula controls merged via PR #19.
-    - Refresh helper and local snapshot retention are being added.
+    - Refresh helper and local snapshot retention merged via PR #20.
+    - v0.1.1 release prep is in progress.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -32,7 +33,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  current_release_evidence: .speculoos/releases/v0.1.0.yaml
+  current_release_evidence: .speculoos/releases/v0.1.1.yaml
 validation:
   no_secret_tests:
     status: passed
