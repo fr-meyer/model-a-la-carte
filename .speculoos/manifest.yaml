@@ -1,20 +1,21 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-014-task-family-benchmark-selectors
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/task-family-benchmark-selectors
+  working_branch: null
 status:
-  phase: coding
+  phase: ready-for-next-task
   pret_a_coder: satisfied-local
   blocker_summary:
     - v0.1.0 is published on main.
     - v0.1.1 is published on main.
-    - PR-014 task-family benchmark selector work is in progress on feat/task-family-benchmark-selectors.
+    - PR-014 task-family benchmark selectors are merged to dev.
+    - Next feature task can start from dev after this metadata closeout lands.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -61,7 +62,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: branch-local
+    status: no-active-pr
     base_branch: dev
   vibe_kanban:
     enabled: planned
