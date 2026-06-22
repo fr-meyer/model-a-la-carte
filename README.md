@@ -8,8 +8,10 @@ The current package is an advisory CLI. It does not change live OpenClaw default
 
 ```bash
 scripts/model-carte init
+scripts/model-carte task-profiles --pretty
 scripts/model-carte doctor --pretty
 scripts/model-carte recommend --pretty
+scripts/model-carte recommend --task coding-v1 --pretty
 scripts/model-carte report paper-classification-v1
 ```
 
@@ -99,6 +101,15 @@ scripts/model-carte recommend --score-profile budget --weight quality=0.2 --max-
 
 Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeated `--weight key=value` overrides accept `quality`, `cost`, `speed`, and `capability`. Reports include the normalized score policy used for the recorded run.
 
+List built-in task families and their benchmark selectors:
+
+```bash
+scripts/model-carte task-profiles --pretty
+scripts/model-carte task-profiles --profile tool-use-v1 --pretty
+```
+
+Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
+
 ## Current Scope
 
 - Seed a benchmark-informed model registry.
@@ -109,8 +120,10 @@ Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeat
 - Model multiple route layers per candidate, including local LiteLLM aliases, direct provider routes, OpenRouter routes, self-host candidates, and benchmark-only placeholders.
 - Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
+- Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, and adjudication.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
+- Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.

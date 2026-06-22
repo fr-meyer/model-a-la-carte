@@ -14,6 +14,7 @@ DB="$ROOT/registry.sqlite"
 CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
 
 "${CLI[@]}" init > "$TMPDIR/init.json"
+"${CLI[@]}" task-profiles --pretty > "$TMPDIR/task-profiles.json"
 "${CLI[@]}" doctor --pretty > "$TMPDIR/doctor.json"
 "${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
 "${CLI[@]}" report > "$TMPDIR/report.json"
@@ -28,6 +29,7 @@ from pathlib import Path
 
 tmpdir = Path(sys.argv[1])
 init = json.loads((tmpdir / "init.json").read_text(encoding="utf-8"))
+task_profiles = json.loads((tmpdir / "task-profiles.json").read_text(encoding="utf-8"))
 doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
 recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
 report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
@@ -37,6 +39,9 @@ report_text = report_path.read_text(encoding="utf-8")
 eval_cases = Path(eval_plan["cases"])
 
 assert init["seeded_models"] >= 1
+assert task_profiles["count"] >= 9
+assert "coding-v1" in task_profiles["profile_ids"]
+assert task_profiles["profiles"][0]["benchmark_selectors"]
 assert doctor["models"] == init["seeded_models"]
 assert recommend["recommendations"]
 assert recommend["score_policy"]["profile"] == "default"
@@ -49,6 +54,7 @@ assert eval_cases.exists()
 
 for text in [
     json.dumps(doctor),
+    json.dumps(task_profiles),
     json.dumps(recommend),
     report_text,
     json.dumps(eval_plan),

@@ -410,6 +410,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
 DEFAULT_TASK: dict[str, Any] = {
     "id": "paper-classification-v1",
     "name": "Zotero/PageIndex paper classification gate",
+    "task_family": "document_classification",
     "task_type": "document_classification",
     "description": "Choose models for source-backed research-paper classification before running the actual corpus eval.",
     "required_capabilities": ["structured_json", "document_reasoning"],
@@ -427,7 +428,199 @@ DEFAULT_TASK: dict[str, Any] = {
         "private_data_allowed_providers": ["google", "dashscope", "openai", "anthropic", "zai", "deepseek", "minimax"],
         "advisory_only": True,
     },
+    "benchmark_selectors": [
+        {
+            "id": "aa-intelligence",
+            "benchmark": "Artificial Analysis language models",
+            "metrics": ["artificial_analysis_intelligence_index"],
+            "use": "general reasoning prior for source-backed paper triage",
+        },
+        {
+            "id": "openrouter-aa",
+            "benchmark": "OpenRouter Artificial Analysis aggregate",
+            "metrics": ["intelligence_index"],
+            "use": "cross-check imported benchmark priors against route catalog aliases",
+        },
+        {
+            "id": "local-paper-classification",
+            "benchmark": "local eval",
+            "metrics": ["schema_validity", "label_accuracy", "evidence_grounding"],
+            "use": "highest-weight evidence once private/sanitized cases exist",
+        },
+    ],
 }
+
+
+def task_spec(
+    *,
+    id: str,
+    name: str,
+    task_family: str,
+    task_type: str,
+    description: str,
+    required_capabilities: list[str],
+    preferred_capabilities: list[str],
+    preferred_roles: list[str],
+    weights: dict[str, float],
+    benchmark_selectors: list[dict[str, Any]],
+    max_input_price: float = 8.0,
+    max_output_price: float = 8.0,
+) -> dict[str, Any]:
+    return {
+        "id": id,
+        "name": name,
+        "task_family": task_family,
+        "task_type": task_type,
+        "description": description,
+        "required_capabilities": required_capabilities,
+        "preferred_capabilities": preferred_capabilities,
+        "preferred_roles": preferred_roles,
+        "weights": weights,
+        "constraints": {
+            "max_input_price_per_million": max_input_price,
+            "max_output_price_per_million": max_output_price,
+            "advisory_only": True,
+        },
+        "benchmark_selectors": benchmark_selectors,
+    }
+
+
+DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
+    DEFAULT_TASK["id"]: DEFAULT_TASK,
+    "coding-v1": task_spec(
+        id="coding-v1",
+        name="Coding and code-review model selection",
+        task_family="coding",
+        task_type="coding",
+        description="Choose models for implementation, code review, and repository maintenance tasks.",
+        required_capabilities=["structured_json", "coding"],
+        preferred_capabilities=["tool_calling", "reasoning", "fast"],
+        preferred_roles=["agentic_tool_coder", "frontier_reader", "premium_judge", "balanced_reader"],
+        weights={"quality": 0.55, "cost": 0.18, "speed": 0.17, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
+            {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/tool coding prior"},
+            {"id": "aa-coding", "benchmark": "Artificial Analysis coding index", "metrics": ["artificial_analysis_coding_index"], "use": "broad coding prior"},
+            {"id": "local-repo-smoke", "benchmark": "local eval", "metrics": ["tests_passed", "diff_validity"], "use": "highest-weight evidence before trusting a coding route"},
+        ],
+    ),
+    "long-context-research-v1": task_spec(
+        id="long-context-research-v1",
+        name="Long-context research synthesis",
+        task_family="long_context_research",
+        task_type="research_synthesis",
+        description="Choose models for long-document reading, evidence synthesis, and source-grounded research reports.",
+        required_capabilities=["long_context", "document_reasoning", "structured_json"],
+        preferred_capabilities=["judge", "low_cost"],
+        preferred_roles=["frontier_reader", "balanced_reader", "premium_judge", "low_cost_reader"],
+        weights={"quality": 0.58, "cost": 0.20, "speed": 0.10, "capability": 0.12},
+        benchmark_selectors=[
+            {"id": "longbench", "benchmark": "LongBench / long-context QA", "metrics": ["qa_accuracy", "retrieval_accuracy"], "use": "long-context prior"},
+            {"id": "ruler", "benchmark": "RULER", "metrics": ["needle_retrieval", "multi_hop"], "use": "context-window reliability prior"},
+            {"id": "aa-intelligence", "benchmark": "Artificial Analysis intelligence index", "metrics": ["artificial_analysis_intelligence_index"], "use": "general reasoning prior"},
+            {"id": "local-source-grounding", "benchmark": "local eval", "metrics": ["citation_precision", "answer_grounding"], "use": "highest-weight evidence for private corpora"},
+        ],
+    ),
+    "tool-use-v1": task_spec(
+        id="tool-use-v1",
+        name="Tool-use and agentic workflow selection",
+        task_family="tool_use",
+        task_type="tool_use",
+        description="Choose models for function calling, CLI/tool orchestration, and agentic workflows.",
+        required_capabilities=["tool_calling", "structured_json"],
+        preferred_capabilities=["reasoning", "coding", "fast"],
+        preferred_roles=["agentic_tool_coder", "frontier_reader", "premium_judge"],
+        weights={"quality": 0.50, "cost": 0.16, "speed": 0.18, "capability": 0.16},
+        benchmark_selectors=[
+            {"id": "bfcl", "benchmark": "Berkeley Function Calling Leaderboard", "metrics": ["function_call_accuracy"], "use": "function-calling prior"},
+            {"id": "tau-bench", "benchmark": "Tau-Bench", "metrics": ["task_success"], "use": "agentic workflow prior"},
+            {"id": "aa-agentic", "benchmark": "Artificial Analysis agentic index", "metrics": ["artificial_analysis_agentic_index"], "use": "broad agentic prior"},
+            {"id": "local-tool-smoke", "benchmark": "local eval", "metrics": ["tool_plan_validity", "tool_error_recovery"], "use": "highest-weight evidence for OpenClaw workflows"},
+        ],
+    ),
+    "ocr-docs-v1": task_spec(
+        id="ocr-docs-v1",
+        name="OCR and document extraction",
+        task_family="ocr_docs",
+        task_type="document_extraction",
+        description="Choose models for OCR-adjacent document understanding, extraction, and structured parsing.",
+        required_capabilities=["document_reasoning", "structured_json"],
+        preferred_capabilities=["vision", "ocr", "long_context"],
+        preferred_roles=["balanced_reader", "frontier_reader", "cheap_extractor", "premium_judge"],
+        weights={"quality": 0.52, "cost": 0.22, "speed": 0.12, "capability": 0.14},
+        benchmark_selectors=[
+            {"id": "ocrbench", "benchmark": "OCRBench", "metrics": ["ocr_accuracy"], "use": "OCR prior when vision/OCR routes exist"},
+            {"id": "docvqa", "benchmark": "DocVQA", "metrics": ["answer_accuracy"], "use": "document QA prior"},
+            {"id": "local-doc-extract", "benchmark": "local eval", "metrics": ["field_f1", "schema_validity"], "use": "highest-weight extraction evidence"},
+        ],
+    ),
+    "summarization-v1": task_spec(
+        id="summarization-v1",
+        name="Summarization and briefing",
+        task_family="summarization",
+        task_type="summarization",
+        description="Choose models for source-faithful summaries, briefs, and report distillation.",
+        required_capabilities=["long_context", "structured_json"],
+        preferred_capabilities=["document_reasoning", "fast", "low_cost"],
+        preferred_roles=["balanced_reader", "low_cost_reader", "cheap_extractor", "frontier_reader"],
+        weights={"quality": 0.44, "cost": 0.28, "speed": 0.18, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "longbench-summary", "benchmark": "LongBench summarization", "metrics": ["summary_quality"], "use": "long-summary prior"},
+            {"id": "summ-eval", "benchmark": "SummEval / factual consistency", "metrics": ["coherence", "faithfulness"], "use": "summary quality prior"},
+            {"id": "local-summary-qa", "benchmark": "local eval", "metrics": ["faithfulness", "omission_rate"], "use": "highest-weight summary evidence"},
+        ],
+    ),
+    "translation-v1": task_spec(
+        id="translation-v1",
+        name="Translation and multilingual transfer",
+        task_family="translation",
+        task_type="translation",
+        description="Choose models for translation, bilingual normalization, and multilingual extraction tasks.",
+        required_capabilities=["structured_json"],
+        preferred_capabilities=["multilingual", "translation", "low_cost"],
+        preferred_roles=["balanced_reader", "low_cost_reader", "frontier_reader"],
+        weights={"quality": 0.50, "cost": 0.25, "speed": 0.15, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "wmt", "benchmark": "WMT", "metrics": ["translation_quality"], "use": "translation prior"},
+            {"id": "flores-200", "benchmark": "FLORES-200", "metrics": ["multilingual_accuracy"], "use": "multilingual coverage prior"},
+            {"id": "local-bilingual-check", "benchmark": "local eval", "metrics": ["meaning_preservation", "terminology_accuracy"], "use": "highest-weight task evidence"},
+        ],
+    ),
+    "embeddings-retrieval-v1": task_spec(
+        id="embeddings-retrieval-v1",
+        name="Embeddings and retrieval",
+        task_family="embeddings_retrieval",
+        task_type="retrieval",
+        description="Choose embedding or retrieval routes for search, clustering, and RAG support.",
+        required_capabilities=["embeddings"],
+        preferred_capabilities=["retrieval", "multilingual", "low_cost"],
+        preferred_roles=["embedding_retriever", "cheap_extractor", "low_cost_reader"],
+        weights={"quality": 0.50, "cost": 0.30, "speed": 0.10, "capability": 0.10},
+        benchmark_selectors=[
+            {"id": "mteb", "benchmark": "MTEB", "metrics": ["mean_score", "retrieval_score"], "use": "embedding quality prior"},
+            {"id": "beir", "benchmark": "BEIR", "metrics": ["nDCG@10"], "use": "retrieval prior"},
+            {"id": "miracl", "benchmark": "MIRACL", "metrics": ["multilingual_retrieval"], "use": "multilingual retrieval prior"},
+            {"id": "local-rag-retrieval", "benchmark": "local eval", "metrics": ["recall_at_k", "citation_hit_rate"], "use": "highest-weight RAG evidence"},
+        ],
+    ),
+    "adjudication-v1": task_spec(
+        id="adjudication-v1",
+        name="Adjudication and judging",
+        task_family="adjudication",
+        task_type="adjudication",
+        description="Choose models for judging, tie-breaking, rubric scoring, and disagreement resolution.",
+        required_capabilities=["judge", "structured_json"],
+        preferred_capabilities=["document_reasoning", "reasoning", "long_context"],
+        preferred_roles=["premium_judge", "frontier_reader", "balanced_reader"],
+        weights={"quality": 0.68, "cost": 0.10, "speed": 0.08, "capability": 0.14},
+        benchmark_selectors=[
+            {"id": "hle", "benchmark": "Humanity's Last Exam / expert QA", "metrics": ["accuracy"], "use": "hard-reasoning prior"},
+            {"id": "arena-hard", "benchmark": "Arena-Hard / pairwise judging", "metrics": ["win_rate"], "use": "judgment prior"},
+            {"id": "local-adjudication", "benchmark": "local eval", "metrics": ["rubric_agreement", "calibration"], "use": "highest-weight adjudication evidence"},
+        ],
+    ),
+}
+DEFAULT_TASK_IDS = tuple(DEFAULT_TASK_SPECS)
 
 DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
     {
@@ -930,6 +1123,71 @@ def write_default_task(path: Path) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(DEFAULT_TASK, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
     return True
+
+
+def clone_json(value: Any) -> Any:
+    return json.loads(json.dumps(value))
+
+
+def default_task_spec(task_id: str) -> dict[str, Any]:
+    try:
+        return clone_json(DEFAULT_TASK_SPECS[task_id])
+    except KeyError as exc:
+        known = ", ".join(DEFAULT_TASK_IDS)
+        raise ValueError(f"unknown default task profile: {task_id}; expected one of {known}") from exc
+
+
+def write_default_task_specs(root: Path) -> list[str]:
+    task_dir = root / "task-specs"
+    task_dir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    for task_id in DEFAULT_TASK_IDS:
+        path = task_dir / f"{task_id}.json"
+        if path.exists():
+            continue
+        path.write_text(json.dumps(default_task_spec(task_id), indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+        written.append(task_id)
+    return written
+
+
+def load_default_or_file_task_specs(root: Path) -> list[dict[str, Any]]:
+    task_dir = root / "task-specs"
+    specs: dict[str, dict[str, Any]] = {task_id: default_task_spec(task_id) for task_id in DEFAULT_TASK_IDS}
+    if task_dir.exists():
+        for path in sorted(task_dir.glob("*.json")):
+            try:
+                spec = load_json(path)
+            except (OSError, json.JSONDecodeError, ValueError):
+                continue
+            task_id = str(spec.get("id") or path.stem)
+            specs[task_id] = spec
+    return [specs[task_id] for task_id in sorted(specs)]
+
+
+def task_profile_summary(spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": spec.get("id"),
+        "name": spec.get("name"),
+        "task_family": spec.get("task_family") or spec.get("task_type"),
+        "task_type": spec.get("task_type"),
+        "description": spec.get("description"),
+        "required_capabilities": spec.get("required_capabilities") or [],
+        "preferred_capabilities": spec.get("preferred_capabilities") or [],
+        "preferred_roles": spec.get("preferred_roles") or [],
+        "weights": spec.get("weights") or {},
+        "benchmark_selectors": spec.get("benchmark_selectors") or [],
+    }
+
+
+def benchmark_selector_lines(selectors: list[dict[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    for selector in selectors:
+        benchmark = selector.get("benchmark") or selector.get("id") or "unnamed benchmark"
+        metrics = ", ".join(str(metric) for metric in selector.get("metrics") or [])
+        use = selector.get("use") or "advisory prior"
+        suffix = f" ({metrics})" if metrics else ""
+        lines.append(f"- `{benchmark}`{suffix}: {use}.")
+    return lines
 
 
 def upsert_task(conn: sqlite3.Connection, spec: dict[str, Any]) -> None:
@@ -2090,16 +2348,27 @@ def command_init(args: argparse.Namespace) -> int:
     root = Path(args.root)
     db_path = Path(args.db) if args.db else root / "registry.sqlite"
     ensure_dirs(root)
-    wrote_task = write_default_task(root / "task-specs" / "paper-classification-v1.json")
+    wrote_tasks = write_default_task_specs(root)
     with connect(db_path) as conn:
         if args.seed:
             seeded = seed_models(conn)
-            task_spec = load_json(root / "task-specs" / "paper-classification-v1.json")
-            upsert_task(conn, task_spec)
+            for task_spec in load_default_or_file_task_specs(root):
+                upsert_task(conn, task_spec)
             conn.commit()
         else:
             seeded = 0
-    print(json_dumps({"db": str(db_path), "root": str(root), "seeded_models": seeded, "wrote_default_task": wrote_task}))
+    print(
+        json_dumps(
+            {
+                "db": str(db_path),
+                "root": str(root),
+                "seeded_models": seeded,
+                "wrote_default_task": DEFAULT_TASK["id"] in wrote_tasks,
+                "wrote_default_tasks": wrote_tasks,
+                "task_profiles": len(DEFAULT_TASK_SPECS),
+            }
+        )
+    )
     return 0
 
 
@@ -2133,6 +2402,24 @@ def command_status(args: argparse.Namespace) -> int:
                 }
             )
     output = {"db": args.db, "models": len(models), "tasks": tasks, "runs": runs, "credential_audit": rows}
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_task_profiles(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    specs = load_default_or_file_task_specs(root)
+    if args.profile:
+        specs = [spec for spec in specs if spec.get("id") == args.profile]
+        if not specs:
+            raise ValueError(f"task profile not found: {args.profile}")
+    rows = [task_profile_summary(spec) for spec in specs]
+    output = {
+        "default_task": DEFAULT_TASK["id"],
+        "profiles": rows,
+        "profile_ids": [row["id"] for row in rows],
+        "count": len(rows),
+    }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
 
@@ -2554,13 +2841,13 @@ def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
         task_path = root / "task-specs" / f"{task}.json"
         if task_path.exists():
             return load_json(task_path)
-        if task == DEFAULT_TASK["id"]:
-            return dict(DEFAULT_TASK)
+        if task in DEFAULT_TASK_SPECS:
+            return default_task_spec(task)
         raise ValueError(f"task spec not found: {task}")
     default_path = root / "task-specs" / f"{DEFAULT_TASK['id']}.json"
     if default_path.exists():
         return load_json(default_path)
-    return dict(DEFAULT_TASK)
+    return default_task_spec(DEFAULT_TASK["id"])
 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -2842,8 +3129,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
 
 
 def command_recommend(args: argparse.Namespace) -> int:
-    task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
-    task_spec = apply_score_controls(load_json(task_path), args)
+    task_spec = apply_score_controls(resolve_task_spec(Path(args.root), args.task), args)
     run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     with connect(Path(args.db)) as conn:
         upsert_task(conn, task_spec)
@@ -2913,6 +3199,7 @@ def command_recommend(args: argparse.Namespace) -> int:
     result = {
         "run_id": run_id,
         "task_id": task_spec["id"],
+        "task_profile": task_profile_summary(task_spec),
         "advisory_only": True,
         "score_policy": task_spec.get("score_policy"),
         "recommendations": recommendations,
@@ -3107,6 +3394,18 @@ def command_report(args: argparse.Namespace) -> int:
             "- Constraint overrides: "
             + (json.dumps(score_policy.get("constraint_overrides"), sort_keys=True) if score_policy.get("constraint_overrides") else "none"),
             "",
+            "## Task Benchmark Selectors",
+            "",
+        ]
+    )
+    selector_lines = benchmark_selector_lines(task_spec.get("benchmark_selectors") or [])
+    if selector_lines:
+        lines.extend(selector_lines)
+    else:
+        lines.append("- No task-specific benchmark selectors are configured.")
+    lines.extend(
+        [
+            "",
             "## Recommendation Brief",
         ]
     )
@@ -3230,6 +3529,11 @@ def build_parser() -> argparse.ArgumentParser:
     status_p = sub.add_parser("status", help="show registry counts and secret-safe credential coverage")
     status_p.add_argument("--pretty", action="store_true")
     status_p.set_defaults(func=command_status)
+
+    task_profiles_p = sub.add_parser("task-profiles", help="list built-in task profiles and benchmark selectors")
+    task_profiles_p.add_argument("--profile", help="limit output to one task profile id")
+    task_profiles_p.add_argument("--pretty", action="store_true")
+    task_profiles_p.set_defaults(func=command_task_profiles)
 
     doctor_p = sub.add_parser("doctor", help="show secret-safe readiness and missing-key diagnostics")
     doctor_p.add_argument("--pretty", action="store_true")
