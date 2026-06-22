@@ -62,3 +62,5 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped.
 
 `source-refresh` is the orchestration layer for local refresh runs. It can load the OpenClaw private `model-carte` profile into process-local env vars, fetch all ready adapters, and invoke the same pricing/benchmark import paths used by manual commands. Its output reports only profile presence, env-var names, request header names, row counts, paths, and import summaries. To protect the Artificial Analysis free tier, it skips a second same-day `artificial-analysis-language-models` fetch unless `--force` is supplied.
+
+Model aliases are explicit source-matching hints for known families rather than automatic catalog expansion. They normalize naming variants such as dotted versus dashed version numbers, provider prefixes, and dated benchmark permaslugs for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax profiles.
