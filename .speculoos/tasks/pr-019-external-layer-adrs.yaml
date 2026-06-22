@@ -1,0 +1,25 @@
+id: pr-019-external-layer-adrs
+title: External-layer ADRs
+status: in-progress
+scope:
+  - add ADRs for package advisory boundaries
+  - add ADRs for source refresh evidence and external scheduler boundaries
+  - add ADRs for route/eval external integration boundaries
+  - link ADRs from README and architecture docs
+out_of_scope:
+  - changing runtime behavior
+  - changing live routing defaults
+  - installing or repairing external services
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - docs/adr contains accepted ADRs for the external-layer decisions
+  - README and docs/architecture.md link to the ADR index
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 32 tests
+  - scripts/model-carte-smoke passed
+  - docs/adr contains three accepted ADRs plus an index
+  - README.md and docs/architecture.md link to docs/adr
+  - speculoos-loop validate --repo . --task pr-019-external-layer-adrs --json passed with only expected dirty-worktree/no-upstream warnings before commit

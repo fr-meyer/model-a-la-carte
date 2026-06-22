@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-018-scheduled-source-refresh
+canonical_task: pr-019-external-layer-adrs
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/scheduled-source-refresh
+  working_branch: feat/external-layer-adrs
 status:
   phase: implementation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-018 scheduled source refresh lane is active on a feature branch.
+    - PR-019 external-layer ADRs are active on a feature branch.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev

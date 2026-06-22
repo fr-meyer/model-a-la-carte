@@ -2,6 +2,8 @@
 
 Model a la Carte is a package-level project. OpenClaw memory and project-surface state stay outside this repository.
 
+The external-layer boundaries are formalized in [Architecture Decision Records](adr/README.md). ADR-001 keeps the package advisory, ADR-002 keeps source refresh evidence-based, and ADR-003 keeps route and eval integration external.
+
 ## Local Package
 
 - `src/model_carte/`: CLI and library code.
