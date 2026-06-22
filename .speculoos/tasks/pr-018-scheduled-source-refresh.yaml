@@ -1,6 +1,6 @@
 id: pr-018-scheduled-source-refresh
 title: Scheduled source refresh lane
-status: in-progress
+status: merged-to-dev
 scope:
   - add an install-free source-refresh-schedule plan command
   - add a scheduler-safe refresh wrapper with local locking and per-run artifacts
@@ -25,3 +25,6 @@ evidence:
   - scripts/model-carte-smoke passed, including scheduled refresh dry-run and summary artifact checks
   - scripts/model-carte source-refresh-schedule --pretty passed and emitted an install-free dry-run plan
   - speculoos-loop validate --repo . --task pr-018-scheduled-source-refresh --json passed with only expected dirty-worktree/no-upstream warnings before commit
+  - GitHub PR #29 merged into dev at 1c57b7b3a3c1fde29f0883060c69e1ebd08d2bef and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #29 on run 27949263989
+  - GitHub Project #2 item for PR #29 was moved to Done

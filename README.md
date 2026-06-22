@@ -169,6 +169,8 @@ Route metadata may contain route names, alias names, env-var names, SecretRef/pr
 
 Development targets `dev` first. Stable releases are promoted separately from `dev` to `main` and tagged only after the promotion lands. See [docs/release-policy.md](docs/release-policy.md).
 
+External-layer boundaries are captured in [docs/adr/](docs/adr/): the package remains advisory, source refresh stays evidence-based, and live route/eval integration remains explicit.
+
 ## License
 
 Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
