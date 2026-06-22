@@ -11,10 +11,10 @@ project:
   preferred_path: mergeguez_project_lane
   note: Project surfaces use a constrained Mergeguez allowlist.
   repository_link:
-    status: blocked
-    attempted_at: 2026-06-22
-    attempted_command: mergeguez project-link-repo model-a-la-carte 2
-    blocker: GitHub rejected linkProjectV2ToRepository for the current broker project-token lane; the user-token lane is not configured.
+    status: linked
+    linked_at: 2026-06-22
+    command: mergeguez project-link-repo model-a-la-carte 2 --with-project-token --json
+    evidence: GitHub returned already_linked true and linked true.
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
@@ -23,4 +23,5 @@ notes:
   - PR #3 was merged into dev and updated in Project #2 to status Done on 2026-06-21.
   - PR #4 was merged into dev as the metadata closeout and updated in Project #2 to status Done on 2026-06-21.
   - PR #5 was merged into dev for release readiness and updated in Project #2 to status Done on 2026-06-22.
+  - Project #2 is linked to the repository as of 2026-06-22.
   - There is no active feature PR after the release-readiness task closeout.
