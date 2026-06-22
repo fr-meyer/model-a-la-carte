@@ -26,6 +26,8 @@ The first import layer is offline and file-based. Supported source families are 
 
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
 
+Recommendation scoring is controlled by the task spec weights plus optional per-run CLI overrides. `recommend --score-profile`, repeated `--weight key=value`, and max price constraint overrides alter only the recorded advisory run. They do not change live routing defaults or provider credentials, and reports render the normalized score policy for auditability.
+
 ## OpenClaw Surfaces
 
 - `.speculoos/` is the repo-canonical workflow metadata.

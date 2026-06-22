@@ -1,0 +1,25 @@
+id: pr-011-scoring-formula-controls
+title: Scoring formula controls
+status: in-progress
+scope:
+  - add per-run score profiles for default, quality, budget, and speed emphasis
+  - add repeated weight overrides for quality, cost, speed, and capability
+  - add max input/output price constraint overrides for recommendation runs
+  - expose normalized score policy in recommendation JSON and reports
+out_of_scope:
+  - changing default task scoring behavior
+  - using benchmark scores as fit-score input
+  - changing live OpenClaw routing defaults
+  - storing provider credentials
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - recommend exposes score_policy for default and overridden runs
+  - reports include Score Policy details for recorded runs
+  - route readiness remains advisory and separate from fit scoring
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 24 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-011-scoring-formula-controls --json passed with only expected dirty-worktree warning before commit

@@ -460,6 +460,14 @@ DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
     },
 ]
 
+SCORE_PROFILE_WEIGHTS: dict[str, dict[str, float]] = {
+    "default": dict(DEFAULT_TASK["weights"]),
+    "quality": {"quality": 0.70, "cost": 0.15, "speed": 0.05, "capability": 0.10},
+    "budget": {"quality": 0.35, "cost": 0.45, "speed": 0.10, "capability": 0.10},
+    "speed": {"quality": 0.35, "cost": 0.15, "speed": 0.40, "capability": 0.10},
+}
+SCORE_WEIGHT_KEYS = tuple(DEFAULT_TASK["weights"].keys())
+
 
 @dataclass
 class CredentialSignal:
@@ -1940,6 +1948,55 @@ def fit_weights(raw_weights: dict[str, Any]) -> dict[str, float]:
     return {name: value / total for name, value in values.items()}
 
 
+def parse_weight_override(value: str) -> tuple[str, float]:
+    if "=" not in value:
+        raise ValueError(f"weight override must use key=value: {value}")
+    key, raw = value.split("=", 1)
+    key = key.strip()
+    if key not in SCORE_WEIGHT_KEYS:
+        allowed = ", ".join(SCORE_WEIGHT_KEYS)
+        raise ValueError(f"unsupported weight key: {key}; expected one of {allowed}")
+    try:
+        parsed = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"weight override must be numeric: {value}") from exc
+    if parsed < 0:
+        raise ValueError(f"weight override must be non-negative: {value}")
+    return key, parsed
+
+
+def apply_score_controls(task_spec: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+    controlled = json.loads(json.dumps(task_spec))
+    profile = getattr(args, "score_profile", "default") or "default"
+    weights = dict(controlled.get("weights") or DEFAULT_TASK["weights"])
+    if profile != "default":
+        weights = dict(SCORE_PROFILE_WEIGHTS[profile])
+    weight_overrides: dict[str, float] = {}
+    for item in getattr(args, "weight", None) or []:
+        key, value = parse_weight_override(item)
+        weights[key] = value
+        weight_overrides[key] = value
+    constraints = dict(controlled.get("constraints") or {})
+    constraint_overrides: dict[str, float] = {}
+    if getattr(args, "max_input_price", None) is not None:
+        constraints["max_input_price_per_million"] = float(args.max_input_price)
+        constraint_overrides["max_input_price_per_million"] = float(args.max_input_price)
+    if getattr(args, "max_output_price", None) is not None:
+        constraints["max_output_price_per_million"] = float(args.max_output_price)
+        constraint_overrides["max_output_price_per_million"] = float(args.max_output_price)
+    controlled["weights"] = weights
+    controlled["constraints"] = constraints
+    controlled["score_policy"] = {
+        "profile": profile,
+        "weights": weights,
+        "normalized_weights": fit_weights(weights),
+        "weight_overrides": weight_overrides,
+        "constraint_overrides": constraint_overrides,
+        "used_as_fit_score_input": True,
+    }
+    return controlled
+
+
 def fetch_models(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return list(conn.execute("SELECT * FROM models ORDER BY canonical_name"))
 
@@ -2737,7 +2794,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
 
 def command_recommend(args: argparse.Namespace) -> int:
     task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
-    task_spec = load_json(task_path)
+    task_spec = apply_score_controls(load_json(task_path), args)
     run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     with connect(Path(args.db)) as conn:
         upsert_task(conn, task_spec)
@@ -2808,6 +2865,7 @@ def command_recommend(args: argparse.Namespace) -> int:
         "run_id": run_id,
         "task_id": task_spec["id"],
         "advisory_only": True,
+        "score_policy": task_spec.get("score_policy"),
         "recommendations": recommendations,
         "route_groups": {
             "best_fit": [row["model_id"] for row in recommendations],
@@ -2880,6 +2938,12 @@ def command_report(args: argparse.Namespace) -> int:
     report_dir = Path(args.output_dir) if args.output_dir else root / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
     output = Path(args.output) if args.output else report_dir / f"{run_id}.md"
+    task_spec = json.loads(task["spec_json"]) if task else {}
+    score_policy = task_spec.get("score_policy") or {
+        "profile": "legacy",
+        "normalized_weights": fit_weights(task_spec.get("weights") or {}),
+        "constraint_overrides": {},
+    }
 
     lines = [
         f"# Model a la Carte Report - {run_id}",
@@ -2891,6 +2955,8 @@ def command_report(args: argparse.Namespace) -> int:
     ]
     if run["notes"]:
         lines.append(f"- Notes: {run['notes']}")
+    if score_policy:
+        lines.append(f"- Score profile: `{score_policy.get('profile', 'default')}`")
     route_groups: dict[str, list[str]] = {
         "Runnable Now": [],
         "Needs Key": [],
@@ -2983,6 +3049,14 @@ def command_report(args: argparse.Namespace) -> int:
         [
             "",
             "This is an advisory benchmark-prior recommendation. It does not replace a local task eval.",
+            "",
+            "## Score Policy",
+            "",
+            "- Profile: `{profile}`".format(profile=score_policy.get("profile", "default")),
+            "- Normalized weights: "
+            + ", ".join(f"{key} {value:.3g}" for key, value in (score_policy.get("normalized_weights") or {}).items()),
+            "- Constraint overrides: "
+            + (json.dumps(score_policy.get("constraint_overrides"), sort_keys=True) if score_policy.get("constraint_overrides") else "none"),
             "",
             "## Recommendation Brief",
         ]
@@ -3186,6 +3260,10 @@ def build_parser() -> argparse.ArgumentParser:
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")
     recommend_p.add_argument("--limit", type=int, default=8)
     recommend_p.add_argument("--run-id")
+    recommend_p.add_argument("--score-profile", choices=sorted(SCORE_PROFILE_WEIGHTS), default="default")
+    recommend_p.add_argument("--weight", action="append", help="override score weight as key=value; repeatable")
+    recommend_p.add_argument("--max-input-price", type=float, help="override max input price per million tokens")
+    recommend_p.add_argument("--max-output-price", type=float, help="override max output price per million tokens")
     recommend_p.add_argument("--record", action="store_true", default=True)
     recommend_p.add_argument("--no-record", dest="record", action="store_false")
     recommend_p.add_argument("--notes", default="")
