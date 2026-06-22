@@ -36,6 +36,8 @@ Pricing snapshots are reported but not yet used as fit-score input. That avoids 
 
 Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation corpora do not belong in this repo. Promote only sanitized fixtures or summaries deliberately.
 
+Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates and `eval-validate` checks JSONL shape; neither command calls providers or stores model outputs. Real task cases should be sanitized local artifacts unless a fixture is deliberately safe for Git.
+
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.

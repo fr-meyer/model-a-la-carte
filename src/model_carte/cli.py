@@ -429,6 +429,37 @@ DEFAULT_TASK: dict[str, Any] = {
     },
 }
 
+DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
+    {
+        "id": "paper-classification-synthetic-001",
+        "input": {
+            "title": "Synthetic study of retrieval-augmented paper triage",
+            "abstract": "A synthetic abstract describing an AI-assisted literature screening workflow.",
+            "source": "synthetic-fixture",
+        },
+        "expected": {
+            "decision": "include",
+            "labels": ["ai_workflow", "literature_screening"],
+            "rationale": "The fixture is intentionally relevant to paper-classification workflow evaluation.",
+        },
+        "metadata": {"synthetic": True, "private_data": False},
+    },
+    {
+        "id": "paper-classification-synthetic-002",
+        "input": {
+            "title": "Synthetic cafeteria menu preference survey",
+            "abstract": "A synthetic abstract about lunch preferences with no research-paper triage relevance.",
+            "source": "synthetic-fixture",
+        },
+        "expected": {
+            "decision": "exclude",
+            "labels": ["off_topic"],
+            "rationale": "The fixture is intentionally unrelated to research-paper classification.",
+        },
+        "metadata": {"synthetic": True, "private_data": False},
+    },
+]
+
 
 @dataclass
 class CredentialSignal:
@@ -633,7 +664,7 @@ def prune_removed_route_layers(conn: sqlite3.Connection) -> None:
 
 
 def ensure_dirs(root: Path) -> None:
-    for rel in ["runs", "reports", "sources", "task-specs"]:
+    for rel in ["runs", "reports", "sources", "task-specs", "evals"]:
         (root / rel).mkdir(parents=True, exist_ok=True)
 
 
@@ -2409,6 +2440,114 @@ def command_source_refresh(args: argparse.Namespace) -> int:
     return 0
 
 
+def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
+    if task:
+        path = Path(task)
+        if path.exists():
+            return load_json(path)
+        task_path = root / "task-specs" / f"{task}.json"
+        if task_path.exists():
+            return load_json(task_path)
+        if task == DEFAULT_TASK["id"]:
+            return dict(DEFAULT_TASK)
+        raise ValueError(f"task spec not found: {task}")
+    default_path = root / "task-specs" / f"{DEFAULT_TASK['id']}.json"
+    if default_path.exists():
+        return load_json(default_path)
+    return dict(DEFAULT_TASK)
+
+
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.write_text("".join(json.dumps(row, ensure_ascii=True, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+
+
+def command_eval_plan(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    task_spec = resolve_task_spec(root, args.task)
+    task_id = task_spec["id"]
+    output_dir = Path(args.output_dir) if args.output_dir else root / "evals" / task_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cases_path = output_dir / "cases.template.jsonl"
+    plan_path = output_dir / "eval-plan.json"
+    created_at = args.created_at or now()
+    if (cases_path.exists() or plan_path.exists()) and not args.overwrite:
+        status = "exists"
+    else:
+        write_jsonl(cases_path, DEFAULT_EVAL_CASES)
+        plan = {
+            "schema_version": "model-carte.eval-plan.v1",
+            "task_id": task_id,
+            "task_name": task_spec.get("name"),
+            "created_at": created_at,
+            "advisory_only": True,
+            "no_provider_calls": True,
+            "cases_path": str(cases_path),
+            "case_schema": {
+                "required": ["id", "input", "expected"],
+                "input": "object",
+                "expected": "object",
+            },
+            "notes": "Synthetic template only. Replace with sanitized local task cases before model execution.",
+        }
+        plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+        status = "written"
+    result = {
+        "secret_safe": True,
+        "status": status,
+        "task_id": task_id,
+        "plan": str(plan_path),
+        "cases": str(cases_path),
+        "synthetic_template_cases": len(DEFAULT_EVAL_CASES),
+        "no_provider_calls": True,
+        "next_commands": [f"scripts/model-carte eval-validate --cases {shlex.quote(str(cases_path))} --pretty"],
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def validate_eval_cases(path: Path) -> tuple[int, list[str]]:
+    invalid: list[str] = []
+    count = 0
+    with path.open("r", encoding="utf-8") as f:
+        for line_no, line in enumerate(f, 1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                record = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                invalid.append(f"line {line_no}: invalid JSON: {exc.msg}")
+                continue
+            count += 1
+            if not isinstance(record, dict):
+                invalid.append(f"line {line_no}: expected object")
+                continue
+            if not isinstance(record.get("id"), str) or not record["id"].strip():
+                invalid.append(f"line {line_no}: id must be a non-empty string")
+            if not isinstance(record.get("input"), dict):
+                invalid.append(f"line {line_no}: input must be an object")
+            if not isinstance(record.get("expected"), dict):
+                invalid.append(f"line {line_no}: expected must be an object")
+    return count, invalid
+
+
+def command_eval_validate(args: argparse.Namespace) -> int:
+    cases_path = Path(args.cases)
+    count, invalid = validate_eval_cases(cases_path)
+    if invalid:
+        raise ValueError("; ".join(invalid[:5]))
+    result = {
+        "secret_safe": True,
+        "status": "valid",
+        "cases": str(cases_path),
+        "case_count": count,
+        "no_provider_calls": True,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_pricing_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in PRICING_SOURCE_TYPES:
@@ -3007,6 +3146,19 @@ def build_parser() -> argparse.ArgumentParser:
     source_refresh_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
     source_refresh_p.add_argument("--pretty", action="store_true")
     source_refresh_p.set_defaults(func=command_source_refresh, import_sources=True)
+
+    eval_plan_p = sub.add_parser("eval-plan", help="write a synthetic offline eval plan template")
+    eval_plan_p.add_argument("--task", help="task spec path or task id; defaults to paper-classification-v1")
+    eval_plan_p.add_argument("--output-dir", help="output directory; defaults to <root>/evals/<task-id>")
+    eval_plan_p.add_argument("--created-at", help="ISO timestamp; defaults to now")
+    eval_plan_p.add_argument("--overwrite", action="store_true")
+    eval_plan_p.add_argument("--pretty", action="store_true")
+    eval_plan_p.set_defaults(func=command_eval_plan)
+
+    eval_validate_p = sub.add_parser("eval-validate", help="validate offline eval case JSONL shape")
+    eval_validate_p.add_argument("--cases", required=True, help="JSONL cases file to validate")
+    eval_validate_p.add_argument("--pretty", action="store_true")
+    eval_validate_p.set_defaults(func=command_eval_validate)
 
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))

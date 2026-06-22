@@ -73,6 +73,7 @@ class ModelCarteCliTests(unittest.TestCase):
         result = json.loads(self.run_cli("init").stdout)
         self.assertEqual(result["seeded_models"], 16)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
+        self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
@@ -266,6 +267,30 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertNotIn("fake-openrouter-key", encoded)
         self.assertNotIn("fake-aa-key", encoded)
         self.assertNotIn("fake-hf-token", encoded)
+
+    def test_eval_plan_writes_and_validates_synthetic_template(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(
+            self.run_cli(
+                "eval-plan",
+                "--task",
+                "paper-classification-v1",
+                "--created-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(planned["status"], "written")
+        self.assertTrue(planned["no_provider_calls"])
+        cases = Path(planned["cases"])
+        self.assertTrue(cases.exists())
+        validated = json.loads(self.run_cli("eval-validate", "--cases", str(cases), "--pretty").stdout)
+        self.assertEqual(validated["status"], "valid")
+        self.assertEqual(validated["case_count"], 2)
+        repeated = json.loads(self.run_cli("eval-plan", "--task", "paper-classification-v1", "--pretty").stdout)
+        self.assertEqual(repeated["status"], "exists")
+        encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
+        self.assertNotIn("api_key", encoded.lower())
 
     def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
         data = json.loads(
