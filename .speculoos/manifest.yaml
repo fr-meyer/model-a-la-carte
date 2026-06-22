@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-021-vibe-local-self-hosted-strategy
+canonical_task: pr-022-release-v0.2.0
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: docs/vibe-local-self-hosted-strategy
+  working_branch: release/v0.2.0
 status:
-  phase: implementation
+  phase: release-prep
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-021 records the Vibe local/self-hosted strategy; cloud-auth MCP surfaces are intentionally not configured.
+    - PR-022 prepares v0.2.0 release metadata for dev-to-main promotion.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -22,7 +22,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  current_release_evidence: .speculoos/releases/v0.1.1.yaml
+  current_release_evidence: .speculoos/releases/v0.2.0.yaml
 validation:
   no_secret_tests:
     status: passed
@@ -59,7 +59,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending-publication
+    status: release-prep-pending-publication
     base_branch: dev
   vibe_kanban:
     enabled: true
