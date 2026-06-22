@@ -1,0 +1,42 @@
+schema_version: 0.1
+tag: v0.1.0
+status: planned
+previous_tag: null
+source_branch: dev
+target_branch: main
+release_notes_source: RELEASE_NOTES.md
+version:
+  pyproject: 0.1.0
+  policy: SemVer annotated tag
+included_pull_requests:
+  - number: 5
+    title: "chore: add release readiness baseline"
+    merge_commit: d40a03e4d0477ac38c47dea9a0dd4664ebf0d899
+  - number: 6
+    title: "chore: close release readiness speculoos metadata"
+    merge_commit: 1f210466a86c89ffb4703151c168df6d42b3e7d4
+  - number: 7
+    title: "chore: record project repository link"
+    merge_commit: 616714f08fee0d837aab0007a729d5e4a12bf626
+validation:
+  local:
+    - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+      status: passed
+    - command: python3 -m unittest discover -s tests -v
+      status: passed
+    - command: scripts/model-carte-smoke
+      status: passed
+    - command: scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-002-release-readiness --json
+      status: passed
+  github_actions:
+    - run_id: 27923949537
+      branch: dev
+      head_sha: 616714f08fee0d837aab0007a729d5e4a12bf626
+      status: passed
+publication:
+  release_pr: null
+  final_main_target_sha: null
+  annotated_tag_object_sha: null
+  github_release_url: null
+notes:
+  - Release publication waits for a dev-to-main release PR, CI, explicit merge approval, and a final generic Mergeguez release command run.

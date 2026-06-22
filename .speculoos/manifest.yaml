@@ -9,11 +9,11 @@ repository:
   base_branch: dev
   working_branch: null
 status:
-  phase: ready-for-release-automation
+  phase: ready-for-release-pr
   pret_a_coder: satisfied-local
   blocker_summary:
     - Release-readiness PR #5 is merged into dev; CI, unit tests, and no-key smoke checks passed.
-    - Mergeguez release support is still ChatIndex-specific; add a model-a-la-carte or generic release command before tagging v0.1.0.
+    - Generic Mergeguez release support is deployed; open a dev-to-main release PR before tagging v0.1.0.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -22,7 +22,8 @@ release_policy:
   integration_branch: dev
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
-  first_tag_status: ready-after-release-command
+  first_tag_status: ready-after-release-pr
+  current_release_evidence: .speculoos/releases/v0.1.0.yaml
 validation:
   no_secret_tests:
     status: passed
