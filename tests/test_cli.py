@@ -360,6 +360,50 @@ class ModelCarteCliTests(unittest.TestCase):
         encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
         self.assertNotIn("api_key", encoded.lower())
 
+    def test_eval_run_executes_local_command_with_filtered_env(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(self.run_cli("eval-plan", "--pretty").stdout)
+        cases = Path(planned["cases"])
+        evaluator = self.root / "evaluator.py"
+        evaluator.write_text(
+            """
+import json
+import os
+import sys
+
+case = json.loads(sys.stdin.read())
+if os.environ.get("OPENAI_API_KEY"):
+    print(json.dumps({"case_id": case["id"], "secret_leaked": True}))
+    sys.exit(3)
+print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"]}))
+""".lstrip(),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "eval-run",
+                "--cases",
+                str(cases),
+                "--command",
+                f"{sys.executable} {evaluator}",
+                "--timeout",
+                "5",
+                "--pretty",
+                env={"OPENAI_API_KEY": "fake-openai-key"},
+            ).stdout
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["case_count"], 2)
+        self.assertEqual(result["passed"], 2)
+        self.assertEqual(result["failed"], 0)
+        self.assertIn("OPENAI_API_KEY", result["environment"]["removed_env_names"])
+        encoded = json.dumps(result)
+        self.assertNotIn("fake-openai-key", encoded)
+        rows = [json.loads(line) for line in Path(result["results"]).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual({row["status"] for row in rows}, {"passed"})
+        self.assertEqual(rows[0]["stdout_json"]["decision"], "include")
+        self.assertNotIn("fake-openai-key", json.dumps(rows))
+
     def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
         data = json.loads(
             self.run_cli(

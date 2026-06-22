@@ -38,7 +38,7 @@ Recommendation scoring is controlled by the task spec weights plus optional per-
 
 Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation corpora do not belong in this repo. Promote only sanitized fixtures or summaries deliberately.
 
-Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates and `eval-validate` checks JSONL shape; neither command calls providers or stores model outputs. Real task cases should be sanitized local artifacts unless a fixture is deliberately safe for Git.
+Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates, `eval-validate` checks JSONL shape, and `eval-run` invokes a local evaluator command once per case with the case JSON on stdin. These commands do not call providers themselves. `eval-run` filters key-like environment variables by default and writes per-case stdout/stderr only to ignored local artifacts. Real task cases and outputs should be sanitized local artifacts unless a fixture is deliberately safe for Git.
 
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
 

@@ -10,7 +10,9 @@ import os
 import re
 import shlex
 import sqlite3
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -2941,6 +2943,125 @@ def command_eval_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+SENSITIVE_ENV_MARKERS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "COOKIE", "CREDENTIAL")
+
+
+def load_eval_cases(path: Path) -> list[dict[str, Any]]:
+    count, invalid = validate_eval_cases(path)
+    if invalid:
+        raise ValueError("; ".join(invalid[:5]))
+    if count == 0:
+        raise ValueError(f"eval cases file is empty: {path}")
+    cases = []
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.strip()
+            if stripped:
+                cases.append(json.loads(stripped))
+    return cases
+
+
+def filtered_command_env() -> tuple[dict[str, str], list[str]]:
+    env: dict[str, str] = {}
+    removed: list[str] = []
+    for key, value in os.environ.items():
+        upper = key.upper()
+        if any(marker in upper for marker in SENSITIVE_ENV_MARKERS):
+            removed.append(key)
+            continue
+        env[key] = value
+    return env, sorted(removed)
+
+
+def command_eval_run(args: argparse.Namespace) -> int:
+    cases_path = Path(args.cases)
+    cases = load_eval_cases(cases_path)
+    command = shlex.split(args.command)
+    if not command:
+        raise ValueError("eval-run requires a non-empty --command")
+    run_id = args.run_id or f"{cases_path.stem}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    output_dir = Path(args.output_dir) if args.output_dir else cases_path.parent / "runs" / run_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results_path = output_dir / "results.jsonl"
+    summary_path = output_dir / "summary.json"
+    env, removed_env_names = (os.environ.copy(), []) if args.inherit_env else filtered_command_env()
+
+    rows: list[dict[str, Any]] = []
+    for index, case in enumerate(cases, 1):
+        started_at = now()
+        start = time.monotonic()
+        case_id = str(case.get("id") or f"case-{index}")
+        try:
+            completed = subprocess.run(
+                command,
+                input=json.dumps(case, ensure_ascii=True) + "\n",
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=args.cwd,
+                env=env,
+                timeout=args.timeout,
+                check=False,
+            )
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            row: dict[str, Any] = {
+                "case_id": case_id,
+                "index": index,
+                "status": "passed" if completed.returncode == 0 else "failed",
+                "exit_code": completed.returncode,
+                "started_at": started_at,
+                "elapsed_ms": elapsed_ms,
+                "stdout": completed.stdout,
+                "stderr": completed.stderr,
+            }
+            if args.parse_json and completed.stdout.strip():
+                try:
+                    row["stdout_json"] = json.loads(completed.stdout)
+                except json.JSONDecodeError:
+                    row["stdout_json_error"] = "stdout was not valid JSON"
+        except subprocess.TimeoutExpired as exc:
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            stdout = exc.stdout if isinstance(exc.stdout, str) else ""
+            stderr = exc.stderr if isinstance(exc.stderr, str) else ""
+            row = {
+                "case_id": case_id,
+                "index": index,
+                "status": "timeout",
+                "exit_code": None,
+                "started_at": started_at,
+                "elapsed_ms": elapsed_ms,
+                "stdout": stdout,
+                "stderr": stderr,
+            }
+        rows.append(row)
+
+    write_jsonl(results_path, rows)
+    summary = {
+        "secret_safe": True,
+        "status": "completed",
+        "run_id": run_id,
+        "cases": str(cases_path),
+        "results": str(results_path),
+        "summary": str(summary_path),
+        "case_count": len(rows),
+        "passed": sum(1 for row in rows if row["status"] == "passed"),
+        "failed": sum(1 for row in rows if row["status"] == "failed"),
+        "timed_out": sum(1 for row in rows if row["status"] == "timeout"),
+        "command": command,
+        "timeout_seconds": args.timeout,
+        "stdin": "one eval case JSON object per command invocation",
+        "runner_provider_calls": False,
+        "environment": {
+            "mode": "inherited" if args.inherit_env else "filtered_sensitive_names",
+            "removed_env_names": removed_env_names,
+        },
+        "artifact_note": "Per-case stdout/stderr stay in local ignored eval artifacts; do not commit private eval outputs.",
+    }
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_pricing_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in PRICING_SOURCE_TYPES:
@@ -3593,6 +3714,18 @@ def build_parser() -> argparse.ArgumentParser:
     eval_validate_p.add_argument("--cases", required=True, help="JSONL cases file to validate")
     eval_validate_p.add_argument("--pretty", action="store_true")
     eval_validate_p.set_defaults(func=command_eval_validate)
+
+    eval_run_p = sub.add_parser("eval-run", help="run a local evaluator command once per eval case")
+    eval_run_p.add_argument("--cases", required=True, help="JSONL cases file to execute")
+    eval_run_p.add_argument("--command", required=True, help="local command to run; each case JSON is passed on stdin")
+    eval_run_p.add_argument("--output-dir", help="output directory; defaults to <cases-dir>/runs/<run-id>")
+    eval_run_p.add_argument("--run-id", help="stable run id; defaults to timestamped cases filename")
+    eval_run_p.add_argument("--cwd", help="working directory for the evaluator command")
+    eval_run_p.add_argument("--timeout", type=float, default=30.0, help="per-case timeout in seconds")
+    eval_run_p.add_argument("--no-parse-json", dest="parse_json", action="store_false", help="do not parse stdout as JSON")
+    eval_run_p.add_argument("--inherit-env", action="store_true", help="let the evaluator inherit the full process environment")
+    eval_run_p.add_argument("--pretty", action="store_true")
+    eval_run_p.set_defaults(func=command_eval_run, parse_json=True)
 
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))
