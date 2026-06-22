@@ -20,7 +20,9 @@ Pricing is captured as dated evidence, not as a live claim. A snapshot records:
 - input/output price per million tokens;
 - promo flag, promo end date, and regular/post-promo prices when known.
 
-The first import layer is intentionally offline and file-based. Supported source families are `llm-prices`, `genai-prices`, LiteLLM pricing JSON, OpenRouter model/pricing JSON, and official-provider JSON records. Network fetching and paid/keyed APIs are later adapters, not part of the current command.
+The first import layer is offline and file-based. Supported source families are `llm-prices`, `genai-prices`, LiteLLM pricing JSON, OpenRouter model/pricing JSON, and official-provider JSON records.
+
+`source-fetch` adds a narrow live snapshot lane for sources that expose JSON APIs. It stores raw source responses under `.model-carte/sources/` and leaves normalization to explicit follow-up commands such as `pricing-import`. This keeps live network access, raw evidence capture, and registry mutation as separate steps.
 
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
 
@@ -37,3 +39,14 @@ Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.
+
+## Source Adapters
+
+Source adapters are secret-safe descriptors for external model metadata APIs:
+
+- `openrouter-models`: keyed by `OPENROUTER_API_KEY`; captures model catalog and route pricing from OpenRouter.
+- `openrouter-benchmarks`: keyed by `OPENROUTER_API_KEY`; captures OpenRouter benchmark aggregates.
+- `artificial-analysis-language-models`: keyed by `AA_API_KEY`; captures Artificial Analysis free-tier language-model data.
+- `huggingface-official-benchmarks`: public official benchmark discovery; `HF_TOKEN` is optional for gated dataset access.
+
+`source-status` and `source-fetch --dry-run` report only env-var names, endpoints, docs URLs, request header names, and planned output paths. They never print token values. If a required key is missing, `source-fetch` reports `missing_key` with exit code 0 so automation can distinguish configuration gaps from command failures.
