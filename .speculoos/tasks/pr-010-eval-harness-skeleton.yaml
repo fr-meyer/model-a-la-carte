@@ -1,6 +1,6 @@
 id: pr-010-eval-harness-skeleton
 title: Offline eval harness skeleton
-status: in-progress
+status: merged-to-dev
 scope:
   - add eval-plan to write a synthetic offline eval plan and template cases
   - add eval-validate to check local eval JSONL case shape
@@ -23,3 +23,5 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 23 tests
   - scripts/model-carte-smoke passed
   - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-010-eval-harness-skeleton --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #18 merged into dev at 794ca795ba58bca96e451afc7312016642365de3 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #18 was moved to Done

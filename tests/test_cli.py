@@ -326,6 +326,29 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("route_groups", data)
         self.assertIn("route_readiness", qwen_plus)
 
+    def test_recommend_accepts_score_policy_overrides(self) -> None:
+        self.run_cli("init")
+        data = json.loads(
+            self.run_cli(
+                "recommend",
+                "--no-record",
+                "--score-profile",
+                "budget",
+                "--weight",
+                "quality=0.2",
+                "--max-input-price",
+                "1.0",
+                "--pretty",
+            ).stdout
+        )
+        policy = data["score_policy"]
+        self.assertEqual(policy["profile"], "budget")
+        self.assertEqual(policy["weight_overrides"]["quality"], 0.2)
+        self.assertEqual(policy["constraint_overrides"]["max_input_price_per_million"], 1.0)
+        self.assertGreater(policy["normalized_weights"]["cost"], policy["normalized_weights"]["quality"])
+        first = data["recommendations"][0]
+        self.assertEqual(first["rationale"]["score_components"]["fit_weights"], policy["normalized_weights"])
+
     def test_route_readiness_does_not_change_fit_rank(self) -> None:
         self.run_cli("init")
         without_keys = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20", "--no-record").stdout)
@@ -393,6 +416,8 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("# Model a la Carte Report -", text)
         self.assertIn("Gemini 3.5 Flash", text)
         self.assertIn("## Route Readiness", text)
+        self.assertIn("## Score Policy", text)
+        self.assertIn("Score profile: `default`", text)
         self.assertIn("## Recommendation Brief", text)
         self.assertIn("### Try First", text)
         self.assertIn("### Budget / Cheap Extraction Candidates", text)

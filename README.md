@@ -76,6 +76,14 @@ scripts/model-carte eval-validate --cases .model-carte/evals/paper-classificatio
 
 The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before adding any model execution step.
 
+Use score controls when you want a different advisory ranking emphasis without editing the task spec file:
+
+```bash
+scripts/model-carte recommend --score-profile budget --weight quality=0.2 --max-input-price 1.0 --pretty
+```
+
+Supported score profiles are `default`, `quality`, `budget`, and `speed`. Repeated `--weight key=value` overrides accept `quality`, `cost`, `speed`, and `capability`. Reports include the normalized score policy used for the recorded run.
+
 ## Current Scope
 
 - Seed a benchmark-informed model registry.
@@ -94,6 +102,7 @@ The generated cases are synthetic placeholders. Replace them with sanitized loca
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
+- Override advisory score profile, weights, and price constraints per recommendation run.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
 

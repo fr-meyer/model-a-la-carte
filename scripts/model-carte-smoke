@@ -39,8 +39,10 @@ eval_cases = Path(eval_plan["cases"])
 assert init["seeded_models"] >= 1
 assert doctor["models"] == init["seeded_models"]
 assert recommend["recommendations"]
+assert recommend["score_policy"]["profile"] == "default"
 assert "route_readiness" in recommend["recommendations"][0]
 assert "Model a la Carte Report" in report_text
+assert "Score Policy" in report_text
 assert "Pricing Snapshot Coverage" in report_text
 assert eval_plan["no_provider_calls"] is True
 assert eval_cases.exists()
