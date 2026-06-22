@@ -6,10 +6,10 @@ Build a self-managed model-selection workbench that recommends task-fit models u
 
 Ready for the next feature task:
 
-- package baseline is in place;
-- pricing snapshot imports are merged into `dev`;
-- repo-local Speculoos metadata has no active task pointer;
-- GitHub Project is active through the constrained Mergeguez lane;
+- package baseline, pricing snapshot imports, release readiness, the first GitHub Release, and key-ready source adapters are complete;
+- future OpenRouter, Artificial Analysis, and Hugging Face source snapshots now only need the relevant env keys added before running `source-fetch`;
+- repo-local release metadata records `v0.1.0` as published;
+- GitHub Project is active and linked through the constrained Mergeguez lane;
 - Vibe remains a planned cockpit/status surface, not a blocker for local package bootstrap.
 
 ## Guardrails

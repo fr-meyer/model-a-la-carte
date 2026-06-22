@@ -1,0 +1,27 @@
+id: pr-009-source-freshness-doctor
+title: Source freshness doctor
+status: merged-to-dev
+scope:
+  - add a no-network source-doctor command for local snapshot freshness checks
+  - report latest snapshot, parsed capture age, fresh/stale/missing state, and refresh recommendation per source
+  - identify missing-key blockers without printing key values
+  - surface the Artificial Analysis same-day quota guard before refresh runs
+out_of_scope:
+  - fetching live source data
+  - changing source-refresh behavior
+  - storing raw authenticated source payloads in Git
+  - scheduling automated refreshes
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - source-doctor reports fresh, stale, and missing snapshots from local files
+  - source-doctor reports Artificial Analysis same-day quota guard
+  - source-doctor output remains secret-safe
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 22 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-009-source-freshness-doctor --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #17 merged into dev at e4afb98d52be61b4b9a5c39ea5194badbd797518 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #17 was moved to Done

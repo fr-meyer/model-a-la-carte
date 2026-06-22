@@ -20,9 +20,13 @@ Pricing is captured as dated evidence, not as a live claim. A snapshot records:
 - input/output price per million tokens;
 - promo flag, promo end date, and regular/post-promo prices when known.
 
-The first import layer is intentionally offline and file-based. Supported source families are `llm-prices`, `genai-prices`, LiteLLM pricing JSON, OpenRouter model/pricing JSON, and official-provider JSON records. Network fetching and paid/keyed APIs are later adapters, not part of the current command.
+The first import layer is offline and file-based. Supported source families are `llm-prices`, `genai-prices`, LiteLLM pricing JSON, OpenRouter model/pricing JSON, and official-provider JSON records.
+
+`source-fetch` adds a narrow live snapshot lane for sources that expose JSON APIs. It stores raw source responses under `.model-carte/sources/` and leaves normalization to explicit follow-up commands such as `pricing-import`. This keeps live network access, raw evidence capture, and registry mutation as separate steps.
 
 Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
+
+Recommendation scoring is controlled by the task spec weights plus optional per-run CLI overrides. `recommend --score-profile`, repeated `--weight key=value`, and max price constraint overrides alter only the recorded advisory run. They do not change live routing defaults or provider credentials, and reports render the normalized score policy for auditability.
 
 ## OpenClaw Surfaces
 
@@ -34,6 +38,37 @@ Pricing snapshots are reported but not yet used as fit-score input. That avoids 
 
 Private model outputs, API keys, raw OpenClaw memory, and unsanitized evaluation corpora do not belong in this repo. Promote only sanitized fixtures or summaries deliberately.
 
+Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates and `eval-validate` checks JSONL shape; neither command calls providers or stores model outputs. Real task cases should be sanitized local artifacts unless a fixture is deliberately safe for Git.
+
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or private env-file paths.
 
 Pricing metadata may name public source URLs and env-var names, but must not store API-key values, signed URLs, private local paths, provider cookies, or raw authenticated responses.
+
+Benchmark metadata may store normalized source identifiers, public source URLs, metric names, scores, capture timestamps, and compact source notes. It must not store raw authenticated payloads in Git; raw snapshots stay under the ignored `.model-carte/sources/` working directory unless deliberately sanitized as test fixtures.
+
+## Source Adapters
+
+Source adapters are secret-safe descriptors for external model metadata APIs:
+
+- `openrouter-models`: keyed by `OPENROUTER_API_KEY`; captures model catalog and route pricing from OpenRouter.
+- `openrouter-benchmarks`: keyed by `OPENROUTER_API_KEY`; captures OpenRouter benchmark aggregates.
+- `artificial-analysis-language-models`: keyed by `AA_API_KEY`; captures Artificial Analysis free-tier language-model data.
+- `huggingface-official-benchmarks`: public official benchmark discovery; `HF_TOKEN` is optional for gated dataset access.
+
+`source-status` and `source-fetch --dry-run` report only env-var names, endpoints, docs URLs, request header names, and planned output paths. They never print token values. If a required key is missing, `source-fetch` reports `missing_key` with exit code 0 so automation can distinguish configuration gaps from command failures.
+
+`source-doctor` is a no-network freshness audit over `.model-carte/sources/`. It parses source snapshot timestamps from canonical filenames, reports fresh/stale/missing status, identifies missing-key blockers, and flags whether Artificial Analysis would be skipped by the same-day free-tier quota guard.
+
+`source-prune` is a local retention helper for ignored raw source snapshots. It reports prune candidates by source and keeps deletion opt-in through `--apply`; the daily refresh helper leaves pruning in dry-run mode unless `--apply-prune` is explicitly passed.
+
+`source-fetch` prints import follow-up commands where a source has a known local normalizer:
+
+- OpenRouter model catalog snapshots feed `pricing-import --source-type openrouter`.
+- OpenRouter benchmark aggregate snapshots feed `benchmark-import --source-type openrouter-benchmarks`.
+- Artificial Analysis language-model snapshots feed `benchmark-import --source-type artificial-analysis-language-models`.
+
+Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped. Recommendation runs attach the latest normalized benchmark rows per model as advisory evidence, and Markdown reports surface compact benchmark summaries next to route and pricing evidence. Reports also derive a compact action brief from existing rationale fields so first-test order, budget candidates, premium judges, open-weight candidates, and evidence gaps are visible before the detailed ranking table. Benchmark scores are still reported as priors rather than used as fit-score input.
+
+`source-refresh` is the orchestration layer for local refresh runs. It can load the OpenClaw private `model-carte` profile into process-local env vars, fetch all ready adapters, and invoke the same pricing/benchmark import paths used by manual commands. Its output reports only profile presence, env-var names, request header names, row counts, paths, and import summaries. To protect the Artificial Analysis free tier, it skips a second same-day `artificial-analysis-language-models` fetch unless `--force` is supplied.
+
+Model aliases are explicit source-matching hints for known families rather than automatic catalog expansion. They normalize naming variants such as dotted versus dashed version numbers, provider prefixes, and dated benchmark permaslugs for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax profiles.

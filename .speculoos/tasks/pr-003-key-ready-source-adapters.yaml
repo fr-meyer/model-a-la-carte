@@ -1,0 +1,29 @@
+id: pr-003-key-ready-source-adapters
+title: Key-ready source adapters
+status: merged-to-dev
+scope:
+  - add secret-safe source readiness diagnostics for OpenRouter, Artificial Analysis, and Hugging Face
+  - add dry-run and live raw snapshot fetching for configured JSON source APIs
+  - keep API key values out of command output, repository files, and tests
+  - document the environment variables Franck can add later
+  - record the published v0.1.0 release evidence in repo metadata
+out_of_scope:
+  - storing provider API keys
+  - live paid benchmark runs in CI
+  - automatic routing changes
+  - benchmark score normalization into the registry
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes without provider keys
+  - source-status reports missing OpenRouter and Artificial Analysis keys without printing values
+  - source-fetch --dry-run exits successfully for missing keys and public Hugging Face discovery
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 14 tests
+  - scripts/model-carte-smoke passed without provider keys
+  - source-status --pretty reported OpenRouter and Artificial Analysis as missing_key without printing secret values
+  - source-fetch --source openrouter-benchmarks --dry-run --pretty returned missing_key with exit code 0
+  - source-fetch --source huggingface-leaderboards --pretty wrote a public 34-row snapshot to /tmp/model-carte-source-check
+  - GitHub PR #10 merged into dev at 3cbc01abe073a46906f56d3fff76ba7ae4abe2ed and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #10 was moved to Done

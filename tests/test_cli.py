@@ -49,14 +49,35 @@ class ModelCarteCliTests(unittest.TestCase):
             self.fail(f"command failed: {cmd}\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}")
         return completed
 
+    def write_openclaw_profile(self, home: Path) -> None:
+        secrets = home / ".openclaw" / "private" / "openclaw-secrets.json"
+        secrets.parent.mkdir(parents=True, exist_ok=True)
+        secrets.write_text(
+            json.dumps(
+                {
+                    "auth": {
+                        "profiles": {
+                            "model-carte": {
+                                "openrouter_api_key": "fake-openrouter-key",
+                                "aa_api_key": "fake-aa-key",
+                                "hf_token": "fake-hf-token",
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 14)
+        self.assertEqual(result["seeded_models"], 16)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
+        self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 14)
+        self.assertEqual(model_count, 16)
         self.assertEqual(task_count, 1)
 
     def test_recommend_records_ranked_rows(self) -> None:
@@ -76,7 +97,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 14)
+        self.assertEqual(doctor["models"], 16)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -93,9 +114,244 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("local_litellm_alias", {route["layer"] for route in qwen["routes"]})
         self.assertFalse(any(str(route["layer"]).endswith("_env") for route in qwen["routes"]))
 
+    def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-status",
+                "--pretty",
+                env={
+                    "OPENROUTER_API_KEY": "",
+                    "AA_API_KEY": "",
+                    "HF_TOKEN": "fake-hf-token",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertIn("openrouter-models", data["missing_key"])
+        self.assertIn("artificial-analysis-language-models", data["missing_key"])
+        self.assertIn("huggingface-official-benchmarks", data["ready"])
+        encoded = json.dumps(data)
+        self.assertIn("OPENROUTER_API_KEY", encoded)
+        self.assertIn("AA_API_KEY", encoded)
+        self.assertIn("HF_TOKEN", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
+    def test_source_fetch_missing_openrouter_key_is_exit_zero(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter-benchmarks",
+                "--dry-run",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["status"], "missing_key")
+        self.assertFalse(data["written"])
+        self.assertIn("OPENROUTER_API_KEY", data["missing_required_env_names"])
+
+    def test_source_fetch_accepts_alias_and_does_not_print_key(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter",
+                "--dry-run",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": "fake-openrouter-key"},
+            ).stdout
+        )
+        self.assertEqual(data["source"], "openrouter-models")
+        self.assertEqual(data["status"], "dry_run")
+        self.assertIn("Authorization", data["request_header_names"])
+        self.assertNotIn("fake-openrouter-key", json.dumps(data))
+        self.assertIn("pricing-import", data["next_commands"][0])
+
+    def test_source_fetch_benchmark_next_command_quotes_url(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter-benchmarks",
+                "--dry-run",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": "fake-openrouter-key"},
+            ).stdout
+        )
+        self.assertEqual(data["status"], "dry_run")
+        self.assertIn("benchmark-import", data["next_commands"][0])
+        self.assertIn("'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&max_results=100'", data["next_commands"][0])
+        self.assertNotIn("fake-openrouter-key", json.dumps(data))
+
+    def test_source_refresh_dry_run_loads_openclaw_profile_without_values(self) -> None:
+        self.run_cli("init")
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        data = json.loads(
+            self.run_cli(
+                "source-refresh",
+                "--all",
+                "--dry-run",
+                "--pretty",
+                env={
+                    "HOME": str(home),
+                    "OPENROUTER_API_KEY": "",
+                    "AA_API_KEY": "",
+                    "HF_TOKEN": "",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["missing_key"], [])
+        self.assertIn("OPENROUTER_API_KEY", data["profile"]["applied_env_names"])
+        encoded = json.dumps(data)
+        self.assertIn("AA_API_KEY", encoded)
+        self.assertNotIn("fake-openrouter-key", encoded)
+        self.assertNotIn("fake-aa-key", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
+    def test_source_refresh_skips_same_day_artificial_analysis_without_force(self) -> None:
+        self.run_cli("init")
+        home = self.root / "home"
+        self.write_openclaw_profile(home)
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        existing = sources / "artificial-analysis-language-models-20260622T010000Z.json"
+        existing.write_text('{"data": []}\n', encoding="utf-8")
+        data = json.loads(
+            self.run_cli(
+                "source-refresh",
+                "--source",
+                "artificial-analysis-language-models",
+                "--captured-at",
+                "2026-06-22T05:00:00+00:00",
+                "--pretty",
+                env={"HOME": str(home), "AA_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["sources"][0]["status"], "skipped_existing_daily_snapshot")
+        self.assertFalse(data["sources"][0]["written"])
+        self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
+
+    def test_source_doctor_reports_freshness_without_fetching_or_secrets(self) -> None:
+        self.run_cli("init")
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        (sources / "openrouter-models-20260620T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "openrouter-benchmarks-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        data = json.loads(
+            self.run_cli(
+                "source-doctor",
+                "--at",
+                "2026-06-22T05:00:00+00:00",
+                "--stale-after-days",
+                "1",
+                "--pretty",
+                env={
+                    "OPENROUTER_API_KEY": "fake-openrouter-key",
+                    "AA_API_KEY": "fake-aa-key",
+                    "HF_TOKEN": "fake-hf-token",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertIn("openrouter-models", data["stale"])
+        self.assertIn("openrouter-benchmarks", data["fresh"])
+        self.assertIn("huggingface-official-benchmarks", data["missing_snapshot"])
+        self.assertIn("artificial-analysis-language-models", data["same_day_quota_guarded"])
+        encoded = json.dumps(data)
+        self.assertNotIn("fake-openrouter-key", encoded)
+        self.assertNotIn("fake-aa-key", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
+    def test_source_prune_is_dry_run_until_apply(self) -> None:
+        self.run_cli("init")
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        old = sources / "openrouter-models-20260620T010000Z.json"
+        mid = sources / "openrouter-models-20260621T010000Z.json"
+        new = sources / "openrouter-models-20260622T010000Z.json"
+        for path in [old, mid, new]:
+            path.write_text('{"data": []}\n', encoding="utf-8")
+        dry_run = json.loads(
+            self.run_cli(
+                "source-prune",
+                "--source",
+                "openrouter-models",
+                "--keep-per-source",
+                "2",
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(dry_run["dry_run"])
+        self.assertEqual(dry_run["prune_candidates"], [str(old)])
+        self.assertTrue(old.exists())
+        applied = json.loads(
+            self.run_cli(
+                "source-prune",
+                "--source",
+                "openrouter-models",
+                "--keep-per-source",
+                "2",
+                "--apply",
+                "--pretty",
+            ).stdout
+        )
+        self.assertFalse(applied["dry_run"])
+        self.assertEqual(applied["removed"], [str(old)])
+        self.assertFalse(old.exists())
+        self.assertTrue(mid.exists())
+        self.assertTrue(new.exists())
+
+    def test_eval_plan_writes_and_validates_synthetic_template(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(
+            self.run_cli(
+                "eval-plan",
+                "--task",
+                "paper-classification-v1",
+                "--created-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(planned["status"], "written")
+        self.assertTrue(planned["no_provider_calls"])
+        cases = Path(planned["cases"])
+        self.assertTrue(cases.exists())
+        validated = json.loads(self.run_cli("eval-validate", "--cases", str(cases), "--pretty").stdout)
+        self.assertEqual(validated["status"], "valid")
+        self.assertEqual(validated["case_count"], 2)
+        repeated = json.loads(self.run_cli("eval-plan", "--task", "paper-classification-v1", "--pretty").stdout)
+        self.assertEqual(repeated["status"], "exists")
+        encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
+        self.assertNotIn("api_key", encoded.lower())
+
+    def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "huggingface-leaderboards",
+                "--dry-run",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+                env={"HF_TOKEN": ""},
+            ).stdout
+        )
+        self.assertEqual(data["source"], "huggingface-official-benchmarks")
+        self.assertEqual(data["status"], "dry_run")
+        self.assertEqual(data["missing_required_env_names"], [])
+        self.assertTrue(data["output"].endswith("huggingface-official-benchmarks-20260622T000000Z.json"))
+
     def test_recommend_exposes_task_profile_issues(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "14").stdout)
+        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20").stdout)
         qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
@@ -109,15 +365,38 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("route_groups", data)
         self.assertIn("route_readiness", qwen_plus)
 
+    def test_recommend_accepts_score_policy_overrides(self) -> None:
+        self.run_cli("init")
+        data = json.loads(
+            self.run_cli(
+                "recommend",
+                "--no-record",
+                "--score-profile",
+                "budget",
+                "--weight",
+                "quality=0.2",
+                "--max-input-price",
+                "1.0",
+                "--pretty",
+            ).stdout
+        )
+        policy = data["score_policy"]
+        self.assertEqual(policy["profile"], "budget")
+        self.assertEqual(policy["weight_overrides"]["quality"], 0.2)
+        self.assertEqual(policy["constraint_overrides"]["max_input_price_per_million"], 1.0)
+        self.assertGreater(policy["normalized_weights"]["cost"], policy["normalized_weights"]["quality"])
+        first = data["recommendations"][0]
+        self.assertEqual(first["rationale"]["score_components"]["fit_weights"], policy["normalized_weights"])
+
     def test_route_readiness_does_not_change_fit_rank(self) -> None:
         self.run_cli("init")
-        without_keys = json.loads(self.run_cli("recommend", "--pretty", "--limit", "14", "--no-record").stdout)
+        without_keys = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20", "--no-record").stdout)
         with_keys = json.loads(
             self.run_cli(
                 "recommend",
                 "--pretty",
                 "--limit",
-                "14",
+                "20",
                 "--no-record",
                 env={
                     "GEMINI_API_KEY": "fake-gemini-key",
@@ -137,16 +416,57 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_report_writes_markdown_for_latest_run(self) -> None:
         self.run_cli("init")
-        self.run_cli("recommend", env={"GEMINI_API_KEY": "fake-test-key"})
-        result = json.loads(self.run_cli("report").stdout)
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "source": "artificial-analysis",
+                            "model_permaslug": "openai/gpt-5.5-20260423",
+                            "display_name": "GPT-5.5 (xhigh)",
+                            "intelligence_index": 74.5,
+                            "coding_index": 65.0,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "openrouter-benchmarks",
+            "--file",
+            str(source),
+            "--source-url",
+            "https://openrouter.ai/api/v1/benchmarks",
+            "--captured-at",
+            "2026-06-22T00:00:00+00:00",
+        )
+        recommend = json.loads(self.run_cli("recommend", "--limit", "20", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
+        gpt = [row for row in recommend["recommendations"] if row["model_id"] == "gpt-5-5-high"][0]
+        self.assertIn("gpt-5-5-high", recommend["benchmarks"]["scores_present"])
+        self.assertIn("intelligence_index", gpt["benchmark_summary"])
+        result = json.loads(self.run_cli("report", "paper-classification-v1").stdout)
         report = Path(result["report"])
         self.assertTrue(report.exists())
         text = report.read_text(encoding="utf-8")
         self.assertIn("# Model a la Carte Report -", text)
         self.assertIn("Gemini 3.5 Flash", text)
         self.assertIn("## Route Readiness", text)
+        self.assertIn("## Score Policy", text)
+        self.assertIn("Score profile: `default`", text)
+        self.assertIn("## Recommendation Brief", text)
+        self.assertIn("### Try First", text)
+        self.assertIn("### Budget / Cheap Extraction Candidates", text)
+        self.assertIn("### Premium Judge Candidates", text)
+        self.assertIn("### Evidence Gaps", text)
         self.assertIn("Best route now", text)
         self.assertIn("## Pricing Snapshot Coverage", text)
+        self.assertIn("## Benchmark Evidence", text)
+        self.assertIn("Benchmark evidence", text)
+        self.assertIn("intelligence_index 74.5", text)
         self.assertNotIn("fake-test-key", text)
 
     def test_pricing_import_openrouter_records_promo_snapshot(self) -> None:
@@ -310,6 +630,190 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(result["snapshots"][0]["model_id"], "claude-opus-4-8-max")
         self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 5.0)
         self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 25.0)
+
+    def test_benchmark_import_openrouter_records_index_scores(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "source": "artificial-analysis",
+                            "model_permaslug": "openai/gpt-5.5-20260423",
+                            "display_name": "GPT-5.5 (xhigh)",
+                            "intelligence_index": 74.5,
+                            "coding_index": 65.0,
+                            "agentic_index": 58.25,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["rows_seen"], 1)
+        self.assertEqual(result["imported_scores"], 3)
+        self.assertEqual(result["matched_models"], ["gpt-5-5-high"])
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute(
+                "SELECT model_id, benchmark, metric, score, url FROM benchmark_scores ORDER BY metric"
+            ).fetchall()
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0][0], "gpt-5-5-high")
+        self.assertEqual(rows[0][1], "openrouter:artificial-analysis")
+        self.assertEqual(rows[0][4], "https://openrouter.ai/api/v1/benchmarks")
+
+    def test_benchmark_import_matches_source_alias_variants(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "model_permaslug": "anthropic/claude-4.8-opus-20260528",
+                            "display_name": "Claude Opus 4.8",
+                            "intelligence_index": 60.0,
+                        },
+                        {
+                            "model_permaslug": "qwen/qwen3.7-max-20260520",
+                            "display_name": "Qwen3.7 Max",
+                            "intelligence_index": 55.0,
+                        },
+                        {
+                            "model_permaslug": "mistralai/mistral-medium-3.5-20260430",
+                            "display_name": "Mistral Medium 3.5",
+                            "intelligence_index": 50.0,
+                        },
+                        {
+                            "model_permaslug": "moonshotai/kimi-k2.6-20260420",
+                            "display_name": "Kimi K2.6",
+                            "intelligence_index": 57.0,
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 4)
+        self.assertEqual(
+            result["matched_models"],
+            ["claude-opus-4-8-max", "kimi-k2-6", "mistral-medium-3-5", "qwen3-7-max"],
+        )
+
+    def test_benchmark_import_artificial_analysis_records_eval_and_performance(self) -> None:
+        self.run_cli("init")
+        source = self.root / "aa-language-models.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "name": "MiniMax-M3",
+                            "slug": "minimax-m3",
+                            "model_creator": {"name": "MiniMax"},
+                            "evaluations": {
+                                "artificial_analysis_intelligence_index": 51.2,
+                                "artificial_analysis_coding_index": 47.3,
+                                "artificial_analysis_agentic_index": None,
+                            },
+                            "performance": {
+                                "median_output_tokens_per_second": 37.5,
+                                "median_time_to_first_token_seconds": 0.9,
+                            },
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "artificial-analysis-language-models",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://artificialanalysis.ai/api/v2/language/models/free",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+            ).stdout
+        )
+        self.assertEqual(result["rows_seen"], 1)
+        self.assertEqual(result["imported_scores"], 4)
+        self.assertEqual(result["matched_models"], ["minimax-m3"])
+        self.assertNotIn("api_key", json.dumps(result).lower())
+        with sqlite3.connect(self.db) as conn:
+            metrics = {
+                row[0]: row[1]
+                for row in conn.execute(
+                    "SELECT metric, score FROM benchmark_scores WHERE model_id = ?",
+                    ("minimax-m3",),
+                )
+            }
+        self.assertAlmostEqual(metrics["artificial_analysis_intelligence_index"], 51.2)
+        self.assertAlmostEqual(metrics["median_output_tokens_per_second"], 37.5)
+
+    def test_benchmark_import_dry_run_does_not_write_scores(self) -> None:
+        self.run_cli("init")
+        source = self.root / "openrouter-benchmarks.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "model_permaslug": "deepseek/deepseek-v4-pro-20260423",
+                            "display_name": "DeepSeek V4 Pro",
+                            "intelligence_index": 55.0,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "openrouter-benchmarks",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://openrouter.ai/api/v1/benchmarks",
+                "--dry-run",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 1)
+        self.assertEqual(result["matched_models"], ["deepseek-v4-pro-max"])
+        with sqlite3.connect(self.db) as conn:
+            count = conn.execute("SELECT COUNT(*) FROM benchmark_scores").fetchone()[0]
+        self.assertEqual(count, 0)
 
 
 if __name__ == "__main__":

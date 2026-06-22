@@ -1,6 +1,36 @@
 # Release Notes
 
-## v0.1.0 - Planned
+## v0.1.1 - Planned
+
+Model a la Carte v0.1.1 promotes the key-ready source and reporting stack that
+landed after the first stable baseline.
+
+Highlights:
+
+- Key-ready source adapters for OpenRouter, Artificial Analysis, and Hugging
+  Face public benchmark discovery.
+- Source refresh orchestration with OpenClaw private profile loading and
+  same-day Artificial Analysis quota protection.
+- Normalized benchmark imports for OpenRouter benchmark aggregates and
+  Artificial Analysis language model snapshots.
+- Expanded source alias matching for GPT, Claude, Gemini, Qwen, GLM, DeepSeek,
+  Mistral, Kimi, and MiniMax profiles.
+- Recommendation JSON and Markdown reports now include benchmark evidence,
+  score policy details, and action-oriented report sections.
+- `source-doctor`, `source-prune`, and `scripts/model-carte-refresh-daily`
+  improve local snapshot operations without printing key values.
+- Offline eval harness skeleton with synthetic `eval-plan` templates and
+  `eval-validate`.
+- Per-run scoring controls for score profile, weight, and price-constraint
+  experiments.
+
+Release validation:
+
+- Unit tests pass without provider keys.
+- `scripts/model-carte-smoke` passes without provider keys.
+- GitHub Actions CI runs the no-key checks on Python 3.10 and 3.12.
+
+## v0.1.0 - Published
 
 Model a la Carte v0.1.0 is the first stable package baseline for the task-aware
 model selection workbench.

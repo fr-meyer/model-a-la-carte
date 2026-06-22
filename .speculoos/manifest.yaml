@@ -1,19 +1,29 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-013-release-v0.1.1
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: null
+  working_branch: release/prepare-v0.1.1
 status:
-  phase: ready-for-release-pr
+  phase: active-pr
   pret_a_coder: satisfied-local
   blocker_summary:
-    - Release-readiness PR #5 is merged into dev; CI, unit tests, and no-key smoke checks passed.
-    - Generic Mergeguez release support is deployed; open a dev-to-main release PR before tagging v0.1.0.
+    - v0.1.0 is published on main.
+    - Key-ready source adapters are merged into dev via PR #10.
+    - Benchmark normalization merged via PR #12.
+    - Source refresh/profile loading merged via PR #13.
+    - Model alias expansion merged via PR #14.
+    - Recommendation report benchmark evidence merged via PR #15.
+    - Report quality sections merged via PR #16.
+    - Source freshness doctor merged via PR #17.
+    - Offline eval harness skeleton merged via PR #18.
+    - Per-run scoring formula controls merged via PR #19.
+    - Refresh helper and local snapshot retention merged via PR #20.
+    - v0.1.1 release prep is in progress.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -22,13 +32,13 @@ release_policy:
   integration_branch: dev
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
-  first_tag_status: ready-after-release-pr
-  current_release_evidence: .speculoos/releases/v0.1.0.yaml
+  first_tag_status: published
+  current_release_evidence: .speculoos/releases/v0.1.1.yaml
 validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 10 passed, 0 failed
+    result: 14 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -60,7 +70,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: no-active-pr
+    status: local-branch-not-yet-published
     base_branch: dev
   vibe_kanban:
     enabled: planned

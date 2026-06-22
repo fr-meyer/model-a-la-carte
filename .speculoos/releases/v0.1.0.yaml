@@ -1,6 +1,6 @@
 schema_version: 0.1
 tag: v0.1.0
-status: planned
+status: published
 previous_tag: null
 source_branch: dev
 target_branch: main
@@ -18,6 +18,12 @@ included_pull_requests:
   - number: 7
     title: "chore: record project repository link"
     merge_commit: 616714f08fee0d837aab0007a729d5e4a12bf626
+  - number: 8
+    title: "chore: plan v0.1.0 release"
+    merge_commit: 01ecf76ca26149a251f6c1393361893200de0e7b
+  - number: 9
+    title: "release: v0.1.0"
+    merge_commit: bc49aaa4546e1251587fa1d929a32c62d18e951c
 validation:
   local:
     - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
@@ -34,9 +40,9 @@ validation:
       head_sha: 616714f08fee0d837aab0007a729d5e4a12bf626
       status: passed
 publication:
-  release_pr: null
-  final_main_target_sha: null
-  annotated_tag_object_sha: null
-  github_release_url: null
+  release_pr: 9
+  final_main_target_sha: bc49aaa4546e1251587fa1d929a32c62d18e951c
+  annotated_tag_object_sha: 7df859463068d2d922b4e7a53a68061f1307bd16
+  github_release_url: https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.0
 notes:
-  - Release publication waits for a dev-to-main release PR, CI, explicit merge approval, and a final generic Mergeguez release command run.
+  - Published through the dev-to-main release PR, annotated SemVer tag, and GitHub Release flow on 2026-06-22.

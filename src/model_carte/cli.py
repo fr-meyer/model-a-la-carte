@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import io
 import json
 import os
+import re
+import shlex
 import sqlite3
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -212,6 +218,40 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "notes": "Cheap challenger with good broad benchmark signal; direct key missing.",
     },
     {
+        "id": "mistral-medium-3-5",
+        "canonical_name": "Mistral Medium 3.5",
+        "provider": "mistral",
+        "route": "mistral/mistral-medium-3.5",
+        "role": "balanced_reader",
+        "status": "available_if_key",
+        "context_tokens": 131_072,
+        "input_price_per_million": 0.4,
+        "output_price_per_million": 2.0,
+        "quality_prior": 80,
+        "speed_prior": 70,
+        "cost_prior": 82,
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "low_cost"],
+        "credential_env": ["MISTRAL_API_KEY"],
+        "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
+    },
+    {
+        "id": "kimi-k2-6",
+        "canonical_name": "Kimi K2.6",
+        "provider": "moonshot",
+        "route": "moonshot/kimi-k2.6",
+        "role": "frontier_reader",
+        "status": "available_if_key",
+        "context_tokens": 1_000_000,
+        "input_price_per_million": 0.6,
+        "output_price_per_million": 2.5,
+        "quality_prior": 84,
+        "speed_prior": 58,
+        "cost_prior": 78,
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning"],
+        "credential_env": ["MOONSHOT_API_KEY", "KIMI_API_KEY"],
+        "notes": "Moonshot Kimi profile added for benchmark/pricing source matching; direct route remains unverified.",
+    },
+    {
         "id": "nex-n2-pro-openrouter",
         "canonical_name": "Nex-N2-Pro",
         "provider": "openrouter",
@@ -389,6 +429,45 @@ DEFAULT_TASK: dict[str, Any] = {
     },
 }
 
+DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
+    {
+        "id": "paper-classification-synthetic-001",
+        "input": {
+            "title": "Synthetic study of retrieval-augmented paper triage",
+            "abstract": "A synthetic abstract describing an AI-assisted literature screening workflow.",
+            "source": "synthetic-fixture",
+        },
+        "expected": {
+            "decision": "include",
+            "labels": ["ai_workflow", "literature_screening"],
+            "rationale": "The fixture is intentionally relevant to paper-classification workflow evaluation.",
+        },
+        "metadata": {"synthetic": True, "private_data": False},
+    },
+    {
+        "id": "paper-classification-synthetic-002",
+        "input": {
+            "title": "Synthetic cafeteria menu preference survey",
+            "abstract": "A synthetic abstract about lunch preferences with no research-paper triage relevance.",
+            "source": "synthetic-fixture",
+        },
+        "expected": {
+            "decision": "exclude",
+            "labels": ["off_topic"],
+            "rationale": "The fixture is intentionally unrelated to research-paper classification.",
+        },
+        "metadata": {"synthetic": True, "private_data": False},
+    },
+]
+
+SCORE_PROFILE_WEIGHTS: dict[str, dict[str, float]] = {
+    "default": dict(DEFAULT_TASK["weights"]),
+    "quality": {"quality": 0.70, "cost": 0.15, "speed": 0.05, "capability": 0.10},
+    "budget": {"quality": 0.35, "cost": 0.45, "speed": 0.10, "capability": 0.10},
+    "speed": {"quality": 0.35, "cost": 0.15, "speed": 0.40, "capability": 0.10},
+}
+SCORE_WEIGHT_KEYS = tuple(DEFAULT_TASK["weights"].keys())
+
 
 @dataclass
 class CredentialSignal:
@@ -406,6 +485,20 @@ class RouteSignal:
     notes: str
 
 
+@dataclass(frozen=True)
+class SourceAdapter:
+    id: str
+    label: str
+    endpoint: str
+    docs_url: str
+    source_family: str
+    required_env: tuple[str, ...]
+    optional_env: tuple[str, ...] = ()
+    auth_header: str | None = None
+    pricing_source_type: str | None = None
+    notes: str = ""
+
+
 ROUTE_PLACEHOLDER_MARKERS = ("unknown", "tbd", "todo", "placeholder")
 ROUTE_LAYER_PRIORITY = {
     "local_litellm_alias": 0,
@@ -413,6 +506,97 @@ ROUTE_LAYER_PRIORITY = {
     "openrouter": 2,
     "self_host": 3,
     "benchmark_only": 4,
+}
+
+SOURCE_ADAPTERS: dict[str, SourceAdapter] = {
+    "openrouter-models": SourceAdapter(
+        id="openrouter-models",
+        label="OpenRouter model catalog",
+        endpoint="https://openrouter.ai/api/v1/models",
+        docs_url="https://openrouter.ai/docs/api/api-reference/models/get-models",
+        source_family="model_catalog",
+        required_env=("OPENROUTER_API_KEY",),
+        auth_header="bearer",
+        pricing_source_type="openrouter",
+        notes="Model catalog and route pricing. Feed the captured JSON to pricing-import with source type openrouter.",
+    ),
+    "openrouter-benchmarks": SourceAdapter(
+        id="openrouter-benchmarks",
+        label="OpenRouter benchmark aggregates",
+        endpoint="https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&max_results=100",
+        docs_url="https://openrouter.ai/docs/api/api-reference/benchmarks/get-benchmarks",
+        source_family="benchmark",
+        required_env=("OPENROUTER_API_KEY",),
+        auth_header="bearer",
+        notes="Aggregated Artificial Analysis benchmark scores exposed by OpenRouter.",
+    ),
+    "artificial-analysis-language-models": SourceAdapter(
+        id="artificial-analysis-language-models",
+        label="Artificial Analysis language models",
+        endpoint="https://artificialanalysis.ai/api/v2/language/models/free",
+        docs_url="https://artificialanalysis.ai/data-api/docs",
+        source_family="benchmark_and_pricing",
+        required_env=("AA_API_KEY",),
+        auth_header="x-api-key",
+        notes="Free-tier language model endpoint with headline indices, median performance, and input/output pricing.",
+    ),
+    "huggingface-official-benchmarks": SourceAdapter(
+        id="huggingface-official-benchmarks",
+        label="Hugging Face official benchmark discovery",
+        endpoint="https://huggingface.co/api/datasets?filter=benchmark:official",
+        docs_url="https://huggingface.co/docs/hub/en/leaderboard-data-guide",
+        source_family="benchmark_discovery",
+        required_env=(),
+        optional_env=("HF_TOKEN",),
+        auth_header="optional-bearer",
+        notes="Public discovery endpoint for official benchmark datasets; HF_TOKEN is only needed for gated datasets.",
+    ),
+}
+
+SOURCE_ALIASES = {
+    "aa-language-models": "artificial-analysis-language-models",
+    "artificial-analysis": "artificial-analysis-language-models",
+    "hf-official-benchmarks": "huggingface-official-benchmarks",
+    "huggingface-leaderboards": "huggingface-official-benchmarks",
+    "openrouter": "openrouter-models",
+}
+SOURCE_CHOICES = sorted(set(SOURCE_ADAPTERS) | set(SOURCE_ALIASES))
+PROFILE_ENV_FIELDS = {
+    "OPENROUTER_API_KEY": "openrouter_api_key",
+    "AA_API_KEY": "aa_api_key",
+    "HF_TOKEN": "hf_token",
+}
+MODEL_ALIAS_SEEDS = {
+    "claude-opus-4-8-max": [
+        "anthropic/claude-4.8-opus",
+        "anthropic/claude-4-8-opus",
+        "anthropic/claude-opus-4.8",
+        "anthropic/claude-opus-4-8",
+    ],
+    "claude-sonnet-4-6-max": [
+        "anthropic/claude-4.6-sonnet",
+        "anthropic/claude-4-6-sonnet",
+        "anthropic/claude-sonnet-4.6",
+        "anthropic/claude-sonnet-4-6",
+    ],
+    "deepseek-v4-flash-max": ["deepseek/deepseek-v4-flash"],
+    "deepseek-v4-pro-max": ["deepseek/deepseek-v4-pro"],
+    "gemini-3-5-flash": [
+        "google/gemini-3.5-flash",
+        "google/gemini-3-5-flash",
+        "gemini-3-5-flash-high",
+    ],
+    "glm-5-2-max": ["z-ai/glm-5-2", "zai/glm-5-2", "glm-5-2"],
+    "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5-5"],
+    "kimi-k2-6": ["moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2-6"],
+    "minimax-m3": ["minimax/minimax-m3"],
+    "mistral-medium-3-5": [
+        "mistralai/mistral-medium-3.5",
+        "mistralai/mistral-medium-3-5",
+        "mistral-medium-3-5",
+    ],
+    "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
+    "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
 }
 
 
@@ -488,8 +672,256 @@ def prune_removed_route_layers(conn: sqlite3.Connection) -> None:
 
 
 def ensure_dirs(root: Path) -> None:
-    for rel in ["runs", "reports", "sources", "task-specs"]:
+    for rel in ["runs", "reports", "sources", "task-specs", "evals"]:
         (root / rel).mkdir(parents=True, exist_ok=True)
+
+
+def resolve_source_adapter(source: str) -> SourceAdapter:
+    source_id = SOURCE_ALIASES.get(source, source)
+    try:
+        return SOURCE_ADAPTERS[source_id]
+    except KeyError as exc:
+        known = ", ".join(sorted(SOURCE_ADAPTERS))
+        raise ValueError(f"unsupported source adapter: {source}; expected one of {known}") from exc
+
+
+def read_openclaw_profile_values(profile: str, path: Path = OPENCLAW_SECRETS) -> dict[str, str]:
+    if not profile or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    profiles = data.get("auth", {}).get("profiles", {}) if isinstance(data, dict) else {}
+    entry = profiles.get(profile) if isinstance(profiles, dict) else None
+    if not isinstance(entry, dict):
+        return {}
+    values: dict[str, str] = {}
+    for env_name, field in PROFILE_ENV_FIELDS.items():
+        value = entry.get(field)
+        if isinstance(value, str) and value:
+            values[env_name] = value
+    return values
+
+
+def load_openclaw_profile_env(profile: str, *, override: bool = False) -> dict[str, Any]:
+    values = read_openclaw_profile_values(profile)
+    applied = []
+    skipped_existing = []
+    for env_name, value in values.items():
+        if os.environ.get(env_name) and not override:
+            skipped_existing.append(env_name)
+            continue
+        os.environ[env_name] = value
+        applied.append(env_name)
+    return {
+        "profile": profile,
+        "profile_present": bool(values),
+        "applied_env_names": sorted(applied),
+        "skipped_existing_env_names": sorted(skipped_existing),
+        "available_env_names": sorted(values),
+    }
+
+
+def source_env_status(adapter: SourceAdapter) -> dict[str, Any]:
+    ready_required = [name for name in adapter.required_env if os.environ.get(name)]
+    missing_required = [name for name in adapter.required_env if not os.environ.get(name)]
+    ready_optional = [name for name in adapter.optional_env if os.environ.get(name)]
+    if missing_required:
+        status = "missing_key"
+        action = "add_required_key_to_command_environment"
+    elif adapter.required_env:
+        status = "ready"
+        action = "source_fetch_ready"
+    else:
+        status = "ready"
+        action = "source_fetch_public"
+    return {
+        "status": status,
+        "required_env": list(adapter.required_env),
+        "optional_env": list(adapter.optional_env),
+        "ready_required_env_names": ready_required,
+        "missing_required_env_names": missing_required,
+        "ready_optional_env_names": ready_optional,
+        "action": action,
+    }
+
+
+def source_status_item(adapter: SourceAdapter) -> dict[str, Any]:
+    env_status = source_env_status(adapter)
+    return {
+        "id": adapter.id,
+        "label": adapter.label,
+        "source_family": adapter.source_family,
+        "status": env_status["status"],
+        "endpoint": adapter.endpoint,
+        "docs_url": adapter.docs_url,
+        "required_env": env_status["required_env"],
+        "optional_env": env_status["optional_env"],
+        "ready_required_env_names": env_status["ready_required_env_names"],
+        "missing_required_env_names": env_status["missing_required_env_names"],
+        "ready_optional_env_names": env_status["ready_optional_env_names"],
+        "auth_header": adapter.auth_header,
+        "pricing_source_type": adapter.pricing_source_type,
+        "action": env_status["action"],
+        "notes": adapter.notes,
+    }
+
+
+def source_fetch_headers(adapter: SourceAdapter) -> dict[str, str]:
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "model-a-la-carte/0.1 (+https://github.com/fr-meyer/model-a-la-carte)",
+    }
+    env_names = adapter.required_env or adapter.optional_env
+    credential = next((os.environ.get(name) for name in env_names if os.environ.get(name)), None)
+    if credential and adapter.auth_header in {"bearer", "optional-bearer"}:
+        headers["Authorization"] = f"Bearer {credential}"
+    elif credential and adapter.auth_header == "x-api-key":
+        headers["x-api-key"] = credential
+    return headers
+
+
+def safe_header_names(headers: dict[str, str]) -> list[str]:
+    return sorted(headers)
+
+
+def response_rate_limit_headers(headers: Any) -> dict[str, str]:
+    names = ["X-AA-Tier", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After"]
+    result = {}
+    for name in names:
+        value = headers.get(name)
+        if value is not None:
+            result[name] = str(value)
+    return result
+
+
+def http_get_json(url: str, headers: dict[str, str], timeout: int) -> tuple[Any, dict[str, str]]:
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read()
+            text = payload.decode("utf-8")
+            return json.loads(text), response_rate_limit_headers(response.headers)
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"source fetch failed with HTTP {exc.code} {exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise ValueError(f"source fetch failed: {exc.reason}") from exc
+
+
+def source_payload_count(payload: Any) -> int | None:
+    if isinstance(payload, list):
+        return len(payload)
+    if isinstance(payload, dict):
+        for key in ("data", "models", "items", "results"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return len(value)
+            if isinstance(value, dict):
+                return len(value)
+        return len(payload)
+    return None
+
+
+def default_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str) -> Path:
+    stamp = (
+        captured_at.replace("-", "")
+        .replace(":", "")
+        .replace("+00:00", "Z")
+        .replace("+0000", "Z")
+    )
+    return root / "sources" / f"{adapter.id}-{stamp}.json"
+
+
+def source_snapshot_date_from_name(adapter: SourceAdapter, path: Path) -> str | None:
+    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T", path.name)
+    if not match:
+        return None
+    stamp = match.group(1)
+    return f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}"
+
+
+def source_snapshot_captured_at_from_name(adapter: SourceAdapter, path: Path) -> str | None:
+    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T(\d{{6}})Z\.json$", path.name)
+    if not match:
+        return None
+    date, time = match.groups()
+    return f"{date[0:4]}-{date[4:6]}-{date[6:8]}T{time[0:2]}:{time[2:4]}:{time[4:6]}+00:00"
+
+
+def parse_utc_timestamp(value: str | None) -> dt.datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
+    return parsed.astimezone(dt.timezone.utc)
+
+
+def latest_source_snapshot(root: Path, adapter: SourceAdapter) -> Path | None:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return None
+    matches = sorted(source_dir.glob(f"{adapter.id}-*.json"))
+    if not matches:
+        return None
+    return matches[-1]
+
+
+def source_snapshots(root: Path, adapter: SourceAdapter) -> list[Path]:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return []
+    return sorted(source_dir.glob(f"{adapter.id}-*.json"))
+
+
+def has_source_snapshot_for_utc_date(root: Path, adapter: SourceAdapter, date_yyyy_mm_dd: str) -> bool:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return False
+    for path in source_dir.glob(f"{adapter.id}-*.json"):
+        if source_snapshot_date_from_name(adapter, path) == date_yyyy_mm_dd:
+            return True
+    return False
+
+
+def resolve_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str, output: str | None) -> Path:
+    if not output:
+        return default_source_output_path(root, adapter, captured_at)
+    path = Path(output)
+    if path.suffix.lower() == ".json":
+        return path
+    return path / default_source_output_path(root, adapter, captured_at).name
+
+
+def source_next_commands(adapter: SourceAdapter, output_path: Path, captured_at: str) -> list[str]:
+    quoted_path = shlex.quote(str(output_path))
+    quoted_endpoint = shlex.quote(adapter.endpoint)
+    quoted_captured_at = shlex.quote(captured_at)
+    if adapter.pricing_source_type:
+        return [
+            (
+                "scripts/model-carte pricing-import "
+                f"--source-type {adapter.pricing_source_type} "
+                f"--file {quoted_path} "
+                f"--source-url {quoted_endpoint} "
+                f"--captured-at {quoted_captured_at}"
+            )
+        ]
+    if adapter.id in BENCHMARK_SOURCE_TYPES:
+        return [
+            (
+                "scripts/model-carte benchmark-import "
+                f"--source-type {adapter.id} "
+                f"--file {quoted_path} "
+                f"--source-url {quoted_endpoint} "
+                f"--captured-at {quoted_captured_at}"
+            )
+        ]
+    return []
 
 
 def write_default_task(path: Path) -> bool:
@@ -583,6 +1015,26 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
                 "credential_env": ["OPENROUTER_API_KEY"],
                 "status": "available_if_key",
                 "notes": "Aggregator route candidate; direct Xiaomi route remains the primary provider route if MIMO_API_KEY is added.",
+            }
+        )
+    elif model_id == "mistral-medium-3-5":
+        routes.append(
+            {
+                "layer": "openrouter",
+                "route": "openrouter/mistralai/mistral-medium-3.5",
+                "credential_env": ["OPENROUTER_API_KEY"],
+                "status": "available_if_key",
+                "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+            }
+        )
+    elif model_id == "kimi-k2-6":
+        routes.append(
+            {
+                "layer": "openrouter",
+                "route": "openrouter/moonshotai/kimi-k2.6",
+                "credential_env": ["OPENROUTER_API_KEY"],
+                "status": "available_if_key",
+                "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
             }
         )
 
@@ -855,6 +1307,7 @@ def route_diagnostics(row: sqlite3.Row) -> dict[str, Any]:
 
 
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"}
+BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models"}
 
 
 def clean_key(value: Any) -> str:
@@ -871,7 +1324,24 @@ def key_variants(value: Any) -> set[str]:
 def model_match_keys(row: sqlite3.Row) -> set[str]:
     keys = {clean_key(row["id"]), clean_key(row["canonical_name"]), clean_key(row["route"])}
     route = clean_key(row["route"])
-    for prefix in ("openrouter/", "google/", "dashscope/", "anthropic/", "openai/", "deepseek/", "minimax/", "xiaomi/", "zai/"):
+    provider_prefixes = (
+        "openrouter/",
+        "google/",
+        "dashscope/",
+        "anthropic/",
+        "openai/",
+        "deepseek/",
+        "minimax/",
+        "mistral/",
+        "mistralai/",
+        "moonshot/",
+        "moonshotai/",
+        "qwen/",
+        "xiaomi/",
+        "z-ai/",
+        "zai/",
+    )
+    for prefix in provider_prefixes:
         if route.startswith(prefix):
             keys.add(route.removeprefix(prefix))
     for route_info in safe_routes_from_row(row):
@@ -881,14 +1351,23 @@ def model_match_keys(row: sqlite3.Row) -> set[str]:
             keys.add(route_id)
             if route_id.startswith("openrouter/"):
                 keys.add(route_id.removeprefix("openrouter/"))
+            for prefix in provider_prefixes:
+                if route_id.startswith(prefix):
+                    keys.add(route_id.removeprefix(prefix))
             if route_id.startswith("litellm/"):
                 keys.add(route_id.removeprefix("litellm/"))
         if alias:
             keys.add(alias)
             keys.add(f"litellm/{alias}")
+    for alias in MODEL_ALIAS_SEEDS.get(str(row["id"]), []):
+        keys.add(clean_key(alias))
     expanded: set[str] = set()
     for key in keys:
         expanded.update(key_variants(key))
+        stripped = strip_date_suffix(key)
+        expanded.update(key_variants(stripped))
+        if "/" in stripped:
+            expanded.update(key_variants(stripped.split("/", 1)[1]))
     return {key for key in expanded if key}
 
 
@@ -1047,6 +1526,143 @@ def pricing_model_candidates(row: dict[str, Any]) -> list[str]:
     return candidates
 
 
+def strip_date_suffix(value: str) -> str:
+    return re.sub(r"-(?:19|20)\d{6}$", "", value)
+
+
+def benchmark_rows_from_payload(source_type: str, payload: Any) -> list[dict[str, Any]]:
+    if source_type == "openrouter-benchmarks" and isinstance(payload, dict):
+        rows = payload.get("data")
+        if isinstance(rows, list):
+            return [item for item in rows if isinstance(item, dict)]
+    if source_type == "artificial-analysis-language-models" and isinstance(payload, dict):
+        rows = payload.get("data")
+        if isinstance(rows, list):
+            return [item for item in rows if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        for key in ("data", "models", "items", "results"):
+            rows = payload.get(key)
+            if isinstance(rows, list):
+                return [item for item in rows if isinstance(item, dict)]
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def benchmark_source_model_id(source_type: str, row: dict[str, Any]) -> str:
+    if source_type == "openrouter-benchmarks":
+        return str(row.get("model_permaslug") or row.get("id") or row.get("model") or "")
+    if source_type == "artificial-analysis-language-models":
+        return str(row.get("slug") or row.get("id") or row.get("name") or "")
+    return str(row.get("model_id") or row.get("id") or row.get("slug") or row.get("name") or "")
+
+
+def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[str]:
+    raw_values: list[str] = []
+    for name in ["model_id", "model", "model_permaslug", "slug", "id", "name", "display_name", "source_model_id"]:
+        value = row.get(name)
+        if value:
+            raw_values.append(str(value))
+    creator = row.get("model_creator")
+    if isinstance(creator, dict) and row.get("slug"):
+        creator_name = str(creator.get("name") or "").strip().lower()
+        slug = str(row["slug"])
+        provider_prefixes = {
+            "anthropic": "anthropic",
+            "deepseek": "deepseek",
+            "google": "google",
+            "minimax": "minimax",
+            "openai": "openai",
+            "z ai": "zai",
+        }
+        prefix = provider_prefixes.get(creator_name)
+        if prefix:
+            raw_values.append(f"{prefix}/{slug}")
+
+    candidates: set[str] = set()
+    for raw in raw_values:
+        for variant in key_variants(raw):
+            candidates.add(variant)
+            stripped = strip_date_suffix(variant)
+            candidates.add(stripped)
+            if "/" in stripped:
+                candidates.add(stripped.split("/", 1)[1])
+    return sorted(candidate for candidate in candidates if candidate)
+
+
+def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, float]:
+    metrics: dict[str, float] = {}
+    if source_type == "openrouter-benchmarks":
+        metric_names = ["intelligence_index", "coding_index", "agentic_index"]
+        for name in metric_names:
+            value = parse_float(row.get(name))
+            if value is not None:
+                metrics[name] = value
+        return metrics
+
+    if source_type == "artificial-analysis-language-models":
+        evaluations = row.get("evaluations") if isinstance(row.get("evaluations"), dict) else {}
+        for name in [
+            "artificial_analysis_intelligence_index",
+            "artificial_analysis_coding_index",
+            "artificial_analysis_agentic_index",
+        ]:
+            value = parse_float(evaluations.get(name))
+            if value is not None:
+                metrics[name] = value
+        performance = row.get("performance") if isinstance(row.get("performance"), dict) else {}
+        for name in [
+            "median_output_tokens_per_second",
+            "median_time_to_first_token_seconds",
+            "median_time_to_first_answer_token_seconds",
+            "median_end_to_end_response_time_seconds",
+        ]:
+            value = parse_float(performance.get(name))
+            if value is not None:
+                metrics[name] = value
+        return metrics
+
+    return metrics
+
+
+def normalize_benchmark_row(
+    source_type: str,
+    row: dict[str, Any],
+    *,
+    alias_map: dict[str, str],
+    captured_at: str,
+    source_url: str,
+) -> dict[str, Any]:
+    model_id = None
+    for candidate in benchmark_model_candidates(source_type, row):
+        if candidate in alias_map:
+            model_id = alias_map[candidate]
+            break
+    source_model_id = benchmark_source_model_id(source_type, row)
+    benchmark_name = (
+        "openrouter:artificial-analysis"
+        if source_type == "openrouter-benchmarks"
+        else "artificial-analysis:language-models"
+    )
+    creator = row.get("model_creator")
+    creator_name = creator.get("name") if isinstance(creator, dict) else None
+    notes = {
+        "source_model_id": source_model_id,
+        "source_name": row.get("display_name") or row.get("name"),
+        "source_creator": creator_name,
+        "source_url": source_url,
+    }
+    return {
+        "model_id": model_id,
+        "source_model_id": source_model_id,
+        "benchmark": benchmark_name,
+        "metrics": benchmark_metric_values(source_type, row),
+        "url": source_url,
+        "extracted_at": captured_at,
+        "notes": json_dumps({key: value for key, value in notes.items() if value is not None}),
+    }
+
+
 def normalize_pricing_row(
     source_type: str,
     row: dict[str, Any],
@@ -1195,6 +1811,84 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
     }
 
 
+def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dict[str, Any]]:
+    rows = list(
+        conn.execute(
+            """
+            SELECT *
+            FROM benchmark_scores
+            WHERE model_id = ?
+            ORDER BY extracted_at DESC, id DESC
+            """,
+            (model_id,),
+        )
+    )
+    latest: dict[tuple[str, str], sqlite3.Row] = {}
+    for row in rows:
+        key = (row["benchmark"], row["metric"])
+        if key not in latest:
+            latest[key] = row
+    return [
+        {
+            "benchmark": row["benchmark"],
+            "metric": row["metric"],
+            "score": row["score"],
+            "rank": row["rank"],
+            "url": row["url"],
+            "extracted_at": row["extracted_at"],
+            "notes": row["notes"],
+        }
+        for row in latest.values()
+    ]
+
+
+def benchmark_summary(scores: list[dict[str, Any]]) -> str:
+    if not scores:
+        return "missing"
+    priority = [
+        "intelligence_index",
+        "artificial_analysis_intelligence_index",
+        "coding_index",
+        "artificial_analysis_coding_index",
+        "agentic_index",
+        "artificial_analysis_agentic_index",
+        "median_output_tokens_per_second",
+    ]
+    by_metric = {row["metric"]: row for row in scores}
+    parts = []
+    for metric in priority:
+        row = by_metric.get(metric)
+        if row and row.get("score") is not None:
+            parts.append(f"{metric} {float(row['score']):.3g}")
+    if not parts:
+        for row in scores[:3]:
+            if row.get("score") is not None:
+                parts.append(f"{row['metric']} {float(row['score']):.3g}")
+    return ", ".join(parts) if parts else "present"
+
+
+def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
+    if not pricing:
+        return "pricing missing"
+    parts = []
+    if pricing.get("input_price_per_million") is not None:
+        parts.append(f"in {pricing['input_price_per_million']:.3g}")
+    if pricing.get("output_price_per_million") is not None:
+        parts.append(f"out {pricing['output_price_per_million']:.3g}")
+    if pricing.get("promo"):
+        parts.append("promo")
+    source = pricing.get("source_type") or pricing.get("source_name") or "snapshot"
+    return f"{', '.join(parts) if parts else 'price unknown'} from {source}"
+
+
+def append_report_section(lines: list[str], title: str, items: list[str], empty: str) -> None:
+    lines.extend(["", f"### {title}", ""])
+    if items:
+        lines.extend(items)
+    else:
+        lines.append(f"- {empty}")
+
+
 def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> list[str]:
     if not snapshot:
         return [f"- `{model_name}` has no dated pricing snapshot yet; registry seed prices are only advisory priors."]
@@ -1259,6 +1953,55 @@ def fit_weights(raw_weights: dict[str, Any]) -> dict[str, float]:
         values = {"quality": 0.50, "cost": 0.25, "speed": 0.15, "capability": 0.10}
     total = sum(values.values())
     return {name: value / total for name, value in values.items()}
+
+
+def parse_weight_override(value: str) -> tuple[str, float]:
+    if "=" not in value:
+        raise ValueError(f"weight override must use key=value: {value}")
+    key, raw = value.split("=", 1)
+    key = key.strip()
+    if key not in SCORE_WEIGHT_KEYS:
+        allowed = ", ".join(SCORE_WEIGHT_KEYS)
+        raise ValueError(f"unsupported weight key: {key}; expected one of {allowed}")
+    try:
+        parsed = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"weight override must be numeric: {value}") from exc
+    if parsed < 0:
+        raise ValueError(f"weight override must be non-negative: {value}")
+    return key, parsed
+
+
+def apply_score_controls(task_spec: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+    controlled = json.loads(json.dumps(task_spec))
+    profile = getattr(args, "score_profile", "default") or "default"
+    weights = dict(controlled.get("weights") or DEFAULT_TASK["weights"])
+    if profile != "default":
+        weights = dict(SCORE_PROFILE_WEIGHTS[profile])
+    weight_overrides: dict[str, float] = {}
+    for item in getattr(args, "weight", None) or []:
+        key, value = parse_weight_override(item)
+        weights[key] = value
+        weight_overrides[key] = value
+    constraints = dict(controlled.get("constraints") or {})
+    constraint_overrides: dict[str, float] = {}
+    if getattr(args, "max_input_price", None) is not None:
+        constraints["max_input_price_per_million"] = float(args.max_input_price)
+        constraint_overrides["max_input_price_per_million"] = float(args.max_input_price)
+    if getattr(args, "max_output_price", None) is not None:
+        constraints["max_output_price_per_million"] = float(args.max_output_price)
+        constraint_overrides["max_output_price_per_million"] = float(args.max_output_price)
+    controlled["weights"] = weights
+    controlled["constraints"] = constraints
+    controlled["score_policy"] = {
+        "profile": profile,
+        "weights": weights,
+        "normalized_weights": fit_weights(weights),
+        "weight_overrides": weight_overrides,
+        "constraint_overrides": constraint_overrides,
+        "used_as_fit_score_input": True,
+    }
+    return controlled
 
 
 def fetch_models(conn: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -1487,6 +2230,430 @@ def command_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_status(args: argparse.Namespace) -> int:
+    if args.source:
+        adapters = [resolve_source_adapter(args.source)]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    rows = [source_status_item(adapter) for adapter in adapters]
+    output = {
+        "secret_safe": True,
+        "sources": rows,
+        "ready": [row["id"] for row in rows if row["status"] == "ready"],
+        "missing_key": [row["id"] for row in rows if row["status"] == "missing_key"],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_source_doctor(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    generated_at = args.at or now()
+    generated_dt = parse_utc_timestamp(generated_at) or dt.datetime.now(dt.timezone.utc)
+    stale_after_days = float(args.stale_after_days)
+    rows = []
+    for adapter in adapters:
+        status = source_status_item(adapter)
+        latest = latest_source_snapshot(root, adapter)
+        captured_at = source_snapshot_captured_at_from_name(adapter, latest) if latest else None
+        captured_dt = parse_utc_timestamp(captured_at)
+        mtime_at = None
+        mtime_dt = None
+        if latest and latest.exists():
+            mtime_dt = dt.datetime.fromtimestamp(latest.stat().st_mtime, tz=dt.timezone.utc)
+            mtime_at = mtime_dt.isoformat(timespec="seconds")
+        age_anchor = captured_dt or mtime_dt
+        age_days = None
+        if age_anchor:
+            age_days = round((generated_dt - age_anchor).total_seconds() / 86400, 3)
+        if latest is None:
+            freshness = "missing_snapshot"
+        elif age_days is None:
+            freshness = "unknown_age"
+        elif age_days < -0.001:
+            freshness = "future_snapshot"
+        elif age_days <= stale_after_days:
+            freshness = "fresh"
+        else:
+            freshness = "stale"
+        current_date = generated_dt.date().isoformat()
+        same_day_snapshot = has_source_snapshot_for_utc_date(root, adapter, current_date)
+        quota_guard = {
+            "same_day_snapshot": same_day_snapshot,
+            "would_skip_without_force": adapter.id == "artificial-analysis-language-models" and same_day_snapshot,
+        }
+        refresh_needed = freshness != "fresh"
+        blocked_by_key = refresh_needed and status["status"] == "missing_key"
+        row = {
+            "id": adapter.id,
+            "label": adapter.label,
+            "source_family": adapter.source_family,
+            "status": status["status"],
+            "freshness": freshness,
+            "refresh_recommended": refresh_needed and not blocked_by_key,
+            "blocked_by_missing_key": blocked_by_key,
+            "latest_snapshot": str(latest) if latest else None,
+            "latest_captured_at": captured_at,
+            "latest_mtime": mtime_at,
+            "age_days": age_days,
+            "stale_after_days": stale_after_days,
+            "required_env": status["required_env"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "import_supported": bool(adapter.pricing_source_type or adapter.id in BENCHMARK_SOURCE_TYPES),
+            "quota_guard": quota_guard,
+            "next_refresh_command": f"scripts/model-carte source-refresh --source {adapter.id} --pretty",
+        }
+        rows.append(row)
+    output = {
+        "secret_safe": True,
+        "generated_at": generated_at,
+        "stale_after_days": stale_after_days,
+        "sources": rows,
+        "fresh": [row["id"] for row in rows if row["freshness"] == "fresh"],
+        "stale": [row["id"] for row in rows if row["freshness"] == "stale"],
+        "missing_snapshot": [row["id"] for row in rows if row["freshness"] == "missing_snapshot"],
+        "blocked_by_missing_key": [row["id"] for row in rows if row["blocked_by_missing_key"]],
+        "refresh_recommended": [row["id"] for row in rows if row["refresh_recommended"]],
+        "same_day_quota_guarded": [row["id"] for row in rows if row["quota_guard"]["would_skip_without_force"]],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_source_prune(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    keep = max(0, int(args.keep_per_source))
+    apply_changes = bool(args.apply)
+    rows = []
+    removed: list[str] = []
+    for adapter in adapters:
+        snapshots = source_snapshots(root, adapter)
+        keepers = snapshots[-keep:] if keep else []
+        candidates = snapshots[: max(0, len(snapshots) - keep)] if keep else snapshots
+        item = {
+            "source": adapter.id,
+            "total": len(snapshots),
+            "keep_per_source": keep,
+            "kept": [str(path) for path in keepers],
+            "prune_candidates": [str(path) for path in candidates],
+            "removed": [],
+        }
+        if apply_changes:
+            for path in candidates:
+                if path.exists():
+                    path.unlink()
+                    removed.append(str(path))
+                    item["removed"].append(str(path))
+        rows.append(item)
+    output = {
+        "secret_safe": True,
+        "dry_run": not apply_changes,
+        "applied": apply_changes,
+        "keep_per_source": keep,
+        "sources": rows,
+        "prune_candidates": [path for row in rows for path in row["prune_candidates"]],
+        "removed": removed,
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_source_fetch(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    adapter = resolve_source_adapter(args.source)
+    status = source_status_item(adapter)
+    captured_at = args.captured_at or now()
+    output_path = resolve_source_output_path(root, adapter, captured_at, args.output)
+    headers = source_fetch_headers(adapter)
+
+    base = {
+        "secret_safe": True,
+        "source": adapter.id,
+        "label": adapter.label,
+        "source_family": adapter.source_family,
+        "endpoint": adapter.endpoint,
+        "docs_url": adapter.docs_url,
+        "captured_at": captured_at,
+        "required_env": status["required_env"],
+        "optional_env": status["optional_env"],
+        "ready_required_env_names": status["ready_required_env_names"],
+        "missing_required_env_names": status["missing_required_env_names"],
+        "ready_optional_env_names": status["ready_optional_env_names"],
+        "request_header_names": safe_header_names(headers),
+        "output": str(output_path),
+        "pricing_source_type": adapter.pricing_source_type,
+        "next_commands": source_next_commands(adapter, output_path, captured_at),
+    }
+    if status["status"] == "missing_key":
+        result = {**base, "status": "missing_key", "dry_run": bool(args.dry_run), "written": False}
+        print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+        return 0
+    if args.dry_run:
+        result = {**base, "status": "dry_run", "dry_run": True, "written": False}
+        print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+        return 0
+
+    payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    result = {
+        **base,
+        "status": "fetched",
+        "dry_run": False,
+        "written": True,
+        "rows_seen": source_payload_count(payload),
+        "response_headers": rate_limit,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def run_import_for_source(
+    adapter: SourceAdapter,
+    *,
+    db: str,
+    output_path: Path,
+    captured_at: str,
+) -> dict[str, Any] | None:
+    if adapter.pricing_source_type:
+        import_args = argparse.Namespace(
+            source_type=adapter.pricing_source_type,
+            file=str(output_path),
+            source_url=adapter.endpoint,
+            name=None,
+            captured_at=captured_at,
+            currency="USD",
+            unit="1M tokens",
+            notes="",
+            dry_run=False,
+            pretty=False,
+            db=db,
+        )
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            command_pricing_import(import_args)
+        return json.loads(buffer.getvalue())
+    if adapter.id in BENCHMARK_SOURCE_TYPES:
+        import_args = argparse.Namespace(
+            source_type=adapter.id,
+            file=str(output_path),
+            source_url=adapter.endpoint,
+            captured_at=captured_at,
+            dry_run=False,
+            pretty=False,
+            db=db,
+        )
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            command_benchmark_import(import_args)
+        return json.loads(buffer.getvalue())
+    return None
+
+
+def command_source_refresh(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    profile_result = None
+    if args.use_openclaw_profile:
+        profile_result = load_openclaw_profile_env(args.use_openclaw_profile, override=args.profile_override)
+
+    if args.all:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    elif args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        raise ValueError("source-refresh requires --all or at least one --source")
+
+    captured_base = args.captured_at or now()
+    refresh_date = captured_base[:10]
+    results = []
+    for adapter in adapters:
+        captured_at = captured_base if args.captured_at else now()
+        output_path = resolve_source_output_path(root, adapter, captured_at, args.output_dir)
+        status = source_status_item(adapter)
+        headers = source_fetch_headers(adapter)
+        item: dict[str, Any] = {
+            "source": adapter.id,
+            "status": status["status"],
+            "captured_at": captured_at,
+            "output": str(output_path),
+            "required_env": status["required_env"],
+            "ready_required_env_names": status["ready_required_env_names"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "ready_optional_env_names": status["ready_optional_env_names"],
+            "request_header_names": safe_header_names(headers),
+            "next_commands": source_next_commands(adapter, output_path, captured_at),
+        }
+        if adapter.id == "artificial-analysis-language-models" and not args.force:
+            if has_source_snapshot_for_utc_date(root, adapter, refresh_date):
+                latest = latest_source_snapshot(root, adapter)
+                item.update(
+                    {
+                        "status": "skipped_existing_daily_snapshot",
+                        "written": False,
+                        "output": str(latest) if latest else str(output_path),
+                        "next_commands": [],
+                        "reason": "Artificial Analysis free-tier quota is daily; use --force to fetch another same-day snapshot.",
+                    }
+                )
+                results.append(item)
+                continue
+        if status["status"] == "missing_key":
+            item.update({"written": False})
+            results.append(item)
+            continue
+        if args.dry_run:
+            item.update({"status": "dry_run", "written": False})
+            results.append(item)
+            continue
+
+        payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+        item.update(
+            {
+                "status": "fetched",
+                "written": True,
+                "rows_seen": source_payload_count(payload),
+                "response_headers": rate_limit,
+            }
+        )
+        if args.import_sources:
+            imported = run_import_for_source(adapter, db=args.db, output_path=output_path, captured_at=captured_at)
+            if imported is not None:
+                item["import"] = imported
+        results.append(item)
+
+    output = {
+        "secret_safe": True,
+        "dry_run": bool(args.dry_run),
+        "profile": profile_result,
+        "sources": results,
+        "fetched": [row["source"] for row in results if row["status"] == "fetched"],
+        "skipped": [row["source"] for row in results if str(row["status"]).startswith("skipped")],
+        "missing_key": [row["source"] for row in results if row["status"] == "missing_key"],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
+    if task:
+        path = Path(task)
+        if path.exists():
+            return load_json(path)
+        task_path = root / "task-specs" / f"{task}.json"
+        if task_path.exists():
+            return load_json(task_path)
+        if task == DEFAULT_TASK["id"]:
+            return dict(DEFAULT_TASK)
+        raise ValueError(f"task spec not found: {task}")
+    default_path = root / "task-specs" / f"{DEFAULT_TASK['id']}.json"
+    if default_path.exists():
+        return load_json(default_path)
+    return dict(DEFAULT_TASK)
+
+
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.write_text("".join(json.dumps(row, ensure_ascii=True, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+
+
+def command_eval_plan(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    task_spec = resolve_task_spec(root, args.task)
+    task_id = task_spec["id"]
+    output_dir = Path(args.output_dir) if args.output_dir else root / "evals" / task_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cases_path = output_dir / "cases.template.jsonl"
+    plan_path = output_dir / "eval-plan.json"
+    created_at = args.created_at or now()
+    if (cases_path.exists() or plan_path.exists()) and not args.overwrite:
+        status = "exists"
+    else:
+        write_jsonl(cases_path, DEFAULT_EVAL_CASES)
+        plan = {
+            "schema_version": "model-carte.eval-plan.v1",
+            "task_id": task_id,
+            "task_name": task_spec.get("name"),
+            "created_at": created_at,
+            "advisory_only": True,
+            "no_provider_calls": True,
+            "cases_path": str(cases_path),
+            "case_schema": {
+                "required": ["id", "input", "expected"],
+                "input": "object",
+                "expected": "object",
+            },
+            "notes": "Synthetic template only. Replace with sanitized local task cases before model execution.",
+        }
+        plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+        status = "written"
+    result = {
+        "secret_safe": True,
+        "status": status,
+        "task_id": task_id,
+        "plan": str(plan_path),
+        "cases": str(cases_path),
+        "synthetic_template_cases": len(DEFAULT_EVAL_CASES),
+        "no_provider_calls": True,
+        "next_commands": [f"scripts/model-carte eval-validate --cases {shlex.quote(str(cases_path))} --pretty"],
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def validate_eval_cases(path: Path) -> tuple[int, list[str]]:
+    invalid: list[str] = []
+    count = 0
+    with path.open("r", encoding="utf-8") as f:
+        for line_no, line in enumerate(f, 1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                record = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                invalid.append(f"line {line_no}: invalid JSON: {exc.msg}")
+                continue
+            count += 1
+            if not isinstance(record, dict):
+                invalid.append(f"line {line_no}: expected object")
+                continue
+            if not isinstance(record.get("id"), str) or not record["id"].strip():
+                invalid.append(f"line {line_no}: id must be a non-empty string")
+            if not isinstance(record.get("input"), dict):
+                invalid.append(f"line {line_no}: input must be an object")
+            if not isinstance(record.get("expected"), dict):
+                invalid.append(f"line {line_no}: expected must be an object")
+    return count, invalid
+
+
+def command_eval_validate(args: argparse.Namespace) -> int:
+    cases_path = Path(args.cases)
+    count, invalid = validate_eval_cases(cases_path)
+    if invalid:
+        raise ValueError("; ".join(invalid[:5]))
+    result = {
+        "secret_safe": True,
+        "status": "valid",
+        "cases": str(cases_path),
+        "case_count": count,
+        "no_provider_calls": True,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_pricing_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in PRICING_SOURCE_TYPES:
@@ -1595,9 +2762,88 @@ def command_pricing_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_benchmark_import(args: argparse.Namespace) -> int:
+    source_type = args.source_type
+    if source_type not in BENCHMARK_SOURCE_TYPES:
+        raise ValueError(f"unsupported benchmark source type: {source_type}")
+    source_path = Path(args.file)
+    payload = load_json_value(source_path)
+    captured_at = args.captured_at or now()
+    with connect(Path(args.db)) as conn:
+        alias_map = build_model_alias_map(conn)
+        rows = benchmark_rows_from_payload(source_type, payload)
+        normalized = [
+            normalize_benchmark_row(
+                source_type,
+                row,
+                alias_map=alias_map,
+                captured_at=captured_at,
+                source_url=args.source_url,
+            )
+            for row in rows
+        ]
+
+        imported: list[dict[str, Any]] = []
+        unmatched: list[str] = []
+        skipped: list[str] = []
+        for item in normalized:
+            source_model_id = str(item.get("source_model_id") or "")
+            if not item.get("model_id"):
+                unmatched.append(source_model_id or "<missing-model-id>")
+                continue
+            metrics = item.get("metrics") or {}
+            if not metrics:
+                skipped.append(source_model_id or str(item["model_id"]))
+                continue
+            for metric, score in sorted(metrics.items()):
+                if not args.dry_run:
+                    conn.execute(
+                        """
+                        INSERT INTO benchmark_scores (model_id, benchmark, metric, score, rank, url, extracted_at, notes)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            item["model_id"],
+                            item["benchmark"],
+                            metric,
+                            score,
+                            None,
+                            item["url"],
+                            item["extracted_at"],
+                            item["notes"],
+                        ),
+                    )
+                imported.append(
+                    {
+                        "model_id": item["model_id"],
+                        "source_model_id": source_model_id,
+                        "benchmark": item["benchmark"],
+                        "metric": metric,
+                        "score": score,
+                    }
+                )
+        if not args.dry_run:
+            conn.commit()
+
+    result = {
+        "source_type": source_type,
+        "source_url": args.source_url,
+        "captured_at": captured_at,
+        "dry_run": bool(args.dry_run),
+        "rows_seen": len(rows),
+        "imported_scores": len(imported),
+        "matched_models": sorted({row["model_id"] for row in imported}),
+        "unmatched": sorted(set(unmatched)),
+        "skipped_without_scores": sorted(set(skipped)),
+        "scores": imported,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_recommend(args: argparse.Namespace) -> int:
     task_path = Path(args.task) if args.task else Path(args.root) / "task-specs" / "paper-classification-v1.json"
-    task_spec = load_json(task_path)
+    task_spec = apply_score_controls(load_json(task_path), args)
     run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     with connect(Path(args.db)) as conn:
         upsert_task(conn, task_spec)
@@ -1605,8 +2851,11 @@ def command_recommend(args: argparse.Namespace) -> int:
         for row in fetch_models(conn):
             score, rationale = score_model(row, task_spec)
             pricing = latest_pricing_snapshot(conn, row["id"])
+            benchmark_scores = latest_benchmark_scores(conn, row["id"])
             rationale["pricing_snapshot"] = pricing
             rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
+            rationale["benchmark_scores"] = benchmark_scores
+            rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
             scored.append((score, row, rationale))
         scored.sort(key=lambda item: item[0], reverse=True)
 
@@ -1644,6 +2893,8 @@ def command_recommend(args: argparse.Namespace) -> int:
             "promo_warnings": rationale["route_diagnostics"]["promo_warnings"],
             "pricing_snapshot": rationale.get("pricing_snapshot"),
             "pricing_warnings": rationale.get("pricing_warnings", []),
+            "benchmark_scores": rationale.get("benchmark_scores", []),
+            "benchmark_summary": rationale.get("benchmark_summary", "missing"),
             "rationale": {
                 "quality_prior": rationale["quality_prior"],
                 "cost_prior": rationale["cost_prior"],
@@ -1663,6 +2914,7 @@ def command_recommend(args: argparse.Namespace) -> int:
         "run_id": run_id,
         "task_id": task_spec["id"],
         "advisory_only": True,
+        "score_policy": task_spec.get("score_policy"),
         "recommendations": recommendations,
         "route_groups": {
             "best_fit": [row["model_id"] for row in recommendations],
@@ -1676,6 +2928,11 @@ def command_recommend(args: argparse.Namespace) -> int:
             "snapshots_missing": [row["model_id"] for row in recommendations if not row.get("pricing_snapshot")],
             "used_as_fit_score_input": False,
         },
+        "benchmarks": {
+            "scores_present": [row["model_id"] for row in recommendations if row.get("benchmark_scores")],
+            "scores_missing": [row["model_id"] for row in recommendations if not row.get("benchmark_scores")],
+            "used_as_fit_score_input": False,
+        },
         "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
     }
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
@@ -1686,13 +2943,21 @@ def command_report(args: argparse.Namespace) -> int:
     db_path = Path(args.db)
     root = Path(args.root)
     with connect(db_path) as conn:
-        run_id = args.run_id
+        run_id = args.run_id or args.target
         if not run_id:
             row = conn.execute("SELECT id FROM runs ORDER BY created_at DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("no runs recorded yet")
             run_id = row["id"]
         run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if run is None and args.target and not args.run_id:
+            row = conn.execute(
+                "SELECT id FROM runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+                (args.target,),
+            ).fetchone()
+            if row is not None:
+                run_id = row["id"]
+                run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None:
             raise ValueError(f"run not found: {run_id}")
         task = conn.execute("SELECT * FROM tasks WHERE id = ?", (run["task_id"],)).fetchone()
@@ -1722,6 +2987,12 @@ def command_report(args: argparse.Namespace) -> int:
     report_dir = Path(args.output_dir) if args.output_dir else root / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
     output = Path(args.output) if args.output else report_dir / f"{run_id}.md"
+    task_spec = json.loads(task["spec_json"]) if task else {}
+    score_policy = task_spec.get("score_policy") or {
+        "profile": "legacy",
+        "normalized_weights": fit_weights(task_spec.get("weights") or {}),
+        "constraint_overrides": {},
+    }
 
     lines = [
         f"# Model a la Carte Report - {run_id}",
@@ -1733,6 +3004,8 @@ def command_report(args: argparse.Namespace) -> int:
     ]
     if run["notes"]:
         lines.append(f"- Notes: {run['notes']}")
+    if score_policy:
+        lines.append(f"- Score profile: `{score_policy.get('profile', 'default')}`")
     route_groups: dict[str, list[str]] = {
         "Runnable Now": [],
         "Needs Key": [],
@@ -1742,10 +3015,28 @@ def command_report(args: argparse.Namespace) -> int:
     promo_warnings: list[str] = []
     pricing_lines: list[str] = []
     missing_pricing: list[str] = []
+    benchmark_lines: list[str] = []
+    missing_benchmarks: list[str] = []
+    try_first_lines: list[str] = []
+    budget_lines: list[str] = []
+    premium_lines: list[str] = []
+    open_weight_lines: list[str] = []
+    evidence_gap_lines: list[str] = []
     for row in rows:
         rationale = json.loads(row["rationale_json"])
         route_info = rationale.get("route_diagnostics") or {}
         readiness = route_info.get("readiness")
+        capabilities = set(rationale.get("capabilities") or [])
+        benchmark_scores = rationale.get("benchmark_scores") or []
+        pricing = rationale.get("pricing_snapshot")
+        brief_line = "- #{rank} `{model}` ({role}, {readiness}): {benchmark}; {pricing}.".format(
+            rank=row["rank"],
+            model=row["canonical_name"],
+            role=row["recommendation_role"],
+            readiness=readiness or "unknown",
+            benchmark=benchmark_summary(benchmark_scores),
+            pricing=report_pricing_summary(pricing),
+        )
         if readiness == "runnable_now":
             route_groups["Runnable Now"].append(row["canonical_name"])
         elif readiness == "needs_key":
@@ -1758,7 +3049,6 @@ def command_report(args: argparse.Namespace) -> int:
             warning_route = warning.get("route") or row["canonical_name"]
             promo_end = warning.get("promo_end") or "unknown"
             promo_warnings.append(f"- `{warning_route}` promo/temporary pricing should be rechecked after `{promo_end}`.")
-        pricing = rationale.get("pricing_snapshot")
         if pricing:
             price_bits = []
             if pricing.get("input_price_per_million") is not None:
@@ -1782,10 +3072,51 @@ def command_report(args: argparse.Namespace) -> int:
             missing_pricing.append(row["canonical_name"])
         for warning in rationale.get("pricing_warnings") or []:
             promo_warnings.append(str(warning))
+        if benchmark_scores:
+            benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
+        else:
+            missing_benchmarks.append(row["canonical_name"])
+        missing_required = rationale.get("required_missing") or []
+        if int(row["rank"]) <= 5 and not missing_required:
+            try_first_lines.append(brief_line)
+        if "low_cost" in capabilities or "cheap_extraction" in capabilities or float(rationale.get("cost_prior") or 0) >= 90:
+            budget_lines.append(brief_line)
+        if "judge" in capabilities or str(row["recommendation_role"]).startswith("premium"):
+            premium_lines.append(brief_line)
+        if "open_weight_candidate" in capabilities:
+            open_weight_lines.append(brief_line)
+        gaps = []
+        if not pricing:
+            gaps.append("pricing")
+        if not benchmark_scores:
+            gaps.append("benchmarks")
+        if missing_required:
+            gaps.append("required profile capability: " + ", ".join(missing_required))
+        if gaps:
+            evidence_gap_lines.append(f"- `{row['canonical_name']}`: " + "; ".join(gaps))
     lines.extend(
         [
             "",
             "This is an advisory benchmark-prior recommendation. It does not replace a local task eval.",
+            "",
+            "## Score Policy",
+            "",
+            "- Profile: `{profile}`".format(profile=score_policy.get("profile", "default")),
+            "- Normalized weights: "
+            + ", ".join(f"{key} {value:.3g}" for key, value in (score_policy.get("normalized_weights") or {}).items()),
+            "- Constraint overrides: "
+            + (json.dumps(score_policy.get("constraint_overrides"), sort_keys=True) if score_policy.get("constraint_overrides") else "none"),
+            "",
+            "## Recommendation Brief",
+        ]
+    )
+    append_report_section(lines, "Try First", try_first_lines, "No complete top-five candidate is ready for first-pass testing.")
+    append_report_section(lines, "Budget / Cheap Extraction Candidates", budget_lines, "No budget candidate is in this recommendation set.")
+    append_report_section(lines, "Premium Judge Candidates", premium_lines, "No premium judge candidate is in this recommendation set.")
+    append_report_section(lines, "Open-Weight Watchlist", open_weight_lines, "No open-weight candidate is in this recommendation set.")
+    append_report_section(lines, "Evidence Gaps", evidence_gap_lines, "No pricing, benchmark, or required-capability gaps were detected.")
+    lines.extend(
+        [
             "",
             "## Route Readiness",
             "",
@@ -1803,13 +3134,19 @@ def command_report(args: argparse.Namespace) -> int:
     if missing_pricing:
         lines.append("")
         lines.append("- Missing dated pricing snapshots: " + ", ".join(missing_pricing))
+    lines.extend(["", "## Benchmark Evidence", ""])
+    if benchmark_lines:
+        lines.extend(benchmark_lines)
+    if missing_benchmarks:
+        lines.append("")
+        lines.append("- Missing normalized benchmark scores: " + ", ".join(missing_benchmarks))
     lines.extend(
         [
             "",
             "## Best Fit Ranking",
             "",
-            "| Rank | Model | Provider | Role | Score | Best route now | Pricing snapshot | Credential | Main rationale |",
-            "|---:|---|---|---|---:|---|---|---|---|",
+            "| Rank | Model | Provider | Role | Score | Best route now | Pricing snapshot | Benchmark evidence | Credential | Main rationale |",
+            "|---:|---|---|---|---:|---|---|---|---|---|",
         ]
     )
     for row in rows:
@@ -1830,6 +3167,7 @@ def command_report(args: argparse.Namespace) -> int:
             )
         else:
             pricing_text = "missing"
+        benchmark_text = benchmark_summary(rationale.get("benchmark_scores") or [])
         hits = rationale.get("preferred_hits", [])
         missing = rationale.get("required_missing", [])
         parts = [
@@ -1848,7 +3186,7 @@ def command_report(args: argparse.Namespace) -> int:
         if note:
             parts.append(note)
         lines.append(
-            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{pricing}` | `{credential}` | {reason} |".format(
+            "| {rank} | {model} | {provider} | {role} | {score:.3f} | `{best_route}` | `{pricing}` | `{benchmark}` | `{credential}` | {reason} |".format(
                 rank=row["rank"],
                 model=row["canonical_name"],
                 provider=row["provider"],
@@ -1856,6 +3194,7 @@ def command_report(args: argparse.Namespace) -> int:
                 score=float(row["score"]),
                 best_route=str(best_route_text).replace("|", "\\|"),
                 pricing=str(pricing_text).replace("|", "\\|"),
+                benchmark=str(benchmark_text).replace("|", "\\|"),
                 credential=credential,
                 reason="; ".join(parts).replace("|", "\\|"),
             )
@@ -1896,6 +3235,61 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p.add_argument("--pretty", action="store_true")
     doctor_p.set_defaults(func=command_doctor)
 
+    source_status_p = sub.add_parser("source-status", help="show secret-safe source adapter and key readiness")
+    source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")
+    source_status_p.add_argument("--pretty", action="store_true")
+    source_status_p.set_defaults(func=command_source_status)
+
+    source_doctor_p = sub.add_parser("source-doctor", help="inspect local source snapshot freshness without fetching")
+    source_doctor_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to inspect; repeatable")
+    source_doctor_p.add_argument("--at", help="ISO timestamp for freshness calculations; defaults to now")
+    source_doctor_p.add_argument("--stale-after-days", type=float, default=2.0)
+    source_doctor_p.add_argument("--pretty", action="store_true")
+    source_doctor_p.set_defaults(func=command_source_doctor)
+
+    source_prune_p = sub.add_parser("source-prune", help="prune old local source snapshots; dry-run unless --apply is passed")
+    source_prune_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to prune; repeatable")
+    source_prune_p.add_argument("--keep-per-source", type=int, default=7)
+    source_prune_p.add_argument("--apply", action="store_true", help="delete prune candidates; default is dry-run")
+    source_prune_p.add_argument("--pretty", action="store_true")
+    source_prune_p.set_defaults(func=command_source_prune)
+
+    source_fetch_p = sub.add_parser("source-fetch", help="fetch a raw source snapshot when its required key is available")
+    source_fetch_p.add_argument("--source", required=True, choices=SOURCE_CHOICES)
+    source_fetch_p.add_argument("--output", help="output JSON file or directory; defaults to <root>/sources/<source>-<timestamp>.json")
+    source_fetch_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    source_fetch_p.add_argument("--timeout", type=int, default=30)
+    source_fetch_p.add_argument("--dry-run", action="store_true", help="show endpoint/key readiness without making a network request")
+    source_fetch_p.add_argument("--pretty", action="store_true")
+    source_fetch_p.set_defaults(func=command_source_fetch)
+
+    source_refresh_p = sub.add_parser("source-refresh", help="refresh source snapshots and run known local imports")
+    source_refresh_p.add_argument("--all", action="store_true", help="refresh all configured source adapters")
+    source_refresh_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to refresh; repeatable")
+    source_refresh_p.add_argument("--output-dir", help="output directory; defaults to <root>/sources")
+    source_refresh_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    source_refresh_p.add_argument("--timeout", type=int, default=30)
+    source_refresh_p.add_argument("--dry-run", action="store_true", help="show planned fetches/imports without network requests")
+    source_refresh_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
+    source_refresh_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    source_refresh_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    source_refresh_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
+    source_refresh_p.add_argument("--pretty", action="store_true")
+    source_refresh_p.set_defaults(func=command_source_refresh, import_sources=True)
+
+    eval_plan_p = sub.add_parser("eval-plan", help="write a synthetic offline eval plan template")
+    eval_plan_p.add_argument("--task", help="task spec path or task id; defaults to paper-classification-v1")
+    eval_plan_p.add_argument("--output-dir", help="output directory; defaults to <root>/evals/<task-id>")
+    eval_plan_p.add_argument("--created-at", help="ISO timestamp; defaults to now")
+    eval_plan_p.add_argument("--overwrite", action="store_true")
+    eval_plan_p.add_argument("--pretty", action="store_true")
+    eval_plan_p.set_defaults(func=command_eval_plan)
+
+    eval_validate_p = sub.add_parser("eval-validate", help="validate offline eval case JSONL shape")
+    eval_validate_p.add_argument("--cases", required=True, help="JSONL cases file to validate")
+    eval_validate_p.add_argument("--pretty", action="store_true")
+    eval_validate_p.set_defaults(func=command_eval_validate)
+
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))
     pricing_p.add_argument("--file", required=True, help="JSON file exported from the source")
@@ -1909,10 +3303,23 @@ def build_parser() -> argparse.ArgumentParser:
     pricing_p.add_argument("--pretty", action="store_true")
     pricing_p.set_defaults(func=command_pricing_import)
 
+    benchmark_p = sub.add_parser("benchmark-import", help="import normalized benchmark scores from a source snapshot")
+    benchmark_p.add_argument("--source-type", required=True, choices=sorted(BENCHMARK_SOURCE_TYPES))
+    benchmark_p.add_argument("--file", required=True, help="JSON file exported from the benchmark source")
+    benchmark_p.add_argument("--source-url", required=True, help="public source URL for attribution and freshness checks")
+    benchmark_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    benchmark_p.add_argument("--dry-run", action="store_true")
+    benchmark_p.add_argument("--pretty", action="store_true")
+    benchmark_p.set_defaults(func=command_benchmark_import)
+
     recommend_p = sub.add_parser("recommend", help="score model profiles against a task spec")
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")
     recommend_p.add_argument("--limit", type=int, default=8)
     recommend_p.add_argument("--run-id")
+    recommend_p.add_argument("--score-profile", choices=sorted(SCORE_PROFILE_WEIGHTS), default="default")
+    recommend_p.add_argument("--weight", action="append", help="override score weight as key=value; repeatable")
+    recommend_p.add_argument("--max-input-price", type=float, help="override max input price per million tokens")
+    recommend_p.add_argument("--max-output-price", type=float, help="override max output price per million tokens")
     recommend_p.add_argument("--record", action="store_true", default=True)
     recommend_p.add_argument("--no-record", dest="record", action="store_false")
     recommend_p.add_argument("--notes", default="")
@@ -1920,6 +3327,7 @@ def build_parser() -> argparse.ArgumentParser:
     recommend_p.set_defaults(func=command_recommend)
 
     report_p = sub.add_parser("report", help="render a recorded recommendation run to Markdown")
+    report_p.add_argument("target", nargs="?", help="run ID or task ID; defaults to latest run")
     report_p.add_argument("--run-id", help="run ID; defaults to latest run")
     report_p.add_argument("--output-dir", help="report directory; defaults to <root>/reports")
     report_p.add_argument("--output", help="explicit output Markdown path")
