@@ -1,6 +1,6 @@
 id: pr-019-external-layer-adrs
 title: External-layer ADRs
-status: in-progress
+status: merged-to-dev
 scope:
   - add ADRs for package advisory boundaries
   - add ADRs for source refresh evidence and external scheduler boundaries
@@ -23,3 +23,6 @@ evidence:
   - docs/adr contains three accepted ADRs plus an index
   - README.md and docs/architecture.md link to docs/adr
   - speculoos-loop validate --repo . --task pr-019-external-layer-adrs --json passed with only expected dirty-worktree/no-upstream warnings before commit
+  - GitHub PR #30 merged into dev at 77b2bcf3c015f07e3a426b775e0755c330555a70 and the remote feature branch was deleted
+  - GitHub Actions CI passed for PR #30 on run 27949615391
+  - GitHub Project #2 item for PR #30 was moved to Done
