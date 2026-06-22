@@ -1,0 +1,26 @@
+id: pr-022-release-v0.2.0
+title: Release v0.2.0
+status: in-progress
+scope:
+  - bump package metadata to 0.2.0
+  - update release notes for PRs #23 through #32
+  - add v0.2.0 release evidence metadata
+  - prepare dev for a separate main promotion PR
+out_of_scope:
+  - moving or recreating v0.1.0 or v0.1.1
+  - publishing package artifacts to PyPI
+  - changing live OpenClaw model routing defaults
+  - configuring Vibe cloud or OAuth
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - pyproject.toml and model_carte.__version__ both report 0.2.0
+  - release notes summarize the v0.2.0 changes
+  - release evidence names included PRs and validation state
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 32 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-022-release-v0.2.0 --json passed with only expected dirty-worktree warning before commit
+  - pyproject.toml and src/model_carte/__init__.py both report version 0.2.0
