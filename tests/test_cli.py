@@ -341,6 +341,31 @@ model_list:
         self.assertFalse(data["sources"][0]["written"])
         self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
 
+    def test_source_refresh_schedule_is_install_free_and_secret_safe(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-refresh-schedule",
+                "--source",
+                "openrouter-models",
+                "--cron",
+                "11 4 * * *",
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertFalse(data["install_changes"])
+        self.assertEqual(data["cron"]["expression"], "11 4 * * *")
+        self.assertIn("mkdir -p", data["cron"]["example"])
+        self.assertEqual(data["mode"], "dry_run")
+        self.assertEqual(data["targets"], ["openrouter-models"])
+        self.assertIn("model-carte-refresh-scheduled", data["command"])
+        self.assertIn("--dry-run", data["command"])
+        self.assertIn("--source openrouter-models", data["command"])
+        self.assertFalse(data["writes"]["scheduler_install"])
+        self.assertFalse(data["writes"]["source_snapshots"])
+        self.assertFalse(data["writes"]["retention_deletes"])
+        self.assertTrue(data["guards"]["dry_run_default"])
+
     def test_source_doctor_reports_freshness_without_fetching_or_secrets(self) -> None:
         self.run_cli("init")
         sources = self.root / "sources"

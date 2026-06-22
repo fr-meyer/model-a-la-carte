@@ -58,6 +58,7 @@ scripts/model-carte source-fetch --source openrouter-models --dry-run --pretty
 scripts/model-carte source-fetch --source artificial-analysis-language-models --dry-run --pretty
 scripts/model-carte source-fetch --source huggingface-leaderboards --dry-run --pretty
 scripts/model-carte source-refresh --all --dry-run --pretty
+scripts/model-carte source-refresh-schedule --pretty
 scripts/model-carte source-prune --keep-per-source 14 --pretty
 scripts/model-carte eval-plan --pretty
 ```
@@ -91,6 +92,15 @@ scripts/model-carte-refresh-daily --dry-run
 ```
 
 The helper runs `source-doctor`, `source-refresh --all`, and `source-prune`. Retention deletion still requires `--apply-prune`.
+
+For a scheduler-safe lane, first inspect the install-free plan, then run the wrapper in dry-run mode:
+
+```bash
+scripts/model-carte source-refresh-schedule --pretty
+scripts/model-carte-refresh-scheduled --dry-run
+```
+
+`source-refresh-schedule` prints an example cron command but does not install it. `model-carte-refresh-scheduled` uses a local lock under `.model-carte/`, writes per-stage JSON under `.model-carte/refresh-runs/`, and defaults to dry-run. Use `--live` only when the source profile and quotas are ready. Retention deletion still requires `--apply-prune`.
 
 Create and validate an offline eval template before any live model calls:
 
@@ -147,6 +157,7 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Run secret-safe provider smoke probes without writing snapshots or printing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
+- Plan and run scheduler-safe source refreshes with lock and per-run artifacts, while leaving scheduler installation external.
 - Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
 - Execute local eval commands against sanitized JSONL cases without provider calls from the runner.
