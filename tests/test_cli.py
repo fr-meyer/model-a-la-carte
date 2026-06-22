@@ -93,6 +93,77 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertIn("local_litellm_alias", {route["layer"] for route in qwen["routes"]})
         self.assertFalse(any(str(route["layer"]).endswith("_env") for route in qwen["routes"]))
 
+    def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-status",
+                "--pretty",
+                env={
+                    "OPENROUTER_API_KEY": "",
+                    "AA_API_KEY": "",
+                    "HF_TOKEN": "fake-hf-token",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertIn("openrouter-models", data["missing_key"])
+        self.assertIn("artificial-analysis-language-models", data["missing_key"])
+        self.assertIn("huggingface-official-benchmarks", data["ready"])
+        encoded = json.dumps(data)
+        self.assertIn("OPENROUTER_API_KEY", encoded)
+        self.assertIn("AA_API_KEY", encoded)
+        self.assertIn("HF_TOKEN", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
+    def test_source_fetch_missing_openrouter_key_is_exit_zero(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter-benchmarks",
+                "--dry-run",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": ""},
+            ).stdout
+        )
+        self.assertEqual(data["status"], "missing_key")
+        self.assertFalse(data["written"])
+        self.assertIn("OPENROUTER_API_KEY", data["missing_required_env_names"])
+
+    def test_source_fetch_accepts_alias_and_does_not_print_key(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "openrouter",
+                "--dry-run",
+                "--pretty",
+                env={"OPENROUTER_API_KEY": "fake-openrouter-key"},
+            ).stdout
+        )
+        self.assertEqual(data["source"], "openrouter-models")
+        self.assertEqual(data["status"], "dry_run")
+        self.assertIn("Authorization", data["request_header_names"])
+        self.assertNotIn("fake-openrouter-key", json.dumps(data))
+
+    def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
+        data = json.loads(
+            self.run_cli(
+                "source-fetch",
+                "--source",
+                "huggingface-leaderboards",
+                "--dry-run",
+                "--captured-at",
+                "2026-06-22T00:00:00+00:00",
+                "--pretty",
+                env={"HF_TOKEN": ""},
+            ).stdout
+        )
+        self.assertEqual(data["source"], "huggingface-official-benchmarks")
+        self.assertEqual(data["status"], "dry_run")
+        self.assertEqual(data["missing_required_env_names"], [])
+        self.assertTrue(data["output"].endswith("huggingface-official-benchmarks-20260622T000000Z.json"))
+
     def test_recommend_exposes_task_profile_issues(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "14").stdout)

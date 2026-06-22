@@ -7,6 +7,8 @@ import json
 import os
 import sqlite3
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -406,6 +408,20 @@ class RouteSignal:
     notes: str
 
 
+@dataclass(frozen=True)
+class SourceAdapter:
+    id: str
+    label: str
+    endpoint: str
+    docs_url: str
+    source_family: str
+    required_env: tuple[str, ...]
+    optional_env: tuple[str, ...] = ()
+    auth_header: str | None = None
+    pricing_source_type: str | None = None
+    notes: str = ""
+
+
 ROUTE_PLACEHOLDER_MARKERS = ("unknown", "tbd", "todo", "placeholder")
 ROUTE_LAYER_PRIORITY = {
     "local_litellm_alias": 0,
@@ -414,6 +430,60 @@ ROUTE_LAYER_PRIORITY = {
     "self_host": 3,
     "benchmark_only": 4,
 }
+
+SOURCE_ADAPTERS: dict[str, SourceAdapter] = {
+    "openrouter-models": SourceAdapter(
+        id="openrouter-models",
+        label="OpenRouter model catalog",
+        endpoint="https://openrouter.ai/api/v1/models",
+        docs_url="https://openrouter.ai/docs/api/api-reference/models/get-models",
+        source_family="model_catalog",
+        required_env=("OPENROUTER_API_KEY",),
+        auth_header="bearer",
+        pricing_source_type="openrouter",
+        notes="Model catalog and route pricing. Feed the captured JSON to pricing-import with source type openrouter.",
+    ),
+    "openrouter-benchmarks": SourceAdapter(
+        id="openrouter-benchmarks",
+        label="OpenRouter benchmark aggregates",
+        endpoint="https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&max_results=100",
+        docs_url="https://openrouter.ai/docs/api/api-reference/benchmarks/get-benchmarks",
+        source_family="benchmark",
+        required_env=("OPENROUTER_API_KEY",),
+        auth_header="bearer",
+        notes="Aggregated Artificial Analysis benchmark scores exposed by OpenRouter.",
+    ),
+    "artificial-analysis-language-models": SourceAdapter(
+        id="artificial-analysis-language-models",
+        label="Artificial Analysis language models",
+        endpoint="https://artificialanalysis.ai/api/v2/language/models/free",
+        docs_url="https://artificialanalysis.ai/data-api/docs",
+        source_family="benchmark_and_pricing",
+        required_env=("AA_API_KEY",),
+        auth_header="x-api-key",
+        notes="Free-tier language model endpoint with headline indices, median performance, and input/output pricing.",
+    ),
+    "huggingface-official-benchmarks": SourceAdapter(
+        id="huggingface-official-benchmarks",
+        label="Hugging Face official benchmark discovery",
+        endpoint="https://huggingface.co/api/datasets?filter=benchmark:official",
+        docs_url="https://huggingface.co/docs/hub/en/leaderboard-data-guide",
+        source_family="benchmark_discovery",
+        required_env=(),
+        optional_env=("HF_TOKEN",),
+        auth_header="optional-bearer",
+        notes="Public discovery endpoint for official benchmark datasets; HF_TOKEN is only needed for gated datasets.",
+    ),
+}
+
+SOURCE_ALIASES = {
+    "aa-language-models": "artificial-analysis-language-models",
+    "artificial-analysis": "artificial-analysis-language-models",
+    "hf-official-benchmarks": "huggingface-official-benchmarks",
+    "huggingface-leaderboards": "huggingface-official-benchmarks",
+    "openrouter": "openrouter-models",
+}
+SOURCE_CHOICES = sorted(set(SOURCE_ADAPTERS) | set(SOURCE_ALIASES))
 
 
 def now() -> str:
@@ -490,6 +560,148 @@ def prune_removed_route_layers(conn: sqlite3.Connection) -> None:
 def ensure_dirs(root: Path) -> None:
     for rel in ["runs", "reports", "sources", "task-specs"]:
         (root / rel).mkdir(parents=True, exist_ok=True)
+
+
+def resolve_source_adapter(source: str) -> SourceAdapter:
+    source_id = SOURCE_ALIASES.get(source, source)
+    try:
+        return SOURCE_ADAPTERS[source_id]
+    except KeyError as exc:
+        known = ", ".join(sorted(SOURCE_ADAPTERS))
+        raise ValueError(f"unsupported source adapter: {source}; expected one of {known}") from exc
+
+
+def source_env_status(adapter: SourceAdapter) -> dict[str, Any]:
+    ready_required = [name for name in adapter.required_env if os.environ.get(name)]
+    missing_required = [name for name in adapter.required_env if not os.environ.get(name)]
+    ready_optional = [name for name in adapter.optional_env if os.environ.get(name)]
+    if missing_required:
+        status = "missing_key"
+        action = "add_required_key_to_command_environment"
+    elif adapter.required_env:
+        status = "ready"
+        action = "source_fetch_ready"
+    else:
+        status = "ready"
+        action = "source_fetch_public"
+    return {
+        "status": status,
+        "required_env": list(adapter.required_env),
+        "optional_env": list(adapter.optional_env),
+        "ready_required_env_names": ready_required,
+        "missing_required_env_names": missing_required,
+        "ready_optional_env_names": ready_optional,
+        "action": action,
+    }
+
+
+def source_status_item(adapter: SourceAdapter) -> dict[str, Any]:
+    env_status = source_env_status(adapter)
+    return {
+        "id": adapter.id,
+        "label": adapter.label,
+        "source_family": adapter.source_family,
+        "status": env_status["status"],
+        "endpoint": adapter.endpoint,
+        "docs_url": adapter.docs_url,
+        "required_env": env_status["required_env"],
+        "optional_env": env_status["optional_env"],
+        "ready_required_env_names": env_status["ready_required_env_names"],
+        "missing_required_env_names": env_status["missing_required_env_names"],
+        "ready_optional_env_names": env_status["ready_optional_env_names"],
+        "auth_header": adapter.auth_header,
+        "pricing_source_type": adapter.pricing_source_type,
+        "action": env_status["action"],
+        "notes": adapter.notes,
+    }
+
+
+def source_fetch_headers(adapter: SourceAdapter) -> dict[str, str]:
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "model-a-la-carte/0.1 (+https://github.com/fr-meyer/model-a-la-carte)",
+    }
+    env_names = adapter.required_env or adapter.optional_env
+    credential = next((os.environ.get(name) for name in env_names if os.environ.get(name)), None)
+    if credential and adapter.auth_header in {"bearer", "optional-bearer"}:
+        headers["Authorization"] = f"Bearer {credential}"
+    elif credential and adapter.auth_header == "x-api-key":
+        headers["x-api-key"] = credential
+    return headers
+
+
+def safe_header_names(headers: dict[str, str]) -> list[str]:
+    return sorted(headers)
+
+
+def response_rate_limit_headers(headers: Any) -> dict[str, str]:
+    names = ["X-AA-Tier", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After"]
+    result = {}
+    for name in names:
+        value = headers.get(name)
+        if value is not None:
+            result[name] = str(value)
+    return result
+
+
+def http_get_json(url: str, headers: dict[str, str], timeout: int) -> tuple[Any, dict[str, str]]:
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read()
+            text = payload.decode("utf-8")
+            return json.loads(text), response_rate_limit_headers(response.headers)
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"source fetch failed with HTTP {exc.code} {exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise ValueError(f"source fetch failed: {exc.reason}") from exc
+
+
+def source_payload_count(payload: Any) -> int | None:
+    if isinstance(payload, list):
+        return len(payload)
+    if isinstance(payload, dict):
+        for key in ("data", "models", "items", "results"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return len(value)
+            if isinstance(value, dict):
+                return len(value)
+        return len(payload)
+    return None
+
+
+def default_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str) -> Path:
+    stamp = (
+        captured_at.replace("-", "")
+        .replace(":", "")
+        .replace("+00:00", "Z")
+        .replace("+0000", "Z")
+    )
+    return root / "sources" / f"{adapter.id}-{stamp}.json"
+
+
+def resolve_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str, output: str | None) -> Path:
+    if not output:
+        return default_source_output_path(root, adapter, captured_at)
+    path = Path(output)
+    if path.suffix.lower() == ".json":
+        return path
+    return path / default_source_output_path(root, adapter, captured_at).name
+
+
+def source_next_commands(adapter: SourceAdapter, output_path: Path, captured_at: str) -> list[str]:
+    if adapter.pricing_source_type:
+        return [
+            (
+                "scripts/model-carte pricing-import "
+                f"--source-type {adapter.pricing_source_type} "
+                f"--file {output_path} "
+                f"--source-url {adapter.endpoint} "
+                f"--captured-at {captured_at}"
+            )
+        ]
+    return []
 
 
 def write_default_task(path: Path) -> bool:
@@ -1487,6 +1699,73 @@ def command_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_status(args: argparse.Namespace) -> int:
+    if args.source:
+        adapters = [resolve_source_adapter(args.source)]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    rows = [source_status_item(adapter) for adapter in adapters]
+    output = {
+        "secret_safe": True,
+        "sources": rows,
+        "ready": [row["id"] for row in rows if row["status"] == "ready"],
+        "missing_key": [row["id"] for row in rows if row["status"] == "missing_key"],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def command_source_fetch(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    ensure_dirs(root)
+    adapter = resolve_source_adapter(args.source)
+    status = source_status_item(adapter)
+    captured_at = args.captured_at or now()
+    output_path = resolve_source_output_path(root, adapter, captured_at, args.output)
+    headers = source_fetch_headers(adapter)
+
+    base = {
+        "secret_safe": True,
+        "source": adapter.id,
+        "label": adapter.label,
+        "source_family": adapter.source_family,
+        "endpoint": adapter.endpoint,
+        "docs_url": adapter.docs_url,
+        "captured_at": captured_at,
+        "required_env": status["required_env"],
+        "optional_env": status["optional_env"],
+        "ready_required_env_names": status["ready_required_env_names"],
+        "missing_required_env_names": status["missing_required_env_names"],
+        "ready_optional_env_names": status["ready_optional_env_names"],
+        "request_header_names": safe_header_names(headers),
+        "output": str(output_path),
+        "pricing_source_type": adapter.pricing_source_type,
+        "next_commands": source_next_commands(adapter, output_path, captured_at),
+    }
+    if status["status"] == "missing_key":
+        result = {**base, "status": "missing_key", "dry_run": bool(args.dry_run), "written": False}
+        print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+        return 0
+    if args.dry_run:
+        result = {**base, "status": "dry_run", "dry_run": True, "written": False}
+        print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+        return 0
+
+    payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    result = {
+        **base,
+        "status": "fetched",
+        "dry_run": False,
+        "written": True,
+        "rows_seen": source_payload_count(payload),
+        "response_headers": rate_limit,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_pricing_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in PRICING_SOURCE_TYPES:
@@ -1895,6 +2174,20 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p = sub.add_parser("doctor", help="show secret-safe readiness and missing-key diagnostics")
     doctor_p.add_argument("--pretty", action="store_true")
     doctor_p.set_defaults(func=command_doctor)
+
+    source_status_p = sub.add_parser("source-status", help="show secret-safe source adapter and key readiness")
+    source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")
+    source_status_p.add_argument("--pretty", action="store_true")
+    source_status_p.set_defaults(func=command_source_status)
+
+    source_fetch_p = sub.add_parser("source-fetch", help="fetch a raw source snapshot when its required key is available")
+    source_fetch_p.add_argument("--source", required=True, choices=SOURCE_CHOICES)
+    source_fetch_p.add_argument("--output", help="output JSON file or directory; defaults to <root>/sources/<source>-<timestamp>.json")
+    source_fetch_p.add_argument("--captured-at", help="ISO timestamp; defaults to now")
+    source_fetch_p.add_argument("--timeout", type=int, default=30)
+    source_fetch_p.add_argument("--dry-run", action="store_true", help="show endpoint/key readiness without making a network request")
+    source_fetch_p.add_argument("--pretty", action="store_true")
+    source_fetch_p.set_defaults(func=command_source_fetch)
 
     pricing_p = sub.add_parser("pricing-import", help="import a dated pricing snapshot from a structured source file")
     pricing_p.add_argument("--source-type", required=True, choices=sorted(PRICING_SOURCE_TYPES))
