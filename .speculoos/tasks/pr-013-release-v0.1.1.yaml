@@ -1,6 +1,6 @@
 id: pr-013-release-v0.1.1
 title: Release v0.1.1
-status: in-progress
+status: published
 scope:
   - bump package metadata to 0.1.1
   - update release notes for PRs #10 through #20
@@ -23,3 +23,8 @@ evidence:
   - scripts/model-carte-smoke passed
   - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-013-release-v0.1.1 --json passed with only expected dirty-worktree warning before commit
   - pyproject.toml and src/model_carte/__init__.py both report version 0.1.1
+  - GitHub PR #21 merged release prep into dev at f9d5f1e2a03532404a7170ca7aaa5d0c166416bf
+  - GitHub PR #22 promoted dev to main at 22a0dc3aad0be8d17885d31a79eec8e08fc0ab0f
+  - GitHub Actions CI passed on dev run 27935152596 and main run 27935306794
+  - Mergeguez published annotated tag v0.1.1 with tag object 29a39aced9b7804ef5d25d80ff9e104a63d3af15
+  - GitHub Release published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1
