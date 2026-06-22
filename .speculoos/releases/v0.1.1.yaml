@@ -1,0 +1,66 @@
+schema_version: 0.1
+tag: v0.1.1
+status: planned
+previous_tag: v0.1.0
+source_branch: dev
+target_branch: main
+release_notes_source: RELEASE_NOTES.md
+version:
+  pyproject: 0.1.1
+  package: 0.1.1
+  policy: SemVer annotated tag
+included_pull_requests:
+  - number: 10
+    title: "feat: add key-ready source adapters"
+    merge_commit: 3cbc01abe073a46906f56d3fff76ba7ae4abe2ed
+  - number: 11
+    title: "chore: close key-ready source adapter metadata"
+    merge_commit: 9586df0339f73c2a32244f03c06042ffa0540769
+  - number: 12
+    title: "feat: import benchmark snapshots"
+    merge_commit: f43650cc1235789cd7c0211a2b61cb814a5211e4
+  - number: 13
+    title: "feat: add source refresh profile loading"
+    merge_commit: 1189fd6ac71f234db8a41a9256390eecd99c4ad2
+  - number: 14
+    title: "feat: expand model source aliases"
+    merge_commit: 04d44a686fde5bf1e751a128f429f0785b1d0298
+  - number: 15
+    title: "feat: include benchmarks in reports"
+    merge_commit: 2125aa2f86340e3d51123a8d377adb8a796e0fa1
+  - number: 16
+    title: "feat: add report quality sections"
+    merge_commit: c4c4951e596623177278558ac9a86f695c2b5ed1
+  - number: 17
+    title: "feat: add source freshness doctor"
+    merge_commit: e4afb98d52be61b4b9a5c39ea5194badbd797518
+  - number: 18
+    title: "feat: add offline eval harness skeleton"
+    merge_commit: 794ca795ba58bca96e451afc7312016642365de3
+  - number: 19
+    title: "feat: add scoring formula controls"
+    merge_commit: 2ee539c917c9c6d17a865aa2f364cdcd052c2e36
+  - number: 20
+    title: "feat: add refresh retention helpers"
+    merge_commit: 850dc636af998e1e78cfe424b089b7b8c2e3f65b
+validation:
+  local:
+    - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+      status: passed
+    - command: python3 -m unittest discover -s tests -v
+      status: passed
+      result: 25 tests
+    - command: scripts/model-carte-smoke
+      status: passed
+    - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-013-release-v0.1.1 --json
+      status: passed
+  github_actions:
+    - status: pending
+publication:
+  release_pr: pending
+  final_main_target_sha: pending
+  annotated_tag_object_sha: pending
+  github_release_url: pending
+notes:
+  - v0.1.1 release prep records the post-v0.1.0 source, benchmark, report, eval, scoring, and retention stack.
+  - Generic model-a-la-carte tag/GitHub Release publication requires a brokered release path after the main promotion lands.
