@@ -91,7 +91,16 @@ scripts/model-carte eval-plan --task paper-classification-v1 --pretty
 scripts/model-carte eval-validate --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl --pretty
 ```
 
-The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before adding any model execution step.
+Run a local evaluator command once per sanitized case:
+
+```bash
+scripts/model-carte eval-run \
+  --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl \
+  --command 'python path/to/local_evaluator.py' \
+  --pretty
+```
+
+The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
 
 Use score controls when you want a different advisory ranking emphasis without editing the task spec file:
 
@@ -131,6 +140,7 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
 - Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
+- Execute local eval commands against sanitized JSONL cases without provider calls from the runner.
 - Override advisory score profile, weights, and price constraints per recommendation run.
 
 Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.

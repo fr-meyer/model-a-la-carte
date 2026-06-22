@@ -1,0 +1,25 @@
+id: pr-015-local-eval-execution-runner
+title: Local eval execution runner
+status: in-progress
+scope:
+  - add an eval-run CLI command that executes a local evaluator once per JSONL eval case
+  - pass the complete case JSON object on stdin to each evaluator invocation
+  - write local ignored eval artifacts with per-case stdout, stderr, exit status, and timing
+  - filter key-like environment variables by default before invoking local evaluators
+  - document the no-provider-call boundary and local artifact expectations
+out_of_scope:
+  - calling live model providers
+  - automatic routing changes
+  - paid benchmark/API calls
+  - committing real private eval cases or model outputs
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - eval-run reports passed/failed/timeout counts and writes results.jsonl plus summary.json
+  - eval-run filters API-key-like environment variables by default
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 28 tests
+  - scripts/model-carte-smoke passed
+  - speculoos-loop validate --repo . --task pr-015-local-eval-execution-runner --json passed with only expected dirty-worktree warning before commit

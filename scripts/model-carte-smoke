@@ -19,6 +19,21 @@ CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
 "${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
 "${CLI[@]}" report > "$TMPDIR/report.json"
 "${CLI[@]}" eval-plan --pretty > "$TMPDIR/eval-plan.json"
+cat > "$TMPDIR/evaluator.py" <<'PY'
+from __future__ import annotations
+
+import json
+import sys
+
+case = json.loads(sys.stdin.read())
+print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"]}, sort_keys=True))
+PY
+
+"${CLI[@]}" eval-run \
+  --cases "$ROOT/evals/paper-classification-v1/cases.template.jsonl" \
+  --command "$PYTHON $TMPDIR/evaluator.py" \
+  --timeout 5 \
+  --pretty > "$TMPDIR/eval-run.json"
 
 "$PYTHON" - "$TMPDIR" <<'PY'
 from __future__ import annotations
@@ -34,9 +49,11 @@ doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
 recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
 report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
 eval_plan = json.loads((tmpdir / "eval-plan.json").read_text(encoding="utf-8"))
+eval_run = json.loads((tmpdir / "eval-run.json").read_text(encoding="utf-8"))
 report_path = Path(report_result["report"])
 report_text = report_path.read_text(encoding="utf-8")
 eval_cases = Path(eval_plan["cases"])
+eval_results = Path(eval_run["results"])
 
 assert init["seeded_models"] >= 1
 assert task_profiles["count"] >= 9
@@ -51,6 +68,9 @@ assert "Score Policy" in report_text
 assert "Pricing Snapshot Coverage" in report_text
 assert eval_plan["no_provider_calls"] is True
 assert eval_cases.exists()
+assert eval_run["runner_provider_calls"] is False
+assert eval_run["passed"] == eval_run["case_count"]
+assert eval_results.exists()
 
 for text in [
     json.dumps(doctor),
@@ -58,7 +78,9 @@ for text in [
     json.dumps(recommend),
     report_text,
     json.dumps(eval_plan),
+    json.dumps(eval_run),
     eval_cases.read_text(encoding="utf-8"),
+    eval_results.read_text(encoding="utf-8"),
 ]:
     assert "fake-test-key" not in text
     assert "sk-" not in text
