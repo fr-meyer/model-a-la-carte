@@ -1,6 +1,6 @@
 id: pr-008-report-quality-sections
 title: Report quality sections
-status: in-progress
+status: merged-to-dev
 scope:
   - add a Recommendation Brief to Markdown reports before the detailed evidence tables
   - derive first-test, budget, premium judge, open-weight, and evidence-gap sections from stored recommendation rationale
@@ -21,3 +21,5 @@ evidence:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 21 tests
   - scripts/model-carte-smoke passed
   - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-008-report-quality-sections --json passed with only expected dirty-worktree warning before commit
+  - GitHub PR #16 merged into dev at c4c4951e596623177278558ac9a86f695c2b5ed1 and the remote feature branch was deleted
+  - GitHub Project #2 item for PR #16 was moved to Done
