@@ -2984,6 +2984,87 @@ def command_source_refresh(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_refresh_schedule(args: argparse.Namespace) -> int:
+    target_args: list[str] = []
+    if args.source:
+        for source in args.source:
+            target_args.extend(["--source", source])
+    else:
+        target_args.append("--all")
+
+    command = [
+        "scripts/model-carte-refresh-scheduled",
+        "--root",
+        str(args.root),
+        "--db",
+        str(args.db),
+        "--keep-per-source",
+        str(args.keep_per_source),
+    ]
+    command.extend(target_args)
+    command.append("--live" if args.live else "--dry-run")
+    if args.apply_prune:
+        command.append("--apply-prune")
+    if args.force:
+        command.append("--force")
+    if not args.import_sources:
+        command.append("--no-import")
+    if args.use_openclaw_profile != "model-carte":
+        command.extend(["--use-openclaw-profile", args.use_openclaw_profile])
+    if args.profile_override:
+        command.append("--profile-override")
+
+    command_text = shlex.join(command)
+    log_dir = Path(args.root) / "logs"
+    log_path = log_dir / "source-refresh-scheduled.log"
+    cron_example = (
+        f"{args.cron} cd {shlex.quote(args.cwd)} && "
+        f"mkdir -p {shlex.quote(str(log_dir))} && "
+        f"{command_text} >> {shlex.quote(str(log_path))} 2>&1"
+    )
+    output = {
+        "secret_safe": True,
+        "install_changes": False,
+        "scheduler": "external",
+        "cadence": "daily",
+        "timezone": args.timezone,
+        "cron": {
+            "expression": args.cron,
+            "example": cron_example,
+        },
+        "command": command_text,
+        "mode": "live" if args.live else "dry_run",
+        "targets": args.source or ["all"],
+        "lock": {
+            "strategy": "mkdir",
+            "path": str(Path(args.root) / "source-refresh.lock"),
+        },
+        "artifacts": {
+            "run_dir": str(Path(args.root) / "refresh-runs" / "<timestamp>"),
+            "log": str(log_path),
+            "summary": "summary.json",
+            "stage_outputs": ["source-doctor.json", "source-refresh.json", "source-prune.json"],
+        },
+        "writes": {
+            "scheduler_install": False,
+            "source_snapshots": bool(args.live),
+            "retention_deletes": bool(args.apply_prune),
+        },
+        "guards": {
+            "dry_run_default": not args.live,
+            "retention_delete_requires_apply_prune": True,
+            "artificial_analysis_same_day_guard": not args.force,
+        },
+        "next_steps": [
+            "Review the generated command.",
+            "Run scripts/model-carte-refresh-scheduled --dry-run before enabling a live scheduler.",
+            "Install the cron/systemd entry outside this package when ready.",
+        ],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def resolve_task_spec(root: Path, task: str | None) -> dict[str, Any]:
     if task:
         path = Path(task)
@@ -3869,6 +3950,21 @@ def build_parser() -> argparse.ArgumentParser:
     source_refresh_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
     source_refresh_p.add_argument("--pretty", action="store_true")
     source_refresh_p.set_defaults(func=command_source_refresh, import_sources=True)
+
+    source_refresh_schedule_p = sub.add_parser("source-refresh-schedule", help="print a scheduler-safe source refresh plan")
+    source_refresh_schedule_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to refresh; repeatable; defaults to all")
+    source_refresh_schedule_p.add_argument("--cron", default="17 3 * * *", help="cron expression to include in the generated example")
+    source_refresh_schedule_p.add_argument("--timezone", default="UTC")
+    source_refresh_schedule_p.add_argument("--cwd", default=".", help="working directory to include in the generated cron example")
+    source_refresh_schedule_p.add_argument("--live", action="store_true", help="plan a live refresh; default plan stays dry-run")
+    source_refresh_schedule_p.add_argument("--keep-per-source", type=int, default=14)
+    source_refresh_schedule_p.add_argument("--apply-prune", action="store_true", help="include retention deletion in the scheduled command")
+    source_refresh_schedule_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
+    source_refresh_schedule_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
+    source_refresh_schedule_p.add_argument("--use-openclaw-profile", default="model-carte", help="OpenClaw private profile used by source-refresh")
+    source_refresh_schedule_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
+    source_refresh_schedule_p.add_argument("--pretty", action="store_true")
+    source_refresh_schedule_p.set_defaults(func=command_source_refresh_schedule, import_sources=True)
 
     eval_plan_p = sub.add_parser("eval-plan", help="write a synthetic offline eval plan template")
     eval_plan_p.add_argument("--task", help="task spec path or task id; defaults to paper-classification-v1")

@@ -18,6 +18,7 @@ CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
 "${CLI[@]}" doctor --pretty > "$TMPDIR/doctor.json"
 "${CLI[@]}" route-health --pretty > "$TMPDIR/route-health.json"
 "${CLI[@]}" provider-smoke --source huggingface-official-benchmarks --pretty > "$TMPDIR/provider-smoke.json"
+"${CLI[@]}" source-refresh-schedule --pretty > "$TMPDIR/source-refresh-schedule.json"
 "${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
 "${CLI[@]}" report > "$TMPDIR/report.json"
 "${CLI[@]}" eval-plan --pretty > "$TMPDIR/eval-plan.json"
@@ -36,6 +37,11 @@ PY
   --command "$PYTHON $TMPDIR/evaluator.py" \
   --timeout 5 \
   --pretty > "$TMPDIR/eval-run.json"
+"$REPO_ROOT/scripts/model-carte-refresh-scheduled" \
+  --root "$ROOT" \
+  --db "$DB" \
+  --dry-run \
+  --run-dir "$TMPDIR/scheduled-refresh" > "$TMPDIR/scheduled-refresh.json"
 
 "$PYTHON" - "$TMPDIR" <<'PY'
 from __future__ import annotations
@@ -50,10 +56,12 @@ task_profiles = json.loads((tmpdir / "task-profiles.json").read_text(encoding="u
 doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
 route_health = json.loads((tmpdir / "route-health.json").read_text(encoding="utf-8"))
 provider_smoke = json.loads((tmpdir / "provider-smoke.json").read_text(encoding="utf-8"))
+source_refresh_schedule = json.loads((tmpdir / "source-refresh-schedule.json").read_text(encoding="utf-8"))
 recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
 report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
 eval_plan = json.loads((tmpdir / "eval-plan.json").read_text(encoding="utf-8"))
 eval_run = json.loads((tmpdir / "eval-run.json").read_text(encoding="utf-8"))
+scheduled_refresh = json.loads((tmpdir / "scheduled-refresh.json").read_text(encoding="utf-8"))
 report_path = Path(report_result["report"])
 report_text = report_path.read_text(encoding="utf-8")
 eval_cases = Path(eval_plan["cases"])
@@ -69,6 +77,9 @@ assert route_health["litellm"]["used_as_fit_score_input"] is False
 assert "route_groups" in route_health
 assert provider_smoke["ok"] == ["huggingface-official-benchmarks"]
 assert provider_smoke["stores_payloads"] is False
+assert source_refresh_schedule["install_changes"] is False
+assert source_refresh_schedule["mode"] == "dry_run"
+assert "--dry-run" in source_refresh_schedule["command"]
 assert recommend["recommendations"]
 assert recommend["score_policy"]["profile"] == "default"
 assert "route_readiness" in recommend["recommendations"][0]
@@ -80,16 +91,22 @@ assert eval_cases.exists()
 assert eval_run["runner_provider_calls"] is False
 assert eval_run["passed"] == eval_run["case_count"]
 assert eval_results.exists()
+assert scheduled_refresh["status"] == "completed"
+assert scheduled_refresh["live"] is False
+assert len(scheduled_refresh["stages"]) == 3
+assert (Path(scheduled_refresh["run_dir"]) / "summary.json").exists()
 
 for text in [
     json.dumps(doctor),
     json.dumps(route_health),
     json.dumps(provider_smoke),
+    json.dumps(source_refresh_schedule),
     json.dumps(task_profiles),
     json.dumps(recommend),
     report_text,
     json.dumps(eval_plan),
     json.dumps(eval_run),
+    json.dumps(scheduled_refresh),
     eval_cases.read_text(encoding="utf-8"),
     eval_results.read_text(encoding="utf-8"),
 ]:

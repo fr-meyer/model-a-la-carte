@@ -1,0 +1,27 @@
+id: pr-018-scheduled-source-refresh
+title: Scheduled source refresh lane
+status: in-progress
+scope:
+  - add an install-free source-refresh-schedule plan command
+  - add a scheduler-safe refresh wrapper with local locking and per-run artifacts
+  - keep scheduled refresh dry-run by default and require --live for network fetches
+  - keep retention deletion separately guarded by --apply-prune
+  - include scheduled refresh coverage in no-key smoke and documentation
+out_of_scope:
+  - installing cron or systemd timers
+  - changing source-refresh import behavior
+  - deleting source snapshots by default
+  - printing credential values
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - source-refresh-schedule emits a secret-safe plan without installing scheduler state
+  - model-carte-refresh-scheduled dry-run writes stage outputs and summary.json
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - bash -n scripts/model-carte-refresh-scheduled scripts/model-carte-smoke passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 32 tests
+  - scripts/model-carte-smoke passed, including scheduled refresh dry-run and summary artifact checks
+  - scripts/model-carte source-refresh-schedule --pretty passed and emitted an install-free dry-run plan
+  - speculoos-loop validate --repo . --task pr-018-scheduled-source-refresh --json passed with only expected dirty-worktree/no-upstream warnings before commit
