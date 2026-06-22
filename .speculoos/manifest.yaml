@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-008-report-quality-sections
+canonical_task: pr-009-source-freshness-doctor
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/report-quality-sections
+  working_branch: feat/source-freshness-doctor
 status:
   phase: active-pr
   pret_a_coder: satisfied-local
@@ -18,7 +18,8 @@ status:
     - Source refresh/profile loading merged via PR #13.
     - Model alias expansion merged via PR #14.
     - Recommendation report benchmark evidence merged via PR #15.
-    - Report quality sections are being added for action-oriented review.
+    - Report quality sections merged via PR #16.
+    - Source freshness doctor is being added as a no-network pre-refresh audit.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev

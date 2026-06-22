@@ -235,6 +235,38 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertFalse(data["sources"][0]["written"])
         self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
 
+    def test_source_doctor_reports_freshness_without_fetching_or_secrets(self) -> None:
+        self.run_cli("init")
+        sources = self.root / "sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        (sources / "openrouter-models-20260620T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "openrouter-benchmarks-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        data = json.loads(
+            self.run_cli(
+                "source-doctor",
+                "--at",
+                "2026-06-22T05:00:00+00:00",
+                "--stale-after-days",
+                "1",
+                "--pretty",
+                env={
+                    "OPENROUTER_API_KEY": "fake-openrouter-key",
+                    "AA_API_KEY": "fake-aa-key",
+                    "HF_TOKEN": "fake-hf-token",
+                },
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertIn("openrouter-models", data["stale"])
+        self.assertIn("openrouter-benchmarks", data["fresh"])
+        self.assertIn("huggingface-official-benchmarks", data["missing_snapshot"])
+        self.assertIn("artificial-analysis-language-models", data["same_day_quota_guarded"])
+        encoded = json.dumps(data)
+        self.assertNotIn("fake-openrouter-key", encoded)
+        self.assertNotIn("fake-aa-key", encoded)
+        self.assertNotIn("fake-hf-token", encoded)
+
     def test_huggingface_source_fetch_dry_run_needs_no_key(self) -> None:
         data = json.loads(
             self.run_cli(

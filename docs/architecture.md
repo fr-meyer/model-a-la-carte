@@ -53,6 +53,8 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 
 `source-status` and `source-fetch --dry-run` report only env-var names, endpoints, docs URLs, request header names, and planned output paths. They never print token values. If a required key is missing, `source-fetch` reports `missing_key` with exit code 0 so automation can distinguish configuration gaps from command failures.
 
+`source-doctor` is a no-network freshness audit over `.model-carte/sources/`. It parses source snapshot timestamps from canonical filenames, reports fresh/stale/missing status, identifies missing-key blockers, and flags whether Artificial Analysis would be skipped by the same-day free-tier quota guard.
+
 `source-fetch` prints import follow-up commands where a source has a known local normalizer:
 
 - OpenRouter model catalog snapshots feed `pricing-import --source-type openrouter`.

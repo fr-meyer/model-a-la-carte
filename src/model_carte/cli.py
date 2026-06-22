@@ -802,6 +802,26 @@ def source_snapshot_date_from_name(adapter: SourceAdapter, path: Path) -> str | 
     return f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}"
 
 
+def source_snapshot_captured_at_from_name(adapter: SourceAdapter, path: Path) -> str | None:
+    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T(\d{{6}})Z\.json$", path.name)
+    if not match:
+        return None
+    date, time = match.groups()
+    return f"{date[0:4]}-{date[4:6]}-{date[6:8]}T{time[0:2]}:{time[2:4]}:{time[4:6]}+00:00"
+
+
+def parse_utc_timestamp(value: str | None) -> dt.datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
+    return parsed.astimezone(dt.timezone.utc)
+
+
 def latest_source_snapshot(root: Path, adapter: SourceAdapter) -> Path | None:
     source_dir = root / "sources"
     if not source_dir.exists():
@@ -2131,6 +2151,84 @@ def command_source_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_doctor(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    generated_at = args.at or now()
+    generated_dt = parse_utc_timestamp(generated_at) or dt.datetime.now(dt.timezone.utc)
+    stale_after_days = float(args.stale_after_days)
+    rows = []
+    for adapter in adapters:
+        status = source_status_item(adapter)
+        latest = latest_source_snapshot(root, adapter)
+        captured_at = source_snapshot_captured_at_from_name(adapter, latest) if latest else None
+        captured_dt = parse_utc_timestamp(captured_at)
+        mtime_at = None
+        mtime_dt = None
+        if latest and latest.exists():
+            mtime_dt = dt.datetime.fromtimestamp(latest.stat().st_mtime, tz=dt.timezone.utc)
+            mtime_at = mtime_dt.isoformat(timespec="seconds")
+        age_anchor = captured_dt or mtime_dt
+        age_days = None
+        if age_anchor:
+            age_days = round((generated_dt - age_anchor).total_seconds() / 86400, 3)
+        if latest is None:
+            freshness = "missing_snapshot"
+        elif age_days is None:
+            freshness = "unknown_age"
+        elif age_days < -0.001:
+            freshness = "future_snapshot"
+        elif age_days <= stale_after_days:
+            freshness = "fresh"
+        else:
+            freshness = "stale"
+        current_date = generated_dt.date().isoformat()
+        same_day_snapshot = has_source_snapshot_for_utc_date(root, adapter, current_date)
+        quota_guard = {
+            "same_day_snapshot": same_day_snapshot,
+            "would_skip_without_force": adapter.id == "artificial-analysis-language-models" and same_day_snapshot,
+        }
+        refresh_needed = freshness != "fresh"
+        blocked_by_key = refresh_needed and status["status"] == "missing_key"
+        row = {
+            "id": adapter.id,
+            "label": adapter.label,
+            "source_family": adapter.source_family,
+            "status": status["status"],
+            "freshness": freshness,
+            "refresh_recommended": refresh_needed and not blocked_by_key,
+            "blocked_by_missing_key": blocked_by_key,
+            "latest_snapshot": str(latest) if latest else None,
+            "latest_captured_at": captured_at,
+            "latest_mtime": mtime_at,
+            "age_days": age_days,
+            "stale_after_days": stale_after_days,
+            "required_env": status["required_env"],
+            "missing_required_env_names": status["missing_required_env_names"],
+            "import_supported": bool(adapter.pricing_source_type or adapter.id in BENCHMARK_SOURCE_TYPES),
+            "quota_guard": quota_guard,
+            "next_refresh_command": f"scripts/model-carte source-refresh --source {adapter.id} --pretty",
+        }
+        rows.append(row)
+    output = {
+        "secret_safe": True,
+        "generated_at": generated_at,
+        "stale_after_days": stale_after_days,
+        "sources": rows,
+        "fresh": [row["id"] for row in rows if row["freshness"] == "fresh"],
+        "stale": [row["id"] for row in rows if row["freshness"] == "stale"],
+        "missing_snapshot": [row["id"] for row in rows if row["freshness"] == "missing_snapshot"],
+        "blocked_by_missing_key": [row["id"] for row in rows if row["blocked_by_missing_key"]],
+        "refresh_recommended": [row["id"] for row in rows if row["refresh_recommended"]],
+        "same_day_quota_guarded": [row["id"] for row in rows if row["quota_guard"]["would_skip_without_force"]],
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_source_fetch(args: argparse.Namespace) -> int:
     root = Path(args.root)
     ensure_dirs(root)
@@ -2879,6 +2977,13 @@ def build_parser() -> argparse.ArgumentParser:
     source_status_p.add_argument("--source", choices=SOURCE_CHOICES, help="limit output to one source adapter")
     source_status_p.add_argument("--pretty", action="store_true")
     source_status_p.set_defaults(func=command_source_status)
+
+    source_doctor_p = sub.add_parser("source-doctor", help="inspect local source snapshot freshness without fetching")
+    source_doctor_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to inspect; repeatable")
+    source_doctor_p.add_argument("--at", help="ISO timestamp for freshness calculations; defaults to now")
+    source_doctor_p.add_argument("--stale-after-days", type=float, default=2.0)
+    source_doctor_p.add_argument("--pretty", action="store_true")
+    source_doctor_p.set_defaults(func=command_source_doctor)
 
     source_fetch_p = sub.add_parser("source-fetch", help="fetch a raw source snapshot when its required key is available")
     source_fetch_p.add_argument("--source", required=True, choices=SOURCE_CHOICES)
