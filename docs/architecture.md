@@ -59,6 +59,8 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 
 `source-doctor` is a no-network freshness audit over `.model-carte/sources/`. It parses source snapshot timestamps from canonical filenames, reports fresh/stale/missing status, identifies missing-key blockers, and flags whether Artificial Analysis would be skipped by the same-day free-tier quota guard.
 
+`source-prune` is a local retention helper for ignored raw source snapshots. It reports prune candidates by source and keeps deletion opt-in through `--apply`; the daily refresh helper leaves pruning in dry-run mode unless `--apply-prune` is explicitly passed.
+
 `source-fetch` prints import follow-up commands where a source has a known local normalizer:
 
 - OpenRouter model catalog snapshots feed `pricing-import --source-type openrouter`.

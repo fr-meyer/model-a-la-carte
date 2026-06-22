@@ -1,0 +1,25 @@
+id: pr-012-refresh-automation-retention
+title: Refresh automation and retention
+status: in-progress
+scope:
+  - add source-prune for local source snapshot retention
+  - keep retention deletion dry-run unless --apply is passed
+  - add scripts/model-carte-refresh-daily to run source-doctor, source-refresh, and retention
+  - document retention and daily refresh usage
+out_of_scope:
+  - installing cron jobs
+  - deleting snapshots by default
+  - changing source-refresh import behavior
+  - storing raw source snapshots in Git
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - source-prune reports prune candidates without deleting by default
+  - source-prune --apply deletes only selected old local snapshots
+  - daily refresh helper keeps prune deletion opt-in
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 25 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-012-refresh-automation-retention --json passed with only expected dirty-worktree warning before commit

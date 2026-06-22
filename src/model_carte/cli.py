@@ -871,6 +871,13 @@ def latest_source_snapshot(root: Path, adapter: SourceAdapter) -> Path | None:
     return matches[-1]
 
 
+def source_snapshots(root: Path, adapter: SourceAdapter) -> list[Path]:
+    source_dir = root / "sources"
+    if not source_dir.exists():
+        return []
+    return sorted(source_dir.glob(f"{adapter.id}-*.json"))
+
+
 def has_source_snapshot_for_utc_date(root: Path, adapter: SourceAdapter, date_yyyy_mm_dd: str) -> bool:
     source_dir = root / "sources"
     if not source_dir.exists():
@@ -2317,6 +2324,48 @@ def command_source_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_source_prune(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if args.source:
+        adapters = [resolve_source_adapter(source) for source in args.source]
+    else:
+        adapters = [SOURCE_ADAPTERS[source_id] for source_id in sorted(SOURCE_ADAPTERS)]
+    keep = max(0, int(args.keep_per_source))
+    apply_changes = bool(args.apply)
+    rows = []
+    removed: list[str] = []
+    for adapter in adapters:
+        snapshots = source_snapshots(root, adapter)
+        keepers = snapshots[-keep:] if keep else []
+        candidates = snapshots[: max(0, len(snapshots) - keep)] if keep else snapshots
+        item = {
+            "source": adapter.id,
+            "total": len(snapshots),
+            "keep_per_source": keep,
+            "kept": [str(path) for path in keepers],
+            "prune_candidates": [str(path) for path in candidates],
+            "removed": [],
+        }
+        if apply_changes:
+            for path in candidates:
+                if path.exists():
+                    path.unlink()
+                    removed.append(str(path))
+                    item["removed"].append(str(path))
+        rows.append(item)
+    output = {
+        "secret_safe": True,
+        "dry_run": not apply_changes,
+        "applied": apply_changes,
+        "keep_per_source": keep,
+        "sources": rows,
+        "prune_candidates": [path for row in rows for path in row["prune_candidates"]],
+        "removed": removed,
+    }
+    print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
 def command_source_fetch(args: argparse.Namespace) -> int:
     root = Path(args.root)
     ensure_dirs(root)
@@ -3197,6 +3246,13 @@ def build_parser() -> argparse.ArgumentParser:
     source_doctor_p.add_argument("--stale-after-days", type=float, default=2.0)
     source_doctor_p.add_argument("--pretty", action="store_true")
     source_doctor_p.set_defaults(func=command_source_doctor)
+
+    source_prune_p = sub.add_parser("source-prune", help="prune old local source snapshots; dry-run unless --apply is passed")
+    source_prune_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to prune; repeatable")
+    source_prune_p.add_argument("--keep-per-source", type=int, default=7)
+    source_prune_p.add_argument("--apply", action="store_true", help="delete prune candidates; default is dry-run")
+    source_prune_p.add_argument("--pretty", action="store_true")
+    source_prune_p.set_defaults(func=command_source_prune)
 
     source_fetch_p = sub.add_parser("source-fetch", help="fetch a raw source snapshot when its required key is available")
     source_fetch_p.add_argument("--source", required=True, choices=SOURCE_CHOICES)
