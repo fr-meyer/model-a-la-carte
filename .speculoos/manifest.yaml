@@ -1,18 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-019-external-layer-adrs
+canonical_task: pr-020-vibe-sidecar-repair-status
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/external-layer-adrs
+  working_branch: chore/vibe-sidecar-repair-status
 status:
   phase: implementation
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-019 external-layer ADRs are active on a feature branch.
+    - PR-020 records Vibe sidecar repair status and remaining auth-gated write limitation.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -62,8 +62,8 @@ surfaces:
     status: pending-publication
     base_branch: dev
   vibe_kanban:
-    enabled: planned
-    status: blocked-on-sidecar-fix
+    enabled: true
+    status: service-healthy-write-auth-pending
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:
