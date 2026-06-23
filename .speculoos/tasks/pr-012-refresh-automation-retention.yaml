@@ -22,6 +22,6 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 25 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-012-refresh-automation-retention --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-012-refresh-automation-retention --json passed with only expected dirty-worktree warning before commit
   - GitHub PR #20 merged into dev at 850dc636af998e1e78cfe424b089b7b8c2e3f65b and the remote feature branch was deleted
   - GitHub Project #2 item for PR #20 was moved to Done

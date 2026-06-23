@@ -35,10 +35,10 @@ included_pull_requests:
     title: "docs: add external layer ADRs"
     merge_commit: 77b2bcf3c015f07e3a426b775e0755c330555a70
   - number: 31
-    title: "chore: record Vibe sidecar repair status"
+    title: "chore: record local cockpit sidecar repair status"
     merge_commit: 29b35d411c7e7ae083fbc109d23ca150e6e0a2de
   - number: 32
-    title: "docs: record Vibe local self-hosted strategy"
+    title: "docs: record local cockpit local self-hosted strategy"
     merge_commit: 44fb45ef9f75c98e7c86be4f0b070982f19b6d38
   - number: 33
     title: "release: prepare v0.2.0"
@@ -52,7 +52,7 @@ validation:
       result: 32 tests
     - command: scripts/model-carte-smoke
       status: passed
-    - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-022-release-v0.2.0 --json
+    - command: speculoos validate --repo . --task pr-022-release-v0.2.0 --json
       status: passed
   github_actions:
     - run_id: 27953909426
@@ -75,10 +75,10 @@ publication:
 operations:
   weekly_source_refresh:
     status: enabled
-    cron_job_id: 7ffddb0a-1837-4ce8-bb78-d08375223753
+    cron_job_id: redacted-local-schedule
     schedule: "17 12 * * 1"
     timezone: Asia/Seoul
-    verification_run_id: "manual:7ffddb0a-1837-4ce8-bb78-d08375223753:1782133157321:1"
+    verification_run_id: redacted-local-run
     verification_status: ok
     verification_summary:
       - source-doctor exit code 0
@@ -87,5 +87,5 @@ operations:
       - fetched huggingface-official-benchmarks, openrouter-benchmarks, and openrouter-models
       - skipped artificial-analysis-language-models because same-day free-tier snapshot already existed
 notes:
-  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and Vibe local self-hosted status.
+  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and local cockpit local self-hosted status.
   - Published through the dev-to-main release PR, annotated SemVer tag, and GitHub Release flow on 2026-06-22.

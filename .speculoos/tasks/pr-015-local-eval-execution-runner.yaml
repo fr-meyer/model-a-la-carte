@@ -11,7 +11,7 @@ out_of_scope:
   - calling live model providers
   - automatic routing changes
   - paid benchmark/API calls
-  - committing real private eval cases or model outputs
+  - committing real unsanitized eval cases or model outputs
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passes

@@ -9,7 +9,7 @@ Use this checklist before promoting `dev` to `main` and publishing a release.
 - CI passes on the release pull request.
 - `pyproject.toml` has the intended release version.
 - `LICENSE` and package license metadata match.
-- No provider secrets, private OpenClaw memory, raw private model outputs, or local environment paths are committed.
+- No provider secrets, private corpora, raw model outputs, or local environment paths are committed.
 - `.speculoos/releases/<tag>.yaml` records release evidence when a release tag is planned.
 
 ## Local Validation
@@ -22,7 +22,7 @@ python3 -m unittest discover -s tests -v
 scripts/model-carte-smoke
 ```
 
-Run the Speculoos validator when the OpenClaw workspace helper is available:
+Run the Speculoos validator when the workspace helper is available:
 
 ```bash
 scripts/speculoos-loop validate --repo <repo> --task <task-id> --json

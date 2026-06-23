@@ -8,14 +8,14 @@ Date: 2026-06-22
 
 Route metadata and local evals connect model recommendations to execution surfaces. The project tracks direct provider routes, OpenRouter routes, LiteLLM aliases, self-host candidates, and benchmark-only placeholders.
 
-Actual execution may happen through OpenClaw, LiteLLM, provider SDKs, or local evaluators. Those layers can hold credentials, private prompts, live routing defaults, and model outputs.
+Actual execution may happen through runtime, LiteLLM, provider SDKs, or local evaluators. Those layers can hold credentials, non-committed prompts, live routing defaults, and model outputs.
 
 ## Decision
 
 Route and eval integration stays external to ranking and routing defaults:
 
-- `route-health` reports route readiness, LiteLLM aliases, OpenClaw model refs, SecretRef hints, and action groups.
-- LiteLLM/OpenClaw route wiring is diagnostic evidence and is not used as fit-score input.
+- `route-health` reports route readiness, LiteLLM aliases, runtime model refs, SecretRef hints, and action groups.
+- LiteLLM/runtime route wiring is diagnostic evidence and is not used as fit-score input.
 - `recommend` may show route readiness, but it does not change live routing.
 - `eval-plan` writes synthetic templates only.
 - `eval-run` executes a caller-provided local command against sanitized JSONL cases and filters key-like environment variables by default.

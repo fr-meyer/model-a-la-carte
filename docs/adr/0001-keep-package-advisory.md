@@ -6,9 +6,9 @@ Date: 2026-06-22
 
 ## Context
 
-Model a la Carte is a local workbench for choosing models by task. It sits near several external layers: OpenClaw runtime configuration, LiteLLM routes, GitHub/Speculoos project state, Vibe status UI, host deployment helpers, and schedulers.
+Model a la Carte is a local workbench for choosing models by task. It sits near several external layers: runtime configuration, LiteLLM routes, GitHub/Speculoos project state, local cockpit status UI, host deployment helpers, and schedulers.
 
-Those layers are useful operational surfaces, but they also carry private state, credentials, live routing defaults, and host-specific behavior.
+Those layers are useful operational surfaces, but they also carry local state, credentials, live routing defaults, and host-specific behavior.
 
 ## Decision
 
@@ -21,12 +21,12 @@ The package remains advisory by default. It can:
 
 It must not, by default:
 
-- change live OpenClaw model defaults;
-- write LiteLLM or OpenClaw runtime configuration;
+- change live runtime model defaults;
+- write LiteLLM or runtime configuration;
 - install cron/systemd timers;
 - restart or deploy host services;
-- mutate Vibe/GitHub surfaces except through explicit project workflow actions;
-- commit private memory, provider credentials, or raw private model outputs.
+- mutate local cockpit/GitHub surfaces except through explicit project workflow actions;
+- commit non-committed corpora, provider credentials, or raw model outputs.
 
 External-layer mutations require a separate, explicit action and must stay outside normal recommendation, report, smoke, eval, and refresh commands.
 

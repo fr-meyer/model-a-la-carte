@@ -32,7 +32,7 @@ validation:
       status: passed
     - command: scripts/model-carte-smoke
       status: passed
-    - command: scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-002-release-readiness --json
+    - command: speculoos validate --repo . --task pr-002-release-readiness --json
       status: passed
   github_actions:
     - run_id: 27923949537

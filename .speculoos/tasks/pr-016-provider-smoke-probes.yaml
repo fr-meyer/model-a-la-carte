@@ -5,7 +5,7 @@ scope:
   - add a provider-smoke CLI command for source/provider endpoint readiness checks
   - keep provider-smoke dry-run/no-network by default
   - allow explicit --live metadata endpoint probes without writing source payloads
-  - load the OpenClaw model-carte private profile without printing credential values
+  - load the local model-carte credential profile without printing credential values
   - include provider-smoke in no-key smoke coverage and documentation
 out_of_scope:
   - model inference calls

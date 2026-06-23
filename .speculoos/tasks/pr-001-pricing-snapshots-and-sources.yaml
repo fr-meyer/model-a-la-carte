@@ -21,5 +21,5 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - python3 -m unittest discover -s tests -v passed: 10 tests
   - scripts/model-carte init/doctor/recommend/report smoke passed
-  - scripts/speculoos-loop validate passed with private-data scan
+  - scripts/speculoos-loop validate passed with red-list scan
   - GitHub PR #3 merged into dev and the remote feature branch was deleted

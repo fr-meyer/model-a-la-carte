@@ -12,11 +12,11 @@ Ready for the next feature task after PR-014:
 - future OpenRouter, Artificial Analysis, and Hugging Face source snapshots now only need the relevant env keys added before running `source-fetch`;
 - repo-local release metadata records `v0.1.0` and `v0.1.1` as published;
 - GitHub Project is active and linked through the constrained Mergeguez lane;
-- Vibe remains a planned cockpit/status surface, not a blocker for local package bootstrap.
+- local cockpit remains a planned cockpit/status surface, not a blocker for local package bootstrap.
 
 ## Guardrails
 
 - Advisory-only until explicitly approved for live routing.
 - No provider secret values in repo files, test output, logs, or docs.
-- No raw private model outputs or OpenClaw memory dumps in the package repo.
+- No raw model outputs or runtime state dumps in the package repo.
 - External GitHub writes and host Docker changes require explicit approval.

@@ -55,7 +55,7 @@ validation:
       result: 25 tests
     - command: scripts/model-carte-smoke
       status: passed
-    - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-013-release-v0.1.1 --json
+    - command: speculoos validate --repo . --task pr-013-release-v0.1.1 --json
       status: passed
   github_actions:
     - run_id: 27935152596

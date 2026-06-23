@@ -2,7 +2,7 @@
 
 Model a la Carte is a local, self-managed workbench for choosing models by task using price, quality priors, route readiness, and local evaluation evidence.
 
-The current package is an advisory CLI. It does not change live OpenClaw defaults, does not route production traffic, and does not require provider API keys for its baseline registry/report workflow.
+The current package is an advisory CLI. It does not change live runtime defaults, does not route production traffic, and does not require provider API keys for its baseline registry/report workflow.
 
 ## Quick Start
 
@@ -13,6 +13,7 @@ scripts/model-carte doctor --pretty
 scripts/model-carte route-health --pretty
 scripts/model-carte recommend --pretty
 scripts/model-carte recommend --task coding-v1 --pretty
+scripts/model-carte recommend --task embeddings-retrieval-v1 --pretty
 scripts/model-carte report paper-classification-v1
 ```
 
@@ -22,7 +23,7 @@ Run the no-key smoke check:
 scripts/model-carte-smoke
 ```
 
-Runtime artifacts are written to `.model-carte/` by default and are ignored by Git. Private OpenClaw memory, raw model outputs, and provider secrets do not belong in this repository.
+Runtime artifacts are written to `.model-carte/` by default and are ignored by Git. Private corpora, raw model outputs, and provider secrets do not belong in this repository.
 
 Import dated pricing snapshots from structured source files:
 
@@ -73,9 +74,9 @@ When a required key is absent, `source-fetch` returns a secret-safe `missing_key
 
 Use `provider-smoke` before source refreshes or live eval work to check endpoint/key readiness without writing snapshots. By default it is a no-network readiness probe. Add `--live` to perform metadata endpoint probes; the command reports row counts and rate-limit headers but does not store response payloads.
 
-Use `route-health` before live eval work to inspect model route readiness and LiteLLM/OpenClaw alias wiring. It reports runnable groups, missing-key groups, route-discovery gaps, and action hints without printing credential values. LiteLLM alias presence is diagnostic only and is not used as recommendation fit-score input.
+Use `route-health` before live eval work to inspect model route readiness and LiteLLM/runtime alias wiring. It reports runnable groups, missing-key groups, route-discovery gaps, and action hints without printing credential values. LiteLLM alias presence is diagnostic only and is not used as recommendation fit-score input.
 
-For regular local refreshes, `source-refresh --all` loads the OpenClaw private `model-carte` profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
+For regular local refreshes, `source-refresh --all` loads the local `model-carte` credential profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
 
 Use `source-doctor` before refreshing to inspect local snapshot freshness without making network requests. It reports latest snapshot paths, parsed capture age, stale/missing sources, missing-key blockers, and the Artificial Analysis same-day quota guard.
 
@@ -137,6 +138,8 @@ scripts/model-carte task-profiles --profile tool-use-v1 --pretty
 
 Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
 
+The seeded embeddings/retrieval shortlist covers the current current embedding baseline and the candidates the evaluation should compare before changing runtime retrieval defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the current runtime does not have dedicated local embedding compute for that path.
+
 ## Current Scope
 
 - Seed a benchmark-informed model registry.
@@ -149,6 +152,7 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, and adjudication.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
+- Seed embedding/retrieval candidates across Gemini, Mistral/Codestral, OpenAI, Voyage, Qwen/DashScope, Cohere, and Jina for sandbox memory retrieval evals.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
 - Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
@@ -156,14 +160,14 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.
 - Run secret-safe provider smoke probes without writing snapshots or printing key values.
 - Inspect local source snapshot freshness without fetching or printing key values.
-- Refresh all configured sources from the OpenClaw private `model-carte` profile with same-day Artificial Analysis quota protection.
+- Refresh all configured sources from the local `model-carte` credential profile with same-day Artificial Analysis quota protection.
 - Plan and run scheduler-safe source refreshes with lock and per-run artifacts, while leaving scheduler installation external.
 - Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
 - Execute local eval commands against sanitized JSONL cases without provider calls from the runner.
 - Override advisory score profile, weights, and price constraints per recommendation run.
 
-Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or private env-file paths.
+Route metadata may contain route names, alias names, env-var names, SecretRef/profile hints, pricing-source URLs, and promo dates. It must not contain API-key values or local env-file paths.
 
 ## Project Workflow
 
@@ -179,4 +183,4 @@ Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE
 
 - Automatic routing.
 - Paid benchmark/API calls.
-- Vibe/GitHub writes without explicit approval.
+- local cockpit/GitHub writes without explicit approval.

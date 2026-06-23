@@ -22,7 +22,7 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - python3 -m unittest discover -s tests -v passed: 10 tests
   - scripts/model-carte-smoke passed without provider keys
-  - scripts/speculoos-loop validate passed with private-data scan
+  - scripts/speculoos-loop validate passed with red-list scan
   - GitHub Actions CI run 27908953005 passed for PR #5
   - GitHub Actions CI run 27909132864 passed for dev after merge
   - GitHub PR #5 merged into dev at d40a03e4d0477ac38c47dea9a0dd4664ebf0d899 and the remote feature branch was deleted

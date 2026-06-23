@@ -8,7 +8,7 @@ Date: 2026-06-22
 
 The package can fetch source metadata from OpenRouter, Artificial Analysis, and Hugging Face. It can also normalize local source snapshots into pricing and benchmark evidence.
 
-Source APIs change over time, and some source access depends on private credentials or quota limits. Raw provider payloads are useful evidence but are not always safe or stable enough for Git.
+Source APIs change over time, and some source access depends on local credentials or quota limits. Raw provider payloads are useful evidence but are not always safe or stable enough for Git.
 
 ## Decision
 

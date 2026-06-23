@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Nothing yet.
+- Seed the full embedding/retrieval evaluation shortlist: Gemini
+  Embedding 001, Mistral Embed, Codestral Embed, OpenAI
+  text-embedding-3-small/large, Voyage 4 Lite / 4 / 4 Large, Qwen
+  text-embedding-v4, Cohere Embed v4, and Jina Embeddings v4.
+  Local/self-hosted embeddings stay out of scope because the runtime server
+  does not have spare compute.
 
 ## v0.2.0 - Planned
 
@@ -19,12 +24,12 @@
 - Add secret-safe `provider-smoke` probes for provider metadata endpoint
   readiness and optional live checks.
 - Add `route-health` diagnostics for provider routes, LiteLLM aliases,
-  OpenClaw model refs, and SecretRef readiness without changing live routing.
+  runtime model refs, and SecretRef readiness without changing live routing.
 - Add `source-refresh-schedule` and `scripts/model-carte-refresh-scheduled`
   for scheduler-safe dry runs and guarded live source refreshes.
 - Add ADRs for the package advisory boundary, source refresh evidence boundary,
   and route/eval external boundary.
-- Record the repaired Vibe sidecar status and the local self-hosted Vibe
+- Record the repaired local cockpit sidecar status and the local self-hosted local cockpit
   strategy used by the Speculoos cockpit.
 
 Release validation:
@@ -42,7 +47,7 @@ Highlights:
 
 - Key-ready source adapters for OpenRouter, Artificial Analysis, and Hugging
   Face public benchmark discovery.
-- Source refresh orchestration with OpenClaw private profile loading and
+- Source refresh orchestration with local credential profile loading and
   same-day Artificial Analysis quota protection.
 - Normalized benchmark imports for OpenRouter benchmark aggregates and
   Artificial Analysis language model snapshots.

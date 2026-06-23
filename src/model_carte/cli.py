@@ -200,7 +200,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 96,
         "capabilities": ["long_context", "structured_json", "low_cost"],
         "credential_env": ["DEEPSEEK_API_KEY"],
-        "notes": "Very attractive price/performance; direct key missing.",
+        "notes": "Very attractive price/performance; requires a direct provider key.",
     },
     {
         "id": "minimax-m3",
@@ -217,7 +217,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 94,
         "capabilities": ["long_context", "structured_json", "low_cost"],
         "credential_env": ["MINIMAX_API_KEY"],
-        "notes": "Cheap challenger with good broad benchmark signal; direct key missing.",
+        "notes": "Cheap challenger with good broad benchmark signal; requires a direct provider key.",
     },
     {
         "id": "mistral-medium-3-5",
@@ -302,7 +302,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 45,
         "capabilities": ["long_context", "structured_json", "judge", "document_reasoning"],
         "credential_env": ["ANTHROPIC_API_KEY"],
-        "notes": "Premium adjudicator candidate; direct Anthropic key missing.",
+        "notes": "Premium adjudicator candidate; requires a direct Anthropic API key.",
     },
     {
         "id": "gpt-5-5-high",
@@ -319,7 +319,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 40,
         "capabilities": ["long_context", "structured_json", "judge", "document_reasoning"],
         "credential_env": ["OPENAI_API_KEY"],
-        "notes": "Premium OpenAI adjudicator candidate; direct OpenAI API key missing. OpenClaw OAuth is not the same as an API key for this harness.",
+        "notes": "Premium OpenAI adjudicator candidate; requires a direct OpenAI API key. Interactive account auth is not the same as an API key for this harness.",
     },
     {
         "id": "claude-sonnet-4-6-max",
@@ -336,7 +336,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 60,
         "capabilities": ["long_context", "structured_json", "document_reasoning"],
         "credential_env": ["ANTHROPIC_API_KEY"],
-        "notes": "Balanced Anthropic candidate; direct key missing.",
+        "notes": "Balanced Anthropic candidate; requires a direct provider key.",
     },
     {
         "id": "deepseek-v4-flash-max",
@@ -353,7 +353,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 100,
         "capabilities": ["long_context", "structured_json", "cheap_extraction", "low_cost"],
         "credential_env": ["DEEPSEEK_API_KEY"],
-        "notes": "Cheap extractor candidate; direct key missing.",
+        "notes": "Cheap extractor candidate; requires a direct provider key.",
     },
     {
         "id": "qwen3-7-plus",
@@ -387,7 +387,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 84,
         "capabilities": ["structured_json", "cheap_extraction", "fast"],
         "credential_env": ["OPENAI_API_KEY"],
-        "notes": "OpenAI cheap extractor baseline; direct key missing.",
+        "notes": "OpenAI cheap extractor baseline; requires a direct provider key.",
     },
     {
         "id": "gemini-3-1-flash-lite",
@@ -404,7 +404,194 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 95,
         "capabilities": ["long_context", "structured_json", "cheap_extraction", "fast"],
         "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-        "notes": "Cheap Gemini baseline; the live OpenClaw resolver previously had issues with this alias, so provider route must be verified.",
+        "notes": "Cheap Gemini baseline; the live runtime resolver previously had issues with this alias, so provider route must be verified.",
+    },
+    {
+        "id": "gemini-embedding-001",
+        "canonical_name": "Gemini Embedding 001",
+        "provider": "google",
+        "route": "google/gemini-embedding-001",
+        "role": "embedding_retriever",
+        "status": "available_if_key",
+        "context_tokens": 2_048,
+        "input_price_per_million": 0.15,
+        "output_price_per_million": 0.0,
+        "quality_prior": 82,
+        "speed_prior": 78,
+        "cost_prior": 78,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost"],
+        "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        "notes": "Current current embedding baseline through the local LiteLLM alias; compare before changing runtime retrieval defaults.",
+    },
+    {
+        "id": "mistral-embed",
+        "canonical_name": "Mistral Embed",
+        "provider": "mistral",
+        "route": "mistral/mistral-embed",
+        "role": "embedding_retriever",
+        "status": "available_if_key",
+        "context_tokens": 8_192,
+        "input_price_per_million": 0.10,
+        "output_price_per_million": 0.0,
+        "quality_prior": 76,
+        "speed_prior": 76,
+        "cost_prior": 84,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost"],
+        "credential_env": ["MISTRAL_API_KEY"],
+        "notes": "First alternative to the Gemini memory baseline because a Mistral credentials can be wired separately.",
+    },
+    {
+        "id": "codestral-embed-2505",
+        "canonical_name": "Codestral Embed 2505",
+        "provider": "mistral",
+        "route": "mistral/codestral-embed-2505",
+        "role": "embedding_retriever",
+        "status": "available_if_key",
+        "context_tokens": 8_192,
+        "input_price_per_million": 0.15,
+        "output_price_per_million": 0.0,
+        "quality_prior": 80,
+        "speed_prior": 72,
+        "cost_prior": 78,
+        "capabilities": ["embeddings", "retrieval", "code_retrieval", "low_cost"],
+        "credential_env": ["MISTRAL_API_KEY"],
+        "notes": "Code-memory specialist candidate; evaluate separately from natural-language memory retrieval.",
+    },
+    {
+        "id": "text-embedding-3-small",
+        "canonical_name": "OpenAI text-embedding-3-small",
+        "provider": "openai",
+        "route": "openai/text-embedding-3-small",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 8_191,
+        "input_price_per_million": 0.02,
+        "output_price_per_million": 0.0,
+        "quality_prior": 78,
+        "speed_prior": 82,
+        "cost_prior": 98,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost"],
+        "credential_env": ["OPENAI_API_KEY"],
+        "notes": "Very cheap OpenAI embedding baseline; requires a direct OpenAI API key.",
+    },
+    {
+        "id": "text-embedding-3-large",
+        "canonical_name": "OpenAI text-embedding-3-large",
+        "provider": "openai",
+        "route": "openai/text-embedding-3-large",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 8_191,
+        "input_price_per_million": 0.13,
+        "output_price_per_million": 0.0,
+        "quality_prior": 86,
+        "speed_prior": 70,
+        "cost_prior": 80,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "high_quality"],
+        "credential_env": ["OPENAI_API_KEY"],
+        "notes": "Premium OpenAI embedding candidate for quality-sensitive retrieval; requires a direct OpenAI API key.",
+    },
+    {
+        "id": "voyage-4-lite",
+        "canonical_name": "Voyage 4 Lite",
+        "provider": "voyage",
+        "route": "voyage/voyage-4-lite",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 32_000,
+        "input_price_per_million": 0.02,
+        "output_price_per_million": 0.0,
+        "quality_prior": 80,
+        "speed_prior": 84,
+        "cost_prior": 98,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost"],
+        "credential_env": ["VOYAGE_API_KEY"],
+        "notes": "Lowest-cost Voyage 4 candidate; useful to test whether Voyage quality holds at the cheap tier.",
+    },
+    {
+        "id": "voyage-4",
+        "canonical_name": "Voyage 4",
+        "provider": "voyage",
+        "route": "voyage/voyage-4",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 32_000,
+        "input_price_per_million": 0.06,
+        "output_price_per_million": 0.0,
+        "quality_prior": 86,
+        "speed_prior": 78,
+        "cost_prior": 90,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost", "high_quality"],
+        "credential_env": ["VOYAGE_API_KEY"],
+        "notes": "Balanced Voyage 4 candidate for RAG retrieval.",
+    },
+    {
+        "id": "voyage-4-large",
+        "canonical_name": "Voyage 4 Large",
+        "provider": "voyage",
+        "route": "voyage/voyage-4-large",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 32_000,
+        "input_price_per_million": 0.12,
+        "output_price_per_million": 0.0,
+        "quality_prior": 90,
+        "speed_prior": 68,
+        "cost_prior": 82,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "high_quality"],
+        "credential_env": ["VOYAGE_API_KEY"],
+        "notes": "Best-quality Voyage 4 candidate; use as a retrieval-quality ceiling before considering reranking.",
+    },
+    {
+        "id": "qwen-text-embedding-v4",
+        "canonical_name": "Qwen text-embedding-v4",
+        "provider": "dashscope",
+        "route": "dashscope/text-embedding-v4",
+        "role": "embedding_retriever",
+        "status": "available_if_key",
+        "context_tokens": 8_192,
+        "input_price_per_million": 0.07,
+        "output_price_per_million": 0.0,
+        "quality_prior": 84,
+        "speed_prior": 76,
+        "cost_prior": 88,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "code_retrieval", "low_cost"],
+        "credential_env": ["DASHSCOPE_API_KEY", "QWEN_API_KEY"],
+        "notes": "Qwen/DashScope embedding candidate; OpenAI-compatible endpoint should make LiteLLM wiring feasible.",
+    },
+    {
+        "id": "cohere-embed-v4",
+        "canonical_name": "Cohere Embed v4",
+        "provider": "cohere",
+        "route": "cohere/embed-v4.0",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 128_000,
+        "input_price_per_million": 0.12,
+        "output_price_per_million": 0.0,
+        "quality_prior": 84,
+        "speed_prior": 74,
+        "cost_prior": 82,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "multimodal", "high_quality"],
+        "credential_env": ["COHERE_API_KEY"],
+        "notes": "Second-wave enterprise retrieval candidate; especially interesting if paired later with Cohere rerank.",
+    },
+    {
+        "id": "jina-embeddings-v4",
+        "canonical_name": "Jina Embeddings v4",
+        "provider": "jina",
+        "route": "jina/jina-embeddings-v4",
+        "role": "embedding_retriever",
+        "status": "needs_key",
+        "context_tokens": 32_768,
+        "input_price_per_million": 0.05,
+        "output_price_per_million": 0.0,
+        "quality_prior": 82,
+        "speed_prior": 68,
+        "cost_prior": 92,
+        "capabilities": ["embeddings", "retrieval", "multilingual", "multimodal", "code_retrieval", "visual_document_retrieval", "low_cost"],
+        "credential_env": ["JINA_API_KEY"],
+        "notes": "Optional multimodal/document-retrieval candidate; seeded price is advisory and should be refreshed from the Jina dashboard before production use.",
     },
 ]
 
@@ -427,7 +614,7 @@ DEFAULT_TASK: dict[str, Any] = {
     "constraints": {
         "max_input_price_per_million": 5.0,
         "max_output_price_per_million": 5.0,
-        "private_data_allowed_providers": ["google", "dashscope", "openai", "anthropic", "zai", "deepseek", "minimax"],
+        "local_case_allowed_providers": ["google", "dashscope", "openai", "anthropic", "zai", "deepseek", "minimax"],
         "advisory_only": True,
     },
     "benchmark_selectors": [
@@ -537,7 +724,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
             {"id": "bfcl", "benchmark": "Berkeley Function Calling Leaderboard", "metrics": ["function_call_accuracy"], "use": "function-calling prior"},
             {"id": "tau-bench", "benchmark": "Tau-Bench", "metrics": ["task_success"], "use": "agentic workflow prior"},
             {"id": "aa-agentic", "benchmark": "Artificial Analysis agentic index", "metrics": ["artificial_analysis_agentic_index"], "use": "broad agentic prior"},
-            {"id": "local-tool-smoke", "benchmark": "local eval", "metrics": ["tool_plan_validity", "tool_error_recovery"], "use": "highest-weight evidence for OpenClaw workflows"},
+            {"id": "local-tool-smoke", "benchmark": "local eval", "metrics": ["tool_plan_validity", "tool_error_recovery"], "use": "highest-weight evidence for runtime workflows"},
         ],
     ),
     "ocr-docs-v1": task_spec(
@@ -637,7 +824,7 @@ DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
             "labels": ["ai_workflow", "literature_screening"],
             "rationale": "The fixture is intentionally relevant to paper-classification workflow evaluation.",
         },
-        "metadata": {"synthetic": True, "private_data": False},
+        "metadata": {"synthetic": True, "non_committed_data": False},
     },
     {
         "id": "paper-classification-synthetic-002",
@@ -651,7 +838,7 @@ DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
             "labels": ["off_topic"],
             "rationale": "The fixture is intentionally unrelated to research-paper classification.",
         },
-        "metadata": {"synthetic": True, "private_data": False},
+        "metadata": {"synthetic": True, "non_committed_data": False},
     },
 ]
 
@@ -762,6 +949,21 @@ PROFILE_ENV_FIELDS = {
     "HF_TOKEN": "hf_token",
 }
 MODEL_ALIAS_SEEDS = {
+    "codestral-embed-2505": [
+        "codestral-embed",
+        "codestral-embed-2505",
+        "mistral/codestral-embed",
+        "mistral/codestral-embed-2505",
+        "mistralai/codestral-embed",
+        "mistralai/codestral-embed-2505",
+    ],
+    "cohere-embed-v4": [
+        "cohere/embed-v4",
+        "cohere/embed-v4.0",
+        "cohere/embed-v4-0",
+        "embed-v4",
+        "embed-v4.0",
+    ],
     "claude-opus-4-8-max": [
         "anthropic/claude-4.8-opus",
         "anthropic/claude-4-8-opus",
@@ -776,6 +978,11 @@ MODEL_ALIAS_SEEDS = {
     ],
     "deepseek-v4-flash-max": ["deepseek/deepseek-v4-flash"],
     "deepseek-v4-pro-max": ["deepseek/deepseek-v4-pro"],
+    "gemini-embedding-001": [
+        "google/gemini-embedding-001",
+        "gemini/gemini-embedding-001",
+        "gemini-embedding-001",
+    ],
     "gemini-3-5-flash": [
         "google/gemini-3.5-flash",
         "google/gemini-3-5-flash",
@@ -783,15 +990,39 @@ MODEL_ALIAS_SEEDS = {
     ],
     "glm-5-2-max": ["z-ai/glm-5-2", "zai/glm-5-2", "glm-5-2"],
     "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5-5"],
+    "jina-embeddings-v4": [
+        "jina/jina-embeddings-v4",
+        "jinaai/jina-embeddings-v4",
+        "jina-embeddings-v4",
+    ],
     "kimi-k2-6": ["moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2-6"],
     "minimax-m3": ["minimax/minimax-m3"],
+    "mistral-embed": [
+        "mistral/mistral-embed",
+        "mistral/mistral-embed-2312",
+        "mistralai/mistral-embed",
+        "mistralai/mistral-embed-2312",
+        "mistral-embed",
+    ],
     "mistral-medium-3-5": [
         "mistralai/mistral-medium-3.5",
         "mistralai/mistral-medium-3-5",
         "mistral-medium-3-5",
     ],
+    "qwen-text-embedding-v4": [
+        "dashscope/text-embedding-v4",
+        "qwen/text-embedding-v4",
+        "qwen/qwen-text-embedding-v4",
+        "qwen-text-embedding-v4",
+        "text-embedding-v4",
+    ],
     "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
     "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
+    "text-embedding-3-large": ["openai/text-embedding-3-large", "text-embedding-3-large"],
+    "text-embedding-3-small": ["openai/text-embedding-3-small", "text-embedding-3-small"],
+    "voyage-4": ["voyage/voyage-4", "voyage-4"],
+    "voyage-4-large": ["voyage/voyage-4-large", "voyage-4-large"],
+    "voyage-4-lite": ["voyage/voyage-4-lite", "voyage-4-lite"],
 }
 
 
@@ -1240,7 +1471,19 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
                 "alias": "gemini-flash",
                 "status": "configured",
                 "preferred": True,
-                "notes": "Operational OpenClaw Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+                "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+            },
+        )
+    elif model_id == "gemini-embedding-001":
+        routes.insert(
+            0,
+            {
+                "layer": "local_litellm_alias",
+                "route": "litellm/gemini-embedding-001",
+                "alias": "gemini-embedding-001",
+                "status": "configured",
+                "preferred": True,
+                "notes": "Current runtime stateSearch embedding alias; benchmark in a sandbox index before changing defaults.",
             },
         )
     elif model_id == "qwen3-7-max":
@@ -1252,7 +1495,7 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
                 "alias": "openkb-qwen",
                 "status": "configured",
                 "preferred": True,
-                "notes": "Preferred local OpenClaw LiteLLM route for Qwen3.7 Max.",
+                "notes": "Preferred local LiteLLM route for Qwen3.7 Max.",
             },
         )
     elif model_id == "nex-n2-pro-openrouter":
@@ -1356,7 +1599,7 @@ def seed_models(conn: sqlite3.Connection) -> int:
     return count
 
 
-def private_secret_key_paths(path: Path) -> set[str]:
+def credential_profile_key_paths(path: Path) -> set[str]:
     if not path.exists():
         return set()
     try:
@@ -1420,11 +1663,11 @@ def credential_signal(env_names: list[str], provider: str) -> CredentialSignal:
     for name in env_names:
         if os.environ.get(name):
             return CredentialSignal(True, f"env:{name}", "available in current process")
-    secret_paths = private_secret_key_paths(OPENCLAW_SECRETS)
+    secret_paths = credential_profile_key_paths(OPENCLAW_SECRETS)
     if provider == "mistral" and any("mistral" in p.lower() for p in secret_paths):
-        return CredentialSignal(True, "secretref:openclaw-private", "Mistral profile present in OpenClaw private secrets")
+        return CredentialSignal(True, "secretref:local-private", "Mistral profile present in local credential store")
     if provider == "litellm" and any("litellm" in p.lower() for p in secret_paths):
-        return CredentialSignal(True, "secretref:openclaw-private", "LiteLLM profile present in OpenClaw private secrets")
+        return CredentialSignal(True, "secretref:local-private", "LiteLLM profile present in local credential store")
     if env_names:
         return CredentialSignal(False, "missing", f"none of {', '.join(env_names)} is available")
     return CredentialSignal(False, "unknown", "no credential environment name is registered for this provider")
@@ -1477,7 +1720,7 @@ def route_signal(
         if alias_configured and (ref_configured or has_secretref):
             return RouteSignal(True, ref, "ready", "use_litellm_alias", "local LiteLLM alias is configured; key stays behind SecretRef/LiteLLM")
         if alias_configured:
-            return RouteSignal(False, ref, "configured_no_openclaw_ref", "wire_openclaw_model_ref_or_secretref", "LiteLLM alias exists, but OpenClaw route/key hint is incomplete")
+            return RouteSignal(False, ref, "configured_no_openclaw_ref", "wire_openclaw_model_ref_or_secretref", "LiteLLM alias exists, but runtime route/key hint is incomplete")
         return RouteSignal(False, ref, "missing_alias", "add_litellm_alias", "LiteLLM alias is not configured")
 
     if layer == "direct_provider":
@@ -1513,7 +1756,7 @@ def route_diagnostics(
     routes = safe_routes_from_row(row)
     litellm_aliases = litellm_aliases if litellm_aliases is not None else set(read_litellm_model_aliases())
     openclaw_litellm_refs = openclaw_litellm_refs if openclaw_litellm_refs is not None else set(read_openclaw_litellm_refs())
-    secret_paths = secret_paths if secret_paths is not None else private_secret_key_paths(OPENCLAW_SECRETS)
+    secret_paths = secret_paths if secret_paths is not None else credential_profile_key_paths(OPENCLAW_SECRETS)
     details = []
     best: dict[str, Any] | None = None
 
@@ -2433,7 +2676,7 @@ def command_task_profiles(args: argparse.Namespace) -> int:
 
 
 def command_doctor(args: argparse.Namespace) -> int:
-    secret_paths = private_secret_key_paths(OPENCLAW_SECRETS)
+    secret_paths = credential_profile_key_paths(OPENCLAW_SECRETS)
     litellm_aliases = read_litellm_model_aliases()
     openclaw_litellm_refs = read_openclaw_litellm_refs()
     with connect(Path(args.db)) as conn:
@@ -2531,7 +2774,7 @@ def command_route_health(args: argparse.Namespace) -> int:
     openclaw_secrets = Path(args.openclaw_secrets) if args.openclaw_secrets else OPENCLAW_SECRETS
     litellm_aliases = set(read_litellm_model_aliases(litellm_config))
     openclaw_litellm_refs = set(read_openclaw_litellm_refs(openclaw_config))
-    secret_paths = private_secret_key_paths(openclaw_secrets)
+    secret_paths = credential_profile_key_paths(openclaw_secrets)
     wanted_models = set(args.model or [])
     wanted_layer = args.layer
 
@@ -3285,7 +3528,7 @@ def command_eval_run(args: argparse.Namespace) -> int:
             "mode": "inherited" if args.inherit_env else "filtered_sensitive_names",
             "removed_env_names": removed_env_names,
         },
-        "artifact_note": "Per-case stdout/stderr stay in local ignored eval artifacts; do not commit private eval outputs.",
+        "artifact_note": "Per-case stdout/stderr stay in local ignored eval artifacts; do not commit raw eval outputs.",
     }
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2 if args.pretty else None, ensure_ascii=True))
@@ -3855,7 +4098,7 @@ def command_report(args: argparse.Namespace) -> int:
             "## Next Use",
             "",
             "- Use this report to pick live smoke-test order, not final production routing.",
-            "- Add local eval metrics before changing OpenClaw defaults or running private corpora at scale.",
+            "- Add local eval metrics before changing runtime defaults or running private corpora at scale.",
             "- Treat missing credentials as integration blockers, not model-quality evidence.",
         ]
     )
@@ -3894,8 +4137,8 @@ def build_parser() -> argparse.ArgumentParser:
     route_health_p.add_argument("--model", action="append", help="limit output to one model id; repeatable")
     route_health_p.add_argument("--layer", choices=sorted(ROUTE_LAYER_PRIORITY), help="limit route details to one route layer")
     route_health_p.add_argument("--litellm-config", help="LiteLLM config path override for validation")
-    route_health_p.add_argument("--openclaw-config", help="OpenClaw config path override for validation")
-    route_health_p.add_argument("--openclaw-secrets", help="OpenClaw secrets path override for validation")
+    route_health_p.add_argument("--openclaw-config", help="runtime config path override for validation")
+    route_health_p.add_argument("--openclaw-secrets", help="runtime secrets path override for validation")
     route_health_p.add_argument("--pretty", action="store_true")
     route_health_p.set_defaults(func=command_route_health)
 
@@ -3909,7 +4152,7 @@ def build_parser() -> argparse.ArgumentParser:
     provider_smoke_p.add_argument("--source", action="append", choices=SOURCE_CHOICES, help="source adapter to probe; repeatable")
     provider_smoke_p.add_argument("--live", action="store_true", help="perform network probes; default only checks readiness")
     provider_smoke_p.add_argument("--timeout", type=int, default=15)
-    provider_smoke_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    provider_smoke_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an local credential profile; empty string disables")
     provider_smoke_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
     provider_smoke_p.add_argument("--pretty", action="store_true")
     provider_smoke_p.set_defaults(func=command_provider_smoke)
@@ -3945,7 +4188,7 @@ def build_parser() -> argparse.ArgumentParser:
     source_refresh_p.add_argument("--timeout", type=int, default=30)
     source_refresh_p.add_argument("--dry-run", action="store_true", help="show planned fetches/imports without network requests")
     source_refresh_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
-    source_refresh_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an OpenClaw private profile; empty string disables")
+    source_refresh_p.add_argument("--use-openclaw-profile", default="model-carte", help="load env vars from an local credential profile; empty string disables")
     source_refresh_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
     source_refresh_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
     source_refresh_p.add_argument("--pretty", action="store_true")
@@ -3961,7 +4204,7 @@ def build_parser() -> argparse.ArgumentParser:
     source_refresh_schedule_p.add_argument("--apply-prune", action="store_true", help="include retention deletion in the scheduled command")
     source_refresh_schedule_p.add_argument("--force", action="store_true", help="allow another same-day Artificial Analysis fetch")
     source_refresh_schedule_p.add_argument("--no-import", dest="import_sources", action="store_false", help="fetch snapshots without running known imports")
-    source_refresh_schedule_p.add_argument("--use-openclaw-profile", default="model-carte", help="OpenClaw private profile used by source-refresh")
+    source_refresh_schedule_p.add_argument("--use-openclaw-profile", default="model-carte", help="local credential profile used by source-refresh")
     source_refresh_schedule_p.add_argument("--profile-override", action="store_true", help="profile values override already-set env vars")
     source_refresh_schedule_p.add_argument("--pretty", action="store_true")
     source_refresh_schedule_p.set_defaults(func=command_source_refresh_schedule, import_sources=True)
