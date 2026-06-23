@@ -8,6 +8,12 @@
   text-embedding-v4, Cohere Embed v4, and Jina Embeddings v4.
   Local/self-hosted embeddings stay out of scope because the runtime server
   does not have spare compute.
+- Seed the API-only image cleanup/inpainting evaluation profile and candidates:
+  OpenAI GPT Image, Google Gemini/Nano Banana, FLUX Kontext, Stability, Qwen
+  Image Edit, SeedEdit, HunyuanImage, Kling/Kolors, Bria, Recraft, Photoroom,
+  Clipdrop, and Ideogram. Add image-native pricing and image-editing benchmark
+  import support while keeping real image inputs in ignored local eval
+  artifacts.
 
 ## v0.2.0 - Planned
 

@@ -438,7 +438,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "cost_prior": 84,
         "capabilities": ["embeddings", "retrieval", "multilingual", "low_cost"],
         "credential_env": ["MISTRAL_API_KEY"],
-        "notes": "First alternative to the Gemini memory baseline because a Mistral credentials can be wired separately.",
+        "notes": "First alternative to the Gemini memory baseline because Mistral credentials can be wired separately.",
     },
     {
         "id": "codestral-embed-2505",
@@ -593,6 +593,278 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "credential_env": ["JINA_API_KEY"],
         "notes": "Optional multimodal/document-retrieval candidate; seeded price is advisory and should be refreshed from the Jina dashboard before production use.",
     },
+    {
+        "id": "gpt-image-2-edit",
+        "canonical_name": "GPT Image 2 Edit",
+        "provider": "openai",
+        "route": "openai/gpt-image-2",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 94,
+        "speed_prior": 64,
+        "cost_prior": 55,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "preserve_landmarks", "commercial_use", "api_only", "high_quality"],
+        "credential_env": ["OPENAI_API_KEY"],
+        "notes": "Premium direct image-editing baseline; use for hard cleanup if price is acceptable.",
+    },
+    {
+        "id": "gemini-3-pro-image-edit",
+        "canonical_name": "Nano Banana Pro / Gemini 3 Pro Image",
+        "provider": "google",
+        "route": "google/gemini-3-pro-image-preview",
+        "role": "image_editor",
+        "status": "available_if_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 92,
+        "speed_prior": 70,
+        "cost_prior": 62,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "multilingual", "preserve_landmarks", "commercial_use", "api_only", "high_quality"],
+        "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        "notes": "High-quality Gemini image-editing candidate; especially interesting for bilingual visual work after deterministic text overlays.",
+    },
+    {
+        "id": "gemini-2-5-flash-image-edit",
+        "canonical_name": "Nano Banana / Gemini 2.5 Flash Image",
+        "provider": "google",
+        "route": "google/gemini-2.5-flash-image",
+        "role": "image_editor",
+        "status": "available_if_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 87,
+        "speed_prior": 82,
+        "cost_prior": 82,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "multilingual", "preserve_landmarks", "low_cost", "commercial_use", "api_only"],
+        "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        "notes": "Fast/value Gemini image-editing candidate; likely first Google route to try when a Gemini key is already available.",
+    },
+    {
+        "id": "flux-1-kontext-pro",
+        "canonical_name": "FLUX.1 Kontext Pro",
+        "provider": "bfl",
+        "route": "bfl/flux-1-kontext-pro",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 86,
+        "speed_prior": 78,
+        "cost_prior": 76,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "image_generation", "preserve_landmarks", "commercial_use", "api_only"],
+        "credential_env": ["BFL_API_KEY"],
+        "notes": "Direct Black Forest Labs editing candidate; compare direct BFL pricing against hosted aggregator routes.",
+    },
+    {
+        "id": "flux-1-kontext-max",
+        "canonical_name": "FLUX.1 Kontext Max",
+        "provider": "bfl",
+        "route": "bfl/flux-1-kontext-max",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 89,
+        "speed_prior": 68,
+        "cost_prior": 58,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "image_generation", "preserve_landmarks", "commercial_use", "api_only", "high_quality"],
+        "credential_env": ["BFL_API_KEY"],
+        "notes": "Higher-quality FLUX Kontext route for difficult edits if the Pro tier is not good enough.",
+    },
+    {
+        "id": "stability-stable-image-edit",
+        "canonical_name": "Stability Stable Image Edit",
+        "provider": "stability",
+        "route": "stability/stable-image/edit",
+        "role": "image_cleanup_specialist",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 80,
+        "speed_prior": 76,
+        "cost_prior": 78,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "commercial_use", "api_only"],
+        "credential_env": ["STABILITY_API_KEY"],
+        "notes": "Credit-billed Stability editing baseline for cleanup, inpainting, and generative fill.",
+    },
+    {
+        "id": "qwen-image-edit-plus",
+        "canonical_name": "Qwen Image Edit Plus",
+        "provider": "dashscope",
+        "route": "dashscope/qwen-image-edit-plus",
+        "role": "image_editor",
+        "status": "available_if_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 88,
+        "speed_prior": 72,
+        "cost_prior": 84,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "multilingual", "preserve_landmarks", "low_cost", "commercial_use", "api_only"],
+        "credential_env": ["DASHSCOPE_API_KEY", "QWEN_API_KEY"],
+        "notes": "Alibaba/Qwen value editing candidate; strong candidate for text/object cleanup and bilingual visual assets.",
+    },
+    {
+        "id": "qwen-image-edit-max",
+        "canonical_name": "Qwen Image Edit Max",
+        "provider": "dashscope",
+        "route": "dashscope/qwen-image-edit-max",
+        "role": "image_editor",
+        "status": "available_if_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 91,
+        "speed_prior": 64,
+        "cost_prior": 64,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "multilingual", "preserve_landmarks", "commercial_use", "api_only", "high_quality"],
+        "credential_env": ["DASHSCOPE_API_KEY", "QWEN_API_KEY"],
+        "notes": "Higher-quality Qwen editing candidate for hard real-photo cleanup if Plus is insufficient.",
+    },
+    {
+        "id": "seededit-3-0",
+        "canonical_name": "ByteDance SeedEdit 3.0",
+        "provider": "bytedance",
+        "route": "bytedance/seededit-3.0",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 87,
+        "speed_prior": 68,
+        "cost_prior": 72,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "image_generation", "preserve_landmarks", "api_only"],
+        "credential_env": ["VOLCENGINE_API_KEY", "BYTEPLUS_API_KEY", "SEED_API_KEY"],
+        "notes": "ByteDance image-editing candidate; likely evaluated through direct BytePlus/Volcengine or a temporary aggregator route.",
+    },
+    {
+        "id": "hunyuan-image-3-instruct",
+        "canonical_name": "HunyuanImage 3.0 Instruct",
+        "provider": "tencent",
+        "route": "tencent/hunyuan-image-3.0-instruct",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 90,
+        "speed_prior": 58,
+        "cost_prior": 68,
+        "capabilities": ["image_editing", "inpainting", "image_generation", "multilingual", "preserve_landmarks", "open_weight_candidate", "api_only", "high_quality"],
+        "credential_env": ["TENCENTCLOUD_SECRET_ID", "HUNYUAN_API_KEY"],
+        "notes": "Tencent/open-weight image editing candidate; keep hosted API route separate from any future self-host evaluation.",
+    },
+    {
+        "id": "kling-kolors-inpainting",
+        "canonical_name": "Kling / Kolors Inpainting",
+        "provider": "kuaishou",
+        "route": "kling/kolors-inpainting",
+        "role": "image_cleanup_specialist",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 78,
+        "speed_prior": 70,
+        "cost_prior": 74,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "image_generation", "api_only"],
+        "credential_env": ["KLING_API_KEY", "KUAISHOU_API_KEY"],
+        "notes": "Kuaishou/Kling cleanup candidate; include only if API access is straightforward.",
+    },
+    {
+        "id": "bria-fibo-edit",
+        "canonical_name": "Bria Fibo Edit",
+        "provider": "bria",
+        "route": "bria/fibo-edit",
+        "role": "image_cleanup_specialist",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 78,
+        "speed_prior": 78,
+        "cost_prior": 84,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "background_removal", "commercial_use", "api_only", "licensed_data"],
+        "credential_env": ["BRIA_API_KEY"],
+        "notes": "Commercial-use-friendly editing candidate with licensed-data positioning.",
+    },
+    {
+        "id": "recraft-v4-image-edit",
+        "canonical_name": "Recraft V4 Image Edit",
+        "provider": "recraft",
+        "route": "recraft/recraft-v4-image-edit",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 80,
+        "speed_prior": 76,
+        "cost_prior": 80,
+        "capabilities": ["image_editing", "image_generation", "brand_asset", "commercial_use", "api_only"],
+        "credential_env": ["RECRAFT_API_KEY"],
+        "notes": "European/brand-asset candidate; useful if the workflow later needs polished icons or vector-adjacent assets.",
+    },
+    {
+        "id": "photoroom-image-editing-api",
+        "canonical_name": "Photoroom Image Editing API",
+        "provider": "photoroom",
+        "route": "photoroom/image-editing-api",
+        "role": "image_cleanup_specialist",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 76,
+        "speed_prior": 86,
+        "cost_prior": 76,
+        "capabilities": ["image_editing", "object_removal", "background_removal", "photo_cleanup", "commercial_use", "api_only"],
+        "credential_env": ["PHOTOROOM_API_KEY"],
+        "notes": "Production photo-editing API candidate for fast deterministic-ish cleanup tasks.",
+    },
+    {
+        "id": "clipdrop-remove-text",
+        "canonical_name": "Clipdrop Text Removal / Cleanup",
+        "provider": "clipdrop",
+        "route": "clipdrop/remove-text",
+        "role": "image_cleanup_specialist",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 72,
+        "speed_prior": 86,
+        "cost_prior": 86,
+        "capabilities": ["image_editing", "text_removal", "object_removal", "background_removal", "photo_cleanup", "api_only", "low_cost"],
+        "credential_env": ["CLIPDROP_API_KEY"],
+        "notes": "Specialized cleanup/text-removal baseline; valuable as a cheap tool-specific comparator.",
+    },
+    {
+        "id": "ideogram-instructional-edit",
+        "canonical_name": "Ideogram Instructional Edit",
+        "provider": "ideogram",
+        "route": "ideogram/instructional-edit",
+        "role": "image_editor",
+        "status": "needs_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 82,
+        "speed_prior": 74,
+        "cost_prior": 54,
+        "capabilities": ["image_editing", "instructional_editing", "image_generation", "text_rendering", "commercial_use", "api_only"],
+        "credential_env": ["IDEOGRAM_API_KEY"],
+        "notes": "Instructional edit comparator; not first choice for pure cleanup, but useful for typography-sensitive visual changes.",
+    },
 ]
 
 
@@ -634,7 +906,7 @@ DEFAULT_TASK: dict[str, Any] = {
             "id": "local-paper-classification",
             "benchmark": "local eval",
             "metrics": ["schema_validity", "label_accuracy", "evidence_grounding"],
-            "use": "highest-weight evidence once private/sanitized cases exist",
+            "use": "highest-weight evidence once sanitized cases exist",
         },
     ],
 }
@@ -707,7 +979,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
             {"id": "longbench", "benchmark": "LongBench / long-context QA", "metrics": ["qa_accuracy", "retrieval_accuracy"], "use": "long-context prior"},
             {"id": "ruler", "benchmark": "RULER", "metrics": ["needle_retrieval", "multi_hop"], "use": "context-window reliability prior"},
             {"id": "aa-intelligence", "benchmark": "Artificial Analysis intelligence index", "metrics": ["artificial_analysis_intelligence_index"], "use": "general reasoning prior"},
-            {"id": "local-source-grounding", "benchmark": "local eval", "metrics": ["citation_precision", "answer_grounding"], "use": "highest-weight evidence for private corpora"},
+            {"id": "local-source-grounding", "benchmark": "local eval", "metrics": ["citation_precision", "answer_grounding"], "use": "highest-weight evidence for non-committed corpora"},
         ],
     ),
     "tool-use-v1": task_spec(
@@ -792,6 +1064,31 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
             {"id": "local-rag-retrieval", "benchmark": "local eval", "metrics": ["recall_at_k", "citation_hit_rate"], "use": "highest-weight RAG evidence"},
         ],
     ),
+    "image-cleanup-inpainting-v1": {
+        "id": "image-cleanup-inpainting-v1",
+        "name": "Image cleanup and inpainting",
+        "task_family": "image_cleanup_inpainting",
+        "task_type": "image_editing",
+        "description": "Choose API-hosted image-editing routes for local image cleanup, inpainting, text removal, and object removal.",
+        "required_capabilities": ["image_editing"],
+        "preferred_capabilities": ["inpainting", "object_removal", "text_removal", "preserve_landmarks", "low_cost", "api_only"],
+        "preferred_roles": ["image_editor", "image_cleanup_specialist"],
+        "weights": {"quality": 0.55, "cost": 0.25, "speed": 0.10, "capability": 0.10},
+        "constraints": {
+            "advisory_only": True,
+            "api_only": True,
+            "local_gpu_available": False,
+            "max_price_per_image": 0.20,
+            "local_case_allowed_providers": ["openai", "google", "dashscope", "bfl", "stability", "bria", "recraft", "photoroom", "clipdrop", "ideogram"],
+            "local_case_policy": "Keep real image inputs and scoring artifacts outside the repository; commit only generic task/profile metadata.",
+        },
+        "benchmark_selectors": [
+            {"id": "aa-image-editing", "benchmark": "Artificial Analysis image editing leaderboard", "metrics": ["image_editing_elo", "elo"], "use": "public blind-vote prior"},
+            {"id": "replicate-image-editing-comparison", "benchmark": "Replicate image editing comparison", "metrics": ["task_win_notes", "qualitative_tags"], "use": "outsourced qualitative prior for cleanup/edit tasks"},
+            {"id": "official-image-pricing", "benchmark": "official provider pricing", "metrics": ["price_per_image", "price_per_megapixel", "price_per_credit"], "use": "cost-normalization source before paid trials"},
+            {"id": "local-image-cleanup", "benchmark": "local eval", "metrics": ["landmark_fidelity", "cleanup_quality", "hallucination_rate", "accepted_cost"], "use": "highest-weight local evidence kept in ignored local artifacts"},
+        ],
+    },
     "adjudication-v1": task_spec(
         id="adjudication-v1",
         name="Adjudication and judging",
@@ -839,6 +1136,39 @@ DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
             "rationale": "The fixture is intentionally unrelated to research-paper classification.",
         },
         "metadata": {"synthetic": True, "non_committed_data": False},
+    },
+]
+
+DEFAULT_IMAGE_EVAL_CASES: list[dict[str, Any]] = [
+    {
+        "id": "image-cleanup-synthetic-001",
+        "input": {
+            "image_ref": "local-image-placeholder",
+            "instruction": "Remove existing captions and arrows while preserving important visual landmarks.",
+            "operation": "cleanup_inpainting",
+            "source": "synthetic-template",
+        },
+        "expected": {
+            "preserve": ["layout", "doorways", "signage_position", "landmark_geometry"],
+            "remove": ["old_text_overlay", "old_arrow_overlay"],
+            "score_fields": ["landmark_fidelity", "cleanup_quality", "hallucination_risk", "accepted_cost"],
+        },
+        "metadata": {"synthetic": True, "non_committed_data": False, "replace_with_local_ignored_case": True},
+    },
+    {
+        "id": "image-cleanup-synthetic-002",
+        "input": {
+            "image_ref": "local-detail-placeholder",
+            "instruction": "Clean a small access-detail photo without changing the object location or shape.",
+            "operation": "object_cleanup",
+            "source": "synthetic-template",
+        },
+        "expected": {
+            "preserve": ["object_identity", "object_location", "surrounding_context"],
+            "remove": ["visual_noise", "obsolete_marker"],
+            "score_fields": ["detail_fidelity", "cleanup_quality", "repeatability", "accepted_cost"],
+        },
+        "metadata": {"synthetic": True, "non_committed_data": False, "replace_with_local_ignored_case": True},
     },
 ]
 
@@ -949,6 +1279,7 @@ PROFILE_ENV_FIELDS = {
     "HF_TOKEN": "hf_token",
 }
 MODEL_ALIAS_SEEDS = {
+    "bria-fibo-edit": ["bria/fibo-edit", "bria-ai/fibo-edit", "fibo-edit", "bria image editing"],
     "codestral-embed-2505": [
         "codestral-embed",
         "codestral-embed-2505",
@@ -964,6 +1295,7 @@ MODEL_ALIAS_SEEDS = {
         "embed-v4",
         "embed-v4.0",
     ],
+    "clipdrop-remove-text": ["clipdrop/remove-text", "clipdrop/text-removal", "remove-text", "text-removal", "clipdrop cleanup"],
     "claude-opus-4-8-max": [
         "anthropic/claude-4.8-opus",
         "anthropic/claude-4-8-opus",
@@ -978,6 +1310,8 @@ MODEL_ALIAS_SEEDS = {
     ],
     "deepseek-v4-flash-max": ["deepseek/deepseek-v4-flash"],
     "deepseek-v4-pro-max": ["deepseek/deepseek-v4-pro"],
+    "flux-1-kontext-max": ["bfl/flux-1-kontext-max", "black-forest-labs/flux-1-kontext-max", "flux-kontext-max", "flux.1-kontext-max"],
+    "flux-1-kontext-pro": ["bfl/flux-1-kontext-pro", "black-forest-labs/flux-1-kontext-pro", "flux-kontext-pro", "flux.1-kontext-pro"],
     "gemini-embedding-001": [
         "google/gemini-embedding-001",
         "gemini/gemini-embedding-001",
@@ -988,13 +1322,31 @@ MODEL_ALIAS_SEEDS = {
         "google/gemini-3-5-flash",
         "gemini-3-5-flash-high",
     ],
+    "gemini-2-5-flash-image-edit": [
+        "google/gemini-2.5-flash-image",
+        "gemini-2.5-flash-image",
+        "nano-banana",
+        "nano banana",
+        "gemini flash image",
+    ],
+    "gemini-3-pro-image-edit": [
+        "google/gemini-3-pro-image-preview",
+        "gemini-3-pro-image",
+        "nano-banana-pro",
+        "nano banana pro",
+        "gemini pro image",
+    ],
     "glm-5-2-max": ["z-ai/glm-5-2", "zai/glm-5-2", "glm-5-2"],
+    "gpt-image-2-edit": ["openai/gpt-image-2", "gpt-image-2", "gpt image 2", "gpt image 2 edit"],
     "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5-5"],
+    "hunyuan-image-3-instruct": ["tencent/hunyuan-image-3.0-instruct", "hunyuan-image-3-instruct", "hunyuanimage-3.0-instruct", "hunyuanimage 3.0 instruct"],
+    "ideogram-instructional-edit": ["ideogram/instructional-edit", "ideogram-instructional-edit", "instructional-edit"],
     "jina-embeddings-v4": [
         "jina/jina-embeddings-v4",
         "jinaai/jina-embeddings-v4",
         "jina-embeddings-v4",
     ],
+    "kling-kolors-inpainting": ["kling/kolors-inpainting", "kuaishou/kolors-inpainting", "kolors-inpainting", "kling image edit"],
     "kimi-k2-6": ["moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2-6"],
     "minimax-m3": ["minimax/minimax-m3"],
     "mistral-embed": [
@@ -1016,8 +1368,14 @@ MODEL_ALIAS_SEEDS = {
         "qwen-text-embedding-v4",
         "text-embedding-v4",
     ],
+    "qwen-image-edit-max": ["dashscope/qwen-image-edit-max", "qwen/qwen-image-edit-max", "qwen-image-edit-max", "qwen image edit max"],
+    "qwen-image-edit-plus": ["dashscope/qwen-image-edit-plus", "qwen/qwen-image-edit-plus", "qwen-image-edit-plus", "qwen image edit plus", "qwen-image-edit"],
     "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
     "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
+    "recraft-v4-image-edit": ["recraft/recraft-v4-image-edit", "recraft-v4-image-edit", "recraft image editing", "recraft v4"],
+    "seededit-3-0": ["bytedance/seededit-3.0", "bytedance/seededit-3", "seededit-3.0", "seededit-3", "seededit"],
+    "stability-stable-image-edit": ["stability/stable-image/edit", "stable-image-edit", "stability image edit", "stable image edit"],
+    "photoroom-image-editing-api": ["photoroom/image-editing-api", "photoroom image editing api", "photoroom image editing"],
     "text-embedding-3-large": ["openai/text-embedding-3-large", "text-embedding-3-large"],
     "text-embedding-3-small": ["openai/text-embedding-3-small", "text-embedding-3-small"],
     "voyage-4": ["voyage/voyage-4", "voyage-4"],
@@ -1408,6 +1766,7 @@ def task_profile_summary(spec: dict[str, Any]) -> dict[str, Any]:
         "preferred_capabilities": spec.get("preferred_capabilities") or [],
         "preferred_roles": spec.get("preferred_roles") or [],
         "weights": spec.get("weights") or {},
+        "constraints": spec.get("constraints") or {},
         "benchmark_selectors": spec.get("benchmark_selectors") or [],
     }
 
@@ -1483,7 +1842,7 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
                 "alias": "gemini-embedding-001",
                 "status": "configured",
                 "preferred": True,
-                "notes": "Current runtime stateSearch embedding alias; benchmark in a sandbox index before changing defaults.",
+                "notes": "Current embedding alias; benchmark in a sandbox index before changing defaults.",
             },
         )
     elif model_id == "qwen3-7-max":
@@ -1815,8 +2174,9 @@ def route_diagnostics(
     }
 
 
-PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"}
-BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models"}
+IMAGE_PRICING_SOURCE_TYPES = {"image-prices", "official-image-pricing", "aggregator-image-pricing"}
+PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"} | IMAGE_PRICING_SOURCE_TYPES
+BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark"}
 
 
 def clean_key(value: Any) -> str:
@@ -1838,6 +2198,10 @@ def model_match_keys(row: sqlite3.Row) -> set[str]:
         "google/",
         "dashscope/",
         "anthropic/",
+        "bfl/",
+        "bria/",
+        "bytedance/",
+        "clipdrop/",
         "openai/",
         "deepseek/",
         "minimax/",
@@ -1846,9 +2210,14 @@ def model_match_keys(row: sqlite3.Row) -> set[str]:
         "moonshot/",
         "moonshotai/",
         "qwen/",
+        "recraft/",
+        "photoroom/",
+        "stability/",
+        "tencent/",
         "xiaomi/",
         "z-ai/",
         "zai/",
+        "kling/",
     )
     for prefix in provider_prefixes:
         if route.startswith(prefix):
@@ -2035,6 +2404,59 @@ def pricing_model_candidates(row: dict[str, Any]) -> list[str]:
     return candidates
 
 
+def image_pricing_from_row(row: dict[str, Any]) -> dict[str, Any]:
+    price_per_image_field_names = [
+        "price_per_image",
+        "usd_per_image",
+        "cost_per_image",
+        "per_image",
+        "image_price",
+        "image",
+        "price",
+    ]
+    price_per_megapixel_field_names = [
+        "price_per_megapixel",
+        "usd_per_megapixel",
+        "cost_per_megapixel",
+        "per_megapixel",
+        "price_per_mp",
+    ]
+    price_per_credit_field_names = ["price_per_credit", "usd_per_credit", "credit_price"]
+    credits_field_names = ["credits_per_image", "credits", "api_units", "units_per_image"]
+
+    price_per_image_field = next((name for name in price_per_image_field_names if first_present(row, [name]) is not None), "")
+    price_per_megapixel_field = next((name for name in price_per_megapixel_field_names if first_present(row, [name]) is not None), "")
+    price_per_credit_field = next((name for name in price_per_credit_field_names if first_present(row, [name]) is not None), "")
+    credits_field = next((name for name in credits_field_names if first_present(row, [name]) is not None), "")
+
+    price_per_image = parse_float(first_present(row, [price_per_image_field])) if price_per_image_field else None
+    price_per_megapixel = parse_float(first_present(row, [price_per_megapixel_field])) if price_per_megapixel_field else None
+    price_per_credit = parse_float(first_present(row, [price_per_credit_field])) if price_per_credit_field else None
+    credits_per_image = parse_float(first_present(row, [credits_field])) if credits_field else None
+    if price_per_image is None and price_per_credit is not None and credits_per_image is not None:
+        price_per_image = price_per_credit * credits_per_image
+
+    operation = first_present(row, ["operation", "endpoint", "capability", "task_type"])
+    billing_unit = first_present(row, ["billing_unit", "unit", "price_unit"])
+    if billing_unit is None:
+        if price_per_image is not None:
+            billing_unit = "image"
+        elif price_per_megapixel is not None:
+            billing_unit = "megapixel"
+        elif price_per_credit is not None:
+            billing_unit = "credit"
+
+    fields = {
+        "price_per_image": price_per_image,
+        "price_per_megapixel": price_per_megapixel,
+        "price_per_credit": price_per_credit,
+        "credits_per_image": credits_per_image,
+        "billing_unit": str(billing_unit) if billing_unit is not None else None,
+        "operation": str(operation) if operation is not None else None,
+    }
+    return {key: value for key, value in fields.items() if value is not None}
+
+
 def strip_date_suffix(value: str) -> str:
     return re.sub(r"-(?:19|20)\d{6}$", "", value)
 
@@ -2063,6 +2485,8 @@ def benchmark_source_model_id(source_type: str, row: dict[str, Any]) -> str:
         return str(row.get("model_permaslug") or row.get("id") or row.get("model") or "")
     if source_type == "artificial-analysis-language-models":
         return str(row.get("slug") or row.get("id") or row.get("name") or "")
+    if source_type in {"artificial-analysis-image-models", "image-editing-benchmark"}:
+        return str(row.get("slug") or row.get("model_id") or row.get("id") or row.get("model") or row.get("name") or "")
     return str(row.get("model_id") or row.get("id") or row.get("slug") or row.get("name") or "")
 
 
@@ -2072,17 +2496,50 @@ def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[st
         value = row.get(name)
         if value:
             raw_values.append(str(value))
-    creator = row.get("model_creator")
+    creator = row.get("model_creator") or row.get("creator") or row.get("provider")
     if isinstance(creator, dict) and row.get("slug"):
         creator_name = str(creator.get("name") or "").strip().lower()
         slug = str(row["slug"])
         provider_prefixes = {
             "anthropic": "anthropic",
+            "black forest labs": "bfl",
+            "bria": "bria",
+            "bytedance": "bytedance",
+            "clipdrop": "clipdrop",
             "deepseek": "deepseek",
             "google": "google",
+            "ideogram": "ideogram",
+            "kuaishou": "kling",
             "minimax": "minimax",
             "openai": "openai",
+            "photoroom": "photoroom",
+            "recraft": "recraft",
+            "stability ai": "stability",
+            "tencent": "tencent",
             "z ai": "zai",
+        }
+        prefix = provider_prefixes.get(creator_name)
+        if prefix:
+            raw_values.append(f"{prefix}/{slug}")
+    elif isinstance(creator, str) and row.get("slug"):
+        creator_name = creator.strip().lower()
+        slug = str(row["slug"])
+        provider_prefixes = {
+            "black forest labs": "bfl",
+            "bfl": "bfl",
+            "bria": "bria",
+            "bytedance": "bytedance",
+            "clipdrop": "clipdrop",
+            "google": "google",
+            "ideogram": "ideogram",
+            "kuaishou": "kling",
+            "openai": "openai",
+            "photoroom": "photoroom",
+            "qwen": "qwen",
+            "recraft": "recraft",
+            "stability": "stability",
+            "stability ai": "stability",
+            "tencent": "tencent",
         }
         prefix = provider_prefixes.get(creator_name)
         if prefix:
@@ -2131,6 +2588,36 @@ def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, 
                 metrics[name] = value
         return metrics
 
+    if source_type in {"artificial-analysis-image-models", "image-editing-benchmark"}:
+        metric_names = [
+            "image_editing_elo",
+            "editing_elo",
+            "image_arena_elo",
+            "elo",
+            "quality_score",
+            "landmark_fidelity",
+            "cleanup_quality",
+            "hallucination_risk",
+            "median_generation_time_seconds",
+            "generation_time_seconds",
+            "price_per_image",
+            "price_per_megapixel",
+        ]
+        nested_sources = [
+            row,
+            row.get("quality") if isinstance(row.get("quality"), dict) else {},
+            row.get("performance") if isinstance(row.get("performance"), dict) else {},
+            row.get("pricing") if isinstance(row.get("pricing"), dict) else {},
+            row.get("metrics") if isinstance(row.get("metrics"), dict) else {},
+        ]
+        for name in metric_names:
+            for source in nested_sources:
+                value = parse_float(source.get(name)) if isinstance(source, dict) else None
+                if value is not None:
+                    metrics[name] = value
+                    break
+        return metrics
+
     return metrics
 
 
@@ -2148,11 +2635,13 @@ def normalize_benchmark_row(
             model_id = alias_map[candidate]
             break
     source_model_id = benchmark_source_model_id(source_type, row)
-    benchmark_name = (
-        "openrouter:artificial-analysis"
-        if source_type == "openrouter-benchmarks"
-        else "artificial-analysis:language-models"
-    )
+    benchmark_names = {
+        "openrouter-benchmarks": "openrouter:artificial-analysis",
+        "artificial-analysis-language-models": "artificial-analysis:language-models",
+        "artificial-analysis-image-models": "artificial-analysis:image-editing",
+        "image-editing-benchmark": "image-editing:external",
+    }
+    benchmark_name = benchmark_names.get(source_type, source_type)
     creator = row.get("model_creator")
     creator_name = creator.get("name") if isinstance(creator, dict) else None
     notes = {
@@ -2255,6 +2744,10 @@ def normalize_pricing_row(
     output_price = price_to_per_million(first_present(row, [output_field]), field_name=output_field, source_type=source_type, row=row) if output_field else None
     regular_input = price_to_per_million(first_present(row, [regular_input_field]), field_name=regular_input_field, source_type=source_type, row=row) if regular_input_field else None
     regular_output = price_to_per_million(first_present(row, [regular_output_field]), field_name=regular_output_field, source_type=source_type, row=row) if regular_output_field else None
+    image_pricing = image_pricing_from_row(row) if source_type in IMAGE_PRICING_SOURCE_TYPES else {}
+    image_price_for_snapshot = image_pricing.get("price_per_image") or image_pricing.get("price_per_megapixel") or image_pricing.get("price_per_credit")
+    if source_type in IMAGE_PRICING_SOURCE_TYPES and input_price is None:
+        input_price = float(image_price_for_snapshot) if image_price_for_snapshot is not None else None
 
     promo = bool(row.get("promo") or row.get("is_promo") or row.get("temporary") or row.get("temporary_promo"))
     promo_end = first_present(row, ["promo_end", "promo_expires_at", "temporary_until", "free_until"])
@@ -2270,7 +2763,7 @@ def normalize_pricing_row(
         "captured_at": str(row.get("captured_at") or captured_at),
         "source_url": str(row.get("source_url") or source_url),
         "currency": str(row.get("currency") or default_currency),
-        "unit": str(row.get("unit") or default_unit),
+        "unit": str(row.get("unit") or row.get("billing_unit") or ("1 image" if source_type in IMAGE_PRICING_SOURCE_TYPES else default_unit)),
         "input_price_per_million": input_price,
         "output_price_per_million": output_price,
         "promo": promo,
@@ -2279,7 +2772,8 @@ def normalize_pricing_row(
         "regular_output_price_per_million": regular_output,
         "status": status,
         "notes": row.get("notes"),
-        "raw_json": json_dumps(row),
+        "image_pricing": image_pricing,
+        "raw_json": json_dumps({**row, **({"image_pricing": image_pricing} if image_pricing else {})}),
     }
 
 
@@ -2300,6 +2794,11 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
     ).fetchone()
     if row is None:
         return None
+    try:
+        raw_json = json.loads(row["raw_json"])
+    except Exception:
+        raw_json = {}
+    image_pricing = raw_json.get("image_pricing") if isinstance(raw_json, dict) and isinstance(raw_json.get("image_pricing"), dict) else {}
     return {
         "source_type": row["source_type"],
         "source_name": row["source_name"],
@@ -2317,6 +2816,7 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
         "regular_output_price_per_million": row["regular_output_price_per_million"],
         "status": row["status"],
         "notes": row["notes"],
+        "image_pricing": image_pricing,
     }
 
 
@@ -2379,6 +2879,17 @@ def benchmark_summary(scores: list[dict[str, Any]]) -> str:
 def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
     if not pricing:
         return "pricing missing"
+    image_pricing = pricing.get("image_pricing") if isinstance(pricing.get("image_pricing"), dict) else {}
+    if image_pricing:
+        parts = []
+        if image_pricing.get("price_per_image") is not None:
+            parts.append(f"image {float(image_pricing['price_per_image']):.3g}")
+        if image_pricing.get("price_per_megapixel") is not None:
+            parts.append(f"MP {float(image_pricing['price_per_megapixel']):.3g}")
+        if image_pricing.get("price_per_credit") is not None:
+            parts.append(f"credit {float(image_pricing['price_per_credit']):.3g}")
+        source = pricing.get("source_type") or pricing.get("source_name") or "snapshot"
+        return f"{', '.join(parts) if parts else 'image price present'} from {source}"
     parts = []
     if pricing.get("input_price_per_million") is not None:
         parts.append(f"in {pricing['input_price_per_million']:.3g}")
@@ -3334,6 +3845,7 @@ def command_eval_plan(args: argparse.Namespace) -> int:
     ensure_dirs(root)
     task_spec = resolve_task_spec(root, args.task)
     task_id = task_spec["id"]
+    template_cases = DEFAULT_IMAGE_EVAL_CASES if task_spec.get("task_type") == "image_editing" else DEFAULT_EVAL_CASES
     output_dir = Path(args.output_dir) if args.output_dir else root / "evals" / task_id
     output_dir.mkdir(parents=True, exist_ok=True)
     cases_path = output_dir / "cases.template.jsonl"
@@ -3342,7 +3854,7 @@ def command_eval_plan(args: argparse.Namespace) -> int:
     if (cases_path.exists() or plan_path.exists()) and not args.overwrite:
         status = "exists"
     else:
-        write_jsonl(cases_path, DEFAULT_EVAL_CASES)
+        write_jsonl(cases_path, template_cases)
         plan = {
             "schema_version": "model-carte.eval-plan.v1",
             "task_id": task_id,
@@ -3356,7 +3868,7 @@ def command_eval_plan(args: argparse.Namespace) -> int:
                 "input": "object",
                 "expected": "object",
             },
-            "notes": "Synthetic template only. Replace with sanitized local task cases before model execution.",
+            "notes": "Synthetic template only. Replace with sanitized ignored local task cases before model execution.",
         }
         plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
         status = "written"
@@ -3366,7 +3878,7 @@ def command_eval_plan(args: argparse.Namespace) -> int:
         "task_id": task_id,
         "plan": str(plan_path),
         "cases": str(cases_path),
-        "synthetic_template_cases": len(DEFAULT_EVAL_CASES),
+        "synthetic_template_cases": len(template_cases),
         "no_provider_calls": True,
         "next_commands": [f"scripts/model-carte eval-validate --cases {shlex.quote(str(cases_path))} --pretty"],
     }
@@ -3621,6 +4133,8 @@ def command_pricing_import(args: argparse.Namespace) -> int:
                     "source_model_id": item["source_model_id"],
                     "input_price_per_million": item.get("input_price_per_million"),
                     "output_price_per_million": item.get("output_price_per_million"),
+                    "unit": item.get("unit"),
+                    "image_pricing": item.get("image_pricing") or {},
                     "promo": bool(item.get("promo")),
                     "promo_end": item.get("promo_end"),
                 }
@@ -3932,9 +4446,16 @@ def command_report(args: argparse.Namespace) -> int:
             promo_warnings.append(f"- `{warning_route}` promo/temporary pricing should be rechecked after `{promo_end}`.")
         if pricing:
             price_bits = []
-            if pricing.get("input_price_per_million") is not None:
+            image_pricing = pricing.get("image_pricing") if isinstance(pricing.get("image_pricing"), dict) else {}
+            if image_pricing.get("price_per_image") is not None:
+                price_bits.append(f"image {float(image_pricing['price_per_image']):.6g}")
+            if image_pricing.get("price_per_megapixel") is not None:
+                price_bits.append(f"MP {float(image_pricing['price_per_megapixel']):.6g}")
+            if image_pricing.get("price_per_credit") is not None:
+                price_bits.append(f"credit {float(image_pricing['price_per_credit']):.6g}")
+            if not image_pricing and pricing.get("input_price_per_million") is not None:
                 price_bits.append(f"input {pricing['input_price_per_million']:.6g}")
-            if pricing.get("output_price_per_million") is not None:
+            if not image_pricing and pricing.get("output_price_per_million") is not None:
                 price_bits.append(f"output {pricing['output_price_per_million']:.6g}")
             if pricing.get("promo"):
                 price_bits.append("promo")
@@ -4098,7 +4619,7 @@ def command_report(args: argparse.Namespace) -> int:
             "## Next Use",
             "",
             "- Use this report to pick live smoke-test order, not final production routing.",
-            "- Add local eval metrics before changing runtime defaults or running private corpora at scale.",
+            "- Add local eval metrics before changing runtime defaults or running non-committed corpora at scale.",
             "- Treat missing credentials as integration blockers, not model-quality evidence.",
         ]
     )

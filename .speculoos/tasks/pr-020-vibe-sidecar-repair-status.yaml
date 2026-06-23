@@ -4,22 +4,22 @@ status: merged-to-dev
 scope:
   - record the repaired local cockpit sidecar service status
   - mark local cockpit service and TCP forwarder health as available for Speculoos status
-  - keep MCP write-capable surfaces marked auth-gated until local cockpit OAuth/session auth is configured
+  - keep MCP write-capable surfaces marked auth-gated until cockpit OAuth/session auth is configured
   - close out PR-019 external-layer ADR metadata
 out_of_scope:
   - changing package runtime behavior
-  - installing local cockpit OAuth/session auth
+  - installing cockpit OAuth/session auth
   - relying on local cockpit writes for project workflow automation
 acceptance:
-  - scripts/local-cockpit-kanban-service check passes in the runtime workspace
-  - scripts/local-cockpit-mcp status reports local_read ok
+  - local cockpit service check passes
+  - local cockpit status reports local_read ok
   - scripts/speculoos-loop status reports vibe.http_ok true and vibe.forward_alive true for this repo
   - .speculoos/surfaces/vibe-kanban.yaml distinguishes healthy service/read path from auth-gated write path
 evidence:
-  - scripts/local-cockpit-kanban-service check passed after helper repair
+  - local cockpit service check passed after helper repair
   - Local cockpit health check returned ok
-  - scripts/local-cockpit-mcp status reported tools_list ok, local_read ok, and auth_gated_surface auth_required
-  - scripts/speculoos-loop status --repo . --json reported vibe.http_ok true and vibe.forward_alive true
+  - local cockpit status reported tools_list ok, local_read ok, and auth_gated_surface auth_required
+  - scripts/speculoos-loop status --repo . --json reported local cockpit health ok
   - speculoos-loop validate --repo . --task pr-020-vibe-sidecar-repair-status --json passed with only expected dirty-worktree/no-upstream warnings before commit
   - GitHub PR #31 merged into dev at 29b35d411c7e7ae083fbc109d23ca150e6e0a2de and the remote feature branch was deleted
   - GitHub Actions CI passed for PR #31 on run 27950246793

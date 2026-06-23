@@ -34,7 +34,7 @@ scripts/model-carte pricing-import \
   --source-url https://openrouter.ai/models
 ```
 
-Supported source families are `llm-prices`, `genai-prices`, `litellm`, `openrouter`, and `official-provider`. Imports are offline normalization steps: the CLI reads a local JSON file, records source URL/capture metadata, converts prices to per-million-token units where possible, and never calls provider APIs by itself.
+Supported source families are `llm-prices`, `genai-prices`, `litellm`, `openrouter`, `official-provider`, `image-prices`, `official-image-pricing`, and `aggregator-image-pricing`. Imports are offline normalization steps: the CLI reads a local JSON file, records source URL/capture metadata, converts token prices to per-million-token units where possible, preserves image-native fields such as price per image/megapixel/credit, and never calls provider APIs by itself.
 
 Import benchmark snapshots into normalized score evidence:
 
@@ -45,7 +45,7 @@ scripts/model-carte benchmark-import \
   --source-url https://artificialanalysis.ai/api/v2/language/models/free
 ```
 
-Supported benchmark source families are `openrouter-benchmarks` and `artificial-analysis-language-models`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
+Supported benchmark source families are `openrouter-benchmarks`, `artificial-analysis-language-models`, `artificial-analysis-image-models`, and `image-editing-benchmark`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
 
 Check route and source readiness without printing key values:
 
@@ -107,6 +107,7 @@ Create and validate an offline eval template before any live model calls:
 
 ```bash
 scripts/model-carte eval-plan --task paper-classification-v1 --pretty
+scripts/model-carte eval-plan --task image-cleanup-inpainting-v1 --pretty
 scripts/model-carte eval-validate --cases .model-carte/evals/paper-classification-v1/cases.template.jsonl --pretty
 ```
 
@@ -119,7 +120,7 @@ scripts/model-carte eval-run \
   --pretty
 ```
 
-The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
+The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. For image cleanup/inpainting, keep real image inputs, masks, expected edits, and score sheets in ignored local artifacts; committed task metadata should use generic local-evaluation wording. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
 
 Use score controls when you want a different advisory ranking emphasis without editing the task spec file:
 
@@ -136,9 +137,11 @@ scripts/model-carte task-profiles --pretty
 scripts/model-carte task-profiles --profile tool-use-v1 --pretty
 ```
 
-Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
+Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, image cleanup/inpainting, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
 
-The seeded embeddings/retrieval shortlist covers the current current embedding baseline and the candidates the evaluation should compare before changing runtime retrieval defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the current runtime does not have dedicated local embedding compute for that path.
+The seeded embeddings/retrieval shortlist covers the current embedding baseline and the candidates the evaluation should compare before changing runtime retrieval defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the current runtime does not have dedicated local embedding compute for that path.
+
+The seeded image cleanup/inpainting shortlist covers API-hosted routes only: OpenAI GPT Image, Google Gemini/Nano Banana image editing, FLUX Kontext, Stability, Qwen Image Edit, ByteDance SeedEdit, Tencent HunyuanImage, Kling/Kolors, Bria, Recraft, Photoroom, Clipdrop, and Ideogram. Local ComfyUI/Stable Diffusion/LaMa paths are intentionally out of scope unless a dedicated GPU host becomes available.
 
 ## Current Scope
 
@@ -148,11 +151,12 @@ The seeded embeddings/retrieval shortlist covers the current current embedding b
 - Produce Markdown advisory reports.
 - Keep route readiness separate from fit ranking.
 - Model multiple route layers per candidate, including local LiteLLM aliases, direct provider routes, OpenRouter routes, self-host candidates, and benchmark-only placeholders.
-- Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, and regular/post-promo price fields.
-- Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
-- Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, and adjudication.
-- Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
+- Store dated pricing snapshots with source URL, capture timestamp, currency/unit, promo flag, promo expiry, regular/post-promo price fields, and image-native price metadata when available.
+- Store normalized benchmark scores from OpenRouter benchmark aggregates, Artificial Analysis language-model snapshots, and structured image-editing benchmark snapshots.
+- Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, image cleanup/inpainting, and adjudication.
+- Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, MiniMax, FLUX, Stability, SeedEdit, Hunyuan, Kling/Kolors, Bria, Recraft, Photoroom, Clipdrop, and Ideogram families.
 - Seed embedding/retrieval candidates across Gemini, Mistral/Codestral, OpenAI, Voyage, Qwen/DashScope, Cohere, and Jina for sandbox memory retrieval evals.
+- Seed API-only image-editing candidates for cleanup/inpainting evals while keeping local image cases out of Git.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
 - Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
@@ -183,4 +187,4 @@ Model a la Carte is licensed under the Apache License, Version 2.0. See [LICENSE
 
 - Automatic routing.
 - Paid benchmark/API calls.
-- local cockpit/GitHub writes without explicit approval.
+- External writes without explicit approval.

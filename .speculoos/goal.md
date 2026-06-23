@@ -12,7 +12,7 @@ Ready for the next feature task after PR-014:
 - future OpenRouter, Artificial Analysis, and Hugging Face source snapshots now only need the relevant env keys added before running `source-fetch`;
 - repo-local release metadata records `v0.1.0` and `v0.1.1` as published;
 - GitHub Project is active and linked through the constrained Mergeguez lane;
-- local cockpit remains a planned cockpit/status surface, not a blocker for local package bootstrap.
+- The local cockpit remains a planned cockpit/status surface, not a blocker for local package bootstrap.
 
 ## Guardrails
 
