@@ -13,6 +13,7 @@ scripts/model-carte doctor --pretty
 scripts/model-carte route-health --pretty
 scripts/model-carte recommend --pretty
 scripts/model-carte recommend --task coding-v1 --pretty
+scripts/model-carte recommend --task embeddings-retrieval-v1 --pretty
 scripts/model-carte report paper-classification-v1
 ```
 
@@ -137,6 +138,8 @@ scripts/model-carte task-profiles --profile tool-use-v1 --pretty
 
 Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, and adjudication. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
 
+The seeded embeddings/retrieval shortlist covers the current OpenClaw memory baseline and the candidates Franck wants to evaluate before changing memorySearch defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the OpenClaw server does not have spare compute for that path.
+
 ## Current Scope
 
 - Seed a benchmark-informed model registry.
@@ -149,6 +152,7 @@ Built-in profiles cover paper classification, coding, long-context research, too
 - Store normalized benchmark scores from OpenRouter benchmark aggregates and Artificial Analysis language-model snapshots.
 - Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, and adjudication.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, and MiniMax families.
+- Seed embedding/retrieval candidates across Gemini, Mistral/Codestral, OpenAI, Voyage, Qwen/DashScope, Cohere, and Jina for sandbox memory retrieval evals.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
 - Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.

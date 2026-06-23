@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Nothing yet.
+- Seed the full OpenClaw memory embedding evaluation shortlist: Gemini
+  Embedding 001, Mistral Embed, Codestral Embed, OpenAI
+  text-embedding-3-small/large, Voyage 4 Lite / 4 / 4 Large, Qwen
+  text-embedding-v4, Cohere Embed v4, and Jina Embeddings v4.
+  Local/self-hosted embeddings stay out of scope because the OpenClaw server
+  does not have spare compute.
 
 ## v0.2.0 - Planned
 

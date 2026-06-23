@@ -1,0 +1,30 @@
+id: pr-023-memory-embedding-shortlist
+title: Memory embedding evaluation shortlist
+status: implementation-complete
+scope:
+  - seed the OpenClaw memory embedding evaluation shortlist
+  - include Gemini Embedding 001 as the current local LiteLLM memory baseline
+  - add Mistral, Codestral, OpenAI, Voyage, Qwen, Cohere, and Jina embedding candidates
+  - add aliases and route metadata needed for source matching and route readiness checks
+  - document that local/self-hosted embeddings are out of scope because server compute is constrained
+out_of_scope:
+  - changing live OpenClaw memorySearch defaults
+  - adding image-editing or inpainting model profiles
+  - adding provider API keys
+  - running paid provider evals
+  - adding local/self-hosted embedding candidates
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - recommend --task embeddings-retrieval-v1 ranks the seeded embedding candidates
+  - README and release notes document the shortlist and no-local-compute constraint
+evidence:
+  - git diff --check passed
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests passed: 33 tests
+  - scripts/model-carte-smoke passed
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-023-memory-embedding-shortlist --json passed with only expected dirty-worktree/no-upstream warnings before commit
+notes:
+  - This task is intentionally separate from the future image-cleanup/inpainting evaluation work.
+  - Future image-editing work should use generic private-production wording in committed metadata and keep Le Reubell-specific files in ignored/private workspace artifacts.

@@ -71,7 +71,7 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 16)
+        self.assertEqual(result["seeded_models"], 27)
         self.assertEqual(result["task_profiles"], 9)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
@@ -80,7 +80,7 @@ class ModelCarteCliTests(unittest.TestCase):
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 16)
+        self.assertEqual(model_count, 27)
         self.assertEqual(task_count, 9)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
@@ -123,10 +123,34 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(nex["rationale"]["required_capability_status"]["coding"], "declared_unverified")
         self.assertIn("tool_calling", nex["rationale"]["preferred_hits"])
 
+    def test_embeddings_profile_ranks_embedding_candidates(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("recommend", "--task", "embeddings-retrieval-v1", "--limit", "12", "--pretty").stdout)
+        self.assertEqual(data["task_id"], "embeddings-retrieval-v1")
+        expected = {
+            "cohere-embed-v4",
+            "codestral-embed-2505",
+            "gemini-embedding-001",
+            "jina-embeddings-v4",
+            "mistral-embed",
+            "qwen-text-embedding-v4",
+            "text-embedding-3-large",
+            "text-embedding-3-small",
+            "voyage-4",
+            "voyage-4-large",
+            "voyage-4-lite",
+        }
+        recommendations = data["recommendations"]
+        ranked_embedding_ids = {row["model_id"] for row in recommendations if row["role"] == "embedding_retriever"}
+        self.assertTrue(expected.issubset(ranked_embedding_ids))
+        self.assertTrue(all(not row["rationale"]["required_missing"] for row in recommendations[: len(expected)]))
+        gemini = [row for row in recommendations if row["model_id"] == "gemini-embedding-001"][0]
+        self.assertIn("local_litellm_alias", {route["layer"] for route in gemini["routes"]})
+
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 16)
+        self.assertEqual(doctor["models"], 27)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -525,7 +549,7 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
 
     def test_recommend_exposes_task_profile_issues(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20").stdout)
+        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "40").stdout)
         qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
