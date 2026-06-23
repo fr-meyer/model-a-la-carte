@@ -29,4 +29,5 @@ notes:
   - PR #22 promoted dev to main for v0.1.1 on 2026-06-22.
   - v0.1.1 was published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1 on 2026-06-22.
   - PR #24 was merged into dev for task-family benchmark selectors on 2026-06-22 and updated in Project #2 to status Done.
-  - There is no active feature PR after the PR-014 metadata closeout.
+  - PR #37 was merged into dev for the image editing evaluation profile on 2026-06-23 and updated in Project #2 to status Done.
+  - There is no active feature PR after the PR-037 metadata closeout.

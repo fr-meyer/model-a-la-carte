@@ -1,18 +1,17 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-024-image-editing-eval-profile
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-024-image-editing-eval-profile
+  working_branch: null
 status:
-  phase: in-review
+  phase: idle
   pret_a_coder: satisfied-local
-  blocker_summary:
-    - PR #37 is open against dev and awaiting review/merge approval.
+  blocker_summary: []
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -27,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 33 passed, 0 failed
+    result: 37 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -59,11 +58,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: merged
     number: 37
     url: https://github.com/fr-meyer/model-a-la-carte/pull/37
     base_branch: dev
     head_branch: feature/pr-024-image-editing-eval-profile
+    head_sha: 94d16a80a37c10f2aced12cc2a8b6750baa36b53
+    merge_commit: 05e3cc7821a77ec5a09b002941cf3fdd2830f95b
+    project_status: Done
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted
