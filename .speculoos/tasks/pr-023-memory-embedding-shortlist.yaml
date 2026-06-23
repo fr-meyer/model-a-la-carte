@@ -1,6 +1,6 @@
 id: pr-023-memory-embedding-shortlist
 title: Memory embedding evaluation shortlist
-status: implementation-complete
+status: in_review
 scope:
   - seed the OpenClaw memory embedding evaluation shortlist
   - include Gemini Embedding 001 as the current local LiteLLM memory baseline
@@ -24,7 +24,8 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests passed: 33 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-023-memory-embedding-shortlist --json passed with only expected dirty-worktree/no-upstream warnings before commit
+  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-023-memory-embedding-shortlist --json passed after commit with no blockers, clean worktree, and only the expected no-upstream warning before first push
+  - Mergeguez opened https://github.com/fr-meyer/model-a-la-carte/pull/36 against dev
 notes:
   - This task is intentionally separate from the future image-cleanup/inpainting evaluation work.
   - Future image-editing work should use generic private-production wording in committed metadata and keep Le Reubell-specific files in ignored/private workspace artifacts.
