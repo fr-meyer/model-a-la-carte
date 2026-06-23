@@ -71,25 +71,27 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 27)
-        self.assertEqual(result["task_profiles"], 9)
+        self.assertEqual(result["seeded_models"], 43)
+        self.assertEqual(result["task_profiles"], 10)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
         self.assertIn("embeddings-retrieval-v1", result["wrote_default_tasks"])
+        self.assertIn("image-cleanup-inpainting-v1", result["wrote_default_tasks"])
         self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 27)
-        self.assertEqual(task_count, 9)
+        self.assertEqual(model_count, 43)
+        self.assertEqual(task_count, 10)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
-        self.assertEqual(data["count"], 9)
+        self.assertEqual(data["count"], 10)
         self.assertIn("coding-v1", data["profile_ids"])
         self.assertIn("long-context-research-v1", data["profile_ids"])
         self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
+        self.assertIn("image-cleanup-inpainting-v1", data["profile_ids"])
         coding = [row for row in data["profiles"] if row["id"] == "coding-v1"][0]
         self.assertEqual(coding["task_family"], "coding")
         self.assertTrue(coding["benchmark_selectors"])
@@ -147,10 +149,43 @@ class ModelCarteCliTests(unittest.TestCase):
         gemini = [row for row in recommendations if row["model_id"] == "gemini-embedding-001"][0]
         self.assertIn("local_litellm_alias", {route["layer"] for route in gemini["routes"]})
 
+    def test_image_cleanup_profile_ranks_api_image_candidates(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "24", "--pretty").stdout)
+        self.assertEqual(data["task_id"], "image-cleanup-inpainting-v1")
+        expected = {
+            "bria-fibo-edit",
+            "clipdrop-remove-text",
+            "flux-1-kontext-pro",
+            "gemini-2-5-flash-image-edit",
+            "gemini-3-pro-image-edit",
+            "gpt-image-2-edit",
+            "hunyuan-image-3-instruct",
+            "ideogram-instructional-edit",
+            "kling-kolors-inpainting",
+            "photoroom-image-editing-api",
+            "qwen-image-edit-max",
+            "qwen-image-edit-plus",
+            "recraft-v4-image-edit",
+            "seededit-3-0",
+            "stability-stable-image-edit",
+        }
+        recommendations = data["recommendations"]
+        ranked_image_ids = {row["model_id"] for row in recommendations if row["role"] in {"image_editor", "image_cleanup_specialist"}}
+        self.assertTrue(expected.issubset(ranked_image_ids))
+        self.assertTrue(
+            all(
+                row["rationale"]["required_capability_status"]["image_editing"] == "declared_unverified"
+                for row in recommendations
+                if row["model_id"] in expected
+            )
+        )
+        self.assertEqual(data["task_profile"]["constraints"]["local_gpu_available"], False)
+
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 27)
+        self.assertEqual(doctor["models"], 43)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -485,6 +520,20 @@ model_list:
         encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
         self.assertNotIn("api_key", encoded.lower())
 
+    def test_eval_plan_for_image_cleanup_uses_synthetic_template(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(self.run_cli("eval-plan", "--task", "image-cleanup-inpainting-v1", "--pretty").stdout)
+        self.assertEqual(planned["status"], "written")
+        cases = Path(planned["cases"])
+        rows = [json.loads(line) for line in cases.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(planned["synthetic_template_cases"], 2)
+        self.assertEqual({row["input"]["operation"] for row in rows}, {"cleanup_inpainting", "object_cleanup"})
+        self.assertTrue(all(row["metadata"]["replace_with_local_ignored_case"] for row in rows))
+        encoded = json.dumps(rows).lower()
+        self.assertIn("local-image-placeholder", encoded)
+        for forbidden in ("specific-property-name", "real-listing-image"):
+            self.assertNotIn(forbidden, encoded)
+
     def test_eval_run_executes_local_command_with_filtered_env(self) -> None:
         self.run_cli("init")
         planned = json.loads(self.run_cli("eval-plan", "--pretty").stdout)
@@ -549,7 +598,7 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
 
     def test_recommend_exposes_task_profile_issues(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "40").stdout)
+        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "60").stdout)
         qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
@@ -831,6 +880,50 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 5.0)
         self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 25.0)
 
+    def test_pricing_import_image_pricing_records_image_native_fields(self) -> None:
+        self.run_cli("init")
+        source = self.root / "image-prices.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "models": [
+                        {
+                            "id": "qwen-image-edit-plus",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.03,
+                            "billing_unit": "image",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "official-image-pricing",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://www.alibabacloud.com/help/en/model-studio/models",
+                "--captured-at",
+                "2026-06-23T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        snapshot = result["snapshots"][0]
+        self.assertEqual(snapshot["model_id"], "qwen-image-edit-plus")
+        self.assertEqual(snapshot["unit"], "image")
+        self.assertAlmostEqual(snapshot["image_pricing"]["price_per_image"], 0.03)
+        with sqlite3.connect(self.db) as conn:
+            row = conn.execute("SELECT unit, input_price_per_million, raw_json FROM pricing_snapshots").fetchone()
+        self.assertEqual(row[0], "image")
+        self.assertAlmostEqual(row[1], 0.03)
+        self.assertAlmostEqual(json.loads(row[2])["image_pricing"]["price_per_image"], 0.03)
+
     def test_benchmark_import_openrouter_records_index_scores(self) -> None:
         self.run_cli("init")
         source = self.root / "openrouter-benchmarks.json"
@@ -979,6 +1072,44 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
             }
         self.assertAlmostEqual(metrics["artificial_analysis_intelligence_index"], 51.2)
         self.assertAlmostEqual(metrics["median_output_tokens_per_second"], 37.5)
+
+    def test_benchmark_import_artificial_analysis_image_models(self) -> None:
+        self.run_cli("init")
+        source = self.root / "aa-image-models.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1210},
+                            "performance": {"median_generation_time_seconds": 7.5},
+                            "pricing": {"price_per_image": 0.03},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "artificial-analysis-image-models",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://artificialanalysis.ai/image/leaderboard/editing",
+                "--captured-at",
+                "2026-06-23T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 3)
+        self.assertEqual(result["matched_models"], ["qwen-image-edit-plus"])
+        self.assertEqual({row["metric"] for row in result["scores"]}, {"image_editing_elo", "median_generation_time_seconds", "price_per_image"})
 
     def test_benchmark_import_dry_run_does_not_write_scores(self) -> None:
         self.run_cli("init")

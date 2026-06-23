@@ -10,7 +10,7 @@ out_of_scope:
   - moving or recreating v0.1.0 or v0.1.1
   - publishing package artifacts to PyPI
   - changing live runtime model routing defaults
-  - configuring local cockpit cloud or OAuth
+  - configuring cockpit cloud or OAuth
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
   - python3 -m unittest discover -s tests -v passes
@@ -32,4 +32,4 @@ evidence:
   - Provider smoke live probes passed for Artificial Analysis, Hugging Face, OpenRouter benchmarks, and OpenRouter models
   - Source refresh fetched Hugging Face, OpenRouter benchmarks, and OpenRouter models; Artificial Analysis was skipped by the same-day free-tier guard
   - Local eval-run smoke completed 2 coding-v1 synthetic cases with 2 passed and sensitive env names filtered
-  - Weekly Weekly refresh schedule verification completed ok
+  - Weekly refresh schedule verification completed ok

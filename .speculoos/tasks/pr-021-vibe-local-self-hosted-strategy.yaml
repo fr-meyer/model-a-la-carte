@@ -1,23 +1,23 @@
 id: pr-021-vibe-local-self-hosted-strategy
-title: local cockpit local self-hosted strategy
+title: local cockpit self-hosted strategy
 status: merged-to-dev
 scope:
   - record self-hosted/local local cockpit as the chosen strategy
-  - clarify that local cockpit cloud-auth MCP organization/project write surfaces are intentionally not configured
+  - clarify that cockpit cloud-auth MCP organization/project write surfaces are intentionally not configured
   - keep Mergeguez as the owner of GitHub/Project writes
   - keep local SQLite helpers as the standard local cockpit task bridge
 out_of_scope:
-  - configuring local cockpit OAuth/session auth
-  - relying on local cockpit cloud organization/project write APIs
+  - configuring cockpit OAuth/session auth
+  - relying on cockpit cloud organization/project write APIs
   - changing package runtime behavior
 acceptance:
   - .speculoos/surfaces/vibe-kanban.yaml marks service health as local self-hosted
   - manifest local cockpit status no longer presents cloud auth as pending work
   - Speculoos validation passes
 evidence:
-  - scripts/local-cockpit-mcp status --timeout 20 reported status ok, local_read ok, and cloud_auth_not_configured for cloud organization/project write APIs
+  - local cockpit status reported status ok, local_read ok, and cloud_auth_not_configured for cloud organization/project write APIs
   - local cockpit service status reported healthy
-  - speculoos-loop status --repo . --json reported vibe.http_ok true and vibe.forward_alive true
+  - speculoos-loop status --repo . --json reported local cockpit health ok
   - speculoos-loop validate --repo . --task pr-021-vibe-local-self-hosted-strategy --json passed with only expected dirty-worktree/no-upstream warnings before commit
   - GitHub PR #32 merged into dev at 44fb45ef9f75c98e7c86be4f0b070982f19b6d38 and the remote feature branch was deleted
   - GitHub Actions CI passed for PR #32 on run 27952485876

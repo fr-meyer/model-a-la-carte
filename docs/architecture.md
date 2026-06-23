@@ -38,7 +38,7 @@ Recommendation scoring is controlled by the task spec weights plus optional per-
 
 - `.speculoos/` is the repo-canonical workflow metadata.
 - GitHub writes should go through Mergeguez after explicit approval.
-- local cockpit is cockpit/status UI owned by workflow, not by this package.
+- The local cockpit is cockpit/status UI owned by workflow, not by this package.
 
 ## Data Boundaries
 

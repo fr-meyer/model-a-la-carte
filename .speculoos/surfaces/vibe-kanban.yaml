@@ -1,7 +1,7 @@
 surface: vibe-kanban
 status: service-healthy-local-self-hosted
 authority: cockpit-only
-target: independent-local-cockpit-kanban-sidecar
+target: local-cockpit-sidecar
 last_checked_at: 2026-06-22T11:41:14Z
 health:
   service_http_ok: true
@@ -13,8 +13,8 @@ health:
   mcp_cloud_auth_surface: intentionally_not_configured
 notes:
   - .speculoos remains canonical repo state.
-  - local cockpit is workflow cockpit/status UI.
-  - Durable target is the host-side local-cockpit-kanban sidecar with bind-mounted repos/state.
-  - workspace helper now launches the pinned local cockpit binary with setsid so it survives after the launcher shell exits.
-  - Self-hosted/local local cockpit is the chosen strategy: use the web UI, local repository/task cockpit, local SQLite helper bridge, and Speculoos status.
-  - local cockpit cloud organization/project write surfaces are intentionally not configured; GitHub/Project writes remain owned by Mergeguez.
+  - The local cockpit is workflow status UI.
+  - Durable target is a host-side local cockpit sidecar with bind-mounted repos/state.
+  - workspace helper launches the pinned cockpit service as a detached process.
+  - A self-hosted/local cockpit is the chosen strategy: use the web UI, local repository/task view, local helper bridge, and workflow status.
+  - Cloud cockpit write surfaces are intentionally not configured; GitHub/project writes remain owned by the brokered workflow.

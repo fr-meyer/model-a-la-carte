@@ -38,7 +38,7 @@ included_pull_requests:
     title: "chore: record local cockpit sidecar repair status"
     merge_commit: 29b35d411c7e7ae083fbc109d23ca150e6e0a2de
   - number: 32
-    title: "docs: record local cockpit local self-hosted strategy"
+    title: "docs: record local cockpit self-hosted strategy"
     merge_commit: 44fb45ef9f75c98e7c86be4f0b070982f19b6d38
   - number: 33
     title: "release: prepare v0.2.0"
@@ -87,5 +87,5 @@ operations:
       - fetched huggingface-official-benchmarks, openrouter-benchmarks, and openrouter-models
       - skipped artificial-analysis-language-models because same-day free-tier snapshot already existed
 notes:
-  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and local cockpit local self-hosted status.
+  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and local cockpit self-hosted status.
   - Published through the dev-to-main release PR, annotated SemVer tag, and GitHub Release flow on 2026-06-22.

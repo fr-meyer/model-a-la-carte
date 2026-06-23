@@ -1,0 +1,36 @@
+id: pr-024-image-editing-eval-profile
+title: Image editing evaluation profile
+status: in_review
+scope:
+  - add an API-only image cleanup and inpainting task profile
+  - seed image-editing provider candidates for local image-instruction evaluation
+  - add image-native pricing import fields for price per image, megapixel, credit, and operation
+  - add image-editing benchmark import support for structured Artificial Analysis and external comparison snapshots
+  - generate synthetic eval templates that do not include real image inputs
+out_of_scope:
+  - naming the sensitive use case in committed metadata
+  - committing real image inputs, masks, or outputs
+  - adding provider API keys
+  - running paid image model calls
+  - local ComfyUI, Stable Diffusion, LaMa, or other no-GPU local inference paths
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - recommend --task image-cleanup-inpainting-v1 ranks the seeded image candidates
+  - pricing-import accepts image-native source rows and preserves image pricing metadata
+  - benchmark-import accepts image-editing benchmark rows and matches seeded candidates
+  - eval-plan --task image-cleanup-inpainting-v1 writes synthetic placeholders
+evidence:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests passed: 37 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - privacy wording scan passed for committed metadata and source paths; no use-case-specific name remains
+  - speculoos validate --repo . --task pr-024-image-editing-eval-profile --json passed before commit with only expected dirty-worktree/no-upstream warnings
+  - speculoos validate --repo . --task pr-024-image-editing-eval-profile --json passed after commit with clean worktree and only expected no-upstream warning
+  - Mergeguez opened https://github.com/fr-meyer/model-a-la-carte/pull/37 against dev
+  - GitHub project item was added as In Progress
+notes:
+  - Use generic committed wording such as local image cleanup/inpainting evaluation.
+  - Keep use-case-specific images, masks, captions, scoring cases, and outputs in ignored local artifacts only.
