@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-026-pullfrog-workflow
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: null
+  working_branch: feature/pr-026-pullfrog-workflow
 status:
-  phase: idle
+  phase: in_review
   pret_a_coder: satisfied-local
   blocker_summary: []
 release_policy:
@@ -47,8 +47,8 @@ surfaces:
     enabled: true
     authority: canonical
   github_issue:
-    enabled: planned
-    status: not-yet-used
+    enabled: true
+    status: active
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -58,14 +58,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: merged
-    number: 37
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/37
+    status: not-yet-opened
+    number: null
+    url: null
     base_branch: dev
-    head_branch: feature/pr-024-image-editing-eval-profile
-    head_sha: 94d16a80a37c10f2aced12cc2a8b6750baa36b53
-    merge_commit: 05e3cc7821a77ec5a09b002941cf3fdd2830f95b
-    project_status: Done
+    head_branch: feature/pr-026-pullfrog-workflow
+    head_sha: null
+    merge_commit: null
+    project_status: In Progress
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted
