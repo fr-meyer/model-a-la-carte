@@ -18,10 +18,10 @@ project:
 current_task:
   id: pr-025-image-evidence-refresh
   issue: 39
-  pull_request: null
-  project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
+  pull_request: 43
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
   issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
@@ -40,4 +40,5 @@ notes:
   - Issue #41 was created for pr-026-pullfrog-workflow on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqqOY.
   - PR #42 was opened for pr-026-pullfrog-workflow, merged into dev on 2026-06-24, and its Project #2 item PVTI_lAHOAZY4Cs4BbK12zgwqtuU was moved to Done.
   - Issue #39 was created for pr-025-image-evidence-refresh on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqL0g; title/body later expanded to evidence-adjusted ranking.
-  - PR #40 was opened for pr-025-image-evidence-refresh on 2026-06-24 and later superseded by a rebased PR after the Pullfrog workflow bootstrap landed on dev.
+  - PR #40 was opened for pr-025-image-evidence-refresh on 2026-06-24 and later superseded by rebased PR #43 after the Pullfrog workflow bootstrap landed on dev.
+  - PR #43 was opened for pr-025-image-evidence-refresh on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqz64.
