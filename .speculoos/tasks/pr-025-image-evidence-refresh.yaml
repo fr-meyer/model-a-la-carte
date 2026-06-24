@@ -1,0 +1,67 @@
+id: pr-025-image-evidence-refresh
+title: Image evidence refresh, provider pricing, and evidence-adjusted ranking
+status: in_review
+scope:
+  - add a local model profile and aliases for Gemini 3.1 Flash Image / Nano Banana 2 image editing
+  - import dated official Gemini image-pricing evidence into the ignored local registry
+  - import dated official Alibaba Qwen, Black Forest Labs FLUX, and OpenAI GPT Image pricing evidence into the ignored local registry
+  - import curated image-editing benchmark evidence into the ignored local registry
+  - regenerate the image cleanup/inpainting advisory report from local database evidence
+  - use imported pricing and benchmark snapshots as fit-score inputs instead of report-only annotations
+  - fix report wording so imported dated pricing suppresses stale missing_price rationale text
+  - fix Qwen alias matching so base qwen-image-edit pricing is not attached to Qwen Image Edit Plus
+  - keep benchmark-only per-image price estimates out of cost scoring unless an official dated pricing snapshot exists for that model
+out_of_scope:
+  - committing raw provider snapshots, generated local reports, or eval image inputs
+  - adding provider API keys
+  - running paid image generation or editing calls
+  - changing live OpenClaw runtime routing defaults
+  - importing unofficial Qwen Image Edit Plus quality scores without a clean dated source
+  - treating benchmark-only price estimates as official provider pricing
+acceptance:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - recommend --task image-cleanup-inpainting-v1 can rank Gemini 3.1 Flash Image as an image-editing candidate
+  - pricing-import matches official-image-pricing rows for Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, and Gemini 3 Pro Image
+  - pricing-import matches official-image-pricing rows for Qwen Image Edit Plus/Max, FLUX.1 Kontext Pro/Max, and GPT Image 2
+  - benchmark-import matches curated image-editing rows for Gemini, FLUX, Hunyuan, SeedEdit, and GPT image candidates
+  - report image-cleanup-inpainting-v1 renders dated pricing and benchmark evidence without false missing_price wording for priced rows
+  - report brief labels rows with pricing but no benchmark as benchmark missing rather than vague missing evidence
+  - recommend uses imported official pricing snapshots as cost fit-score inputs when available
+  - recommend uses imported benchmark scores as quality/speed fit-score inputs when available
+  - recommend keeps benchmark-only price estimates out of cost scoring unless a dated pricing snapshot exists for the model
+  - report Best Fit Ranking shows whether quality/cost/speed came from seed priors, pricing snapshots, or benchmark metrics
+  - Qwen Image Edit Plus aliases do not match the distinct base qwen-image-edit price row
+evidence:
+  - git branch created locally: feature/pr-025-image-evidence-refresh-rebased
+  - GitHub issue #39 created for the task and added to Project #2 as In Progress
+  - dated Google official image-pricing snapshot imported into ignored .model-carte/registry.sqlite
+  - dated Alibaba Qwen official image-pricing snapshot imported into ignored .model-carte/registry.sqlite
+  - dated Black Forest Labs FLUX official image-pricing snapshot imported into ignored .model-carte/registry.sqlite
+  - dated OpenAI GPT Image 2 official token-pricing snapshot imported into ignored .model-carte/registry.sqlite
+  - curated Artificial Analysis image-editing snapshot imported into ignored .model-carte/registry.sqlite
+  - report regenerated at ignored path .model-carte/reports/image-cleanup-inpainting-v1-20260624T034539Z.md
+  - provider-neutral report regenerated at ignored path .model-carte/reports/image-cleanup-inpainting-v1-20260624T041838Z.md
+  - GitHub issue #39 updated to provider-pricing scope after the provider-neutral correction
+  - evidence-adjusted scoring implemented so imported pricing/benchmark snapshots affect recommendation order
+  - provider-neutral report regenerated again with evidence-adjusted component sources at ignored path .model-carte/reports/image-cleanup-inpainting-v1-20260624T041838Z.md
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - python3 -m unittest discover -s tests -v passed: 39 tests after evidence-adjusted scoring update
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-025-image-evidence-refresh passed with only expected dirty-worktree and no-upstream warnings before commit
+  - OpenRouter regular per-million promo fields parsing fixed so regular fallback prices are not multiplied as per-token prices
+links:
+  issue: https://github.com/fr-meyer/model-a-la-carte/issues/39
+  pull_request: null
+  issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
+  pull_request_project_item: null
+  spec: specs/pr-025-image-evidence-refresh/spec.md
+  plan: specs/pr-025-image-evidence-refresh/plan.md
+  tasks: specs/pr-025-image-evidence-refresh/tasks.md
+notes:
+  - Local source snapshots and generated reports are intentionally ignored artifacts.
+  - Qwen Image Edit Plus now has clean official pricing in the local registry, but still lacks a current normalized public benchmark score in this evidence set.
+  - OpenAI GPT Image 2 official pricing is token-based; the report keeps official token pricing separate from Artificial Analysis per-image cost estimates.
+  - The regenerated report is advisory only and does not change live routing defaults.
