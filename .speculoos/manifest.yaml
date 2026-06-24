@@ -63,7 +63,7 @@ surfaces:
     url: https://github.com/fr-meyer/model-a-la-carte/pull/40
     base_branch: dev
     head_branch: feature/pr-025-image-evidence-refresh
-    head_sha: d29a1792c528973c6e45d827249ea7ed6bb69fd8
+    head_sha: null
     merge_commit: null
     project_status: In Progress
   vibe_kanban:
