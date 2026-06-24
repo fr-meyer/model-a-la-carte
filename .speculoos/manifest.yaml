@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-026-pullfrog-workflow
+canonical_task: pr-025-image-evidence-refresh
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-026-pullfrog-workflow
+  working_branch: feature/pr-025-image-evidence-refresh-rebased
 status:
   phase: in_review
   pret_a_coder: satisfied-local
@@ -26,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 37 passed, 0 failed
+    result: 39 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -59,10 +59,10 @@ surfaces:
   github_pull_request:
     enabled: true
     status: open
-    number: 42
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/42
+    number: 43
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/43
     base_branch: dev
-    head_branch: feature/pr-026-pullfrog-workflow
+    head_branch: feature/pr-025-image-evidence-refresh-rebased
     head_sha: null
     merge_commit: null
     project_status: In Progress

@@ -628,6 +628,23 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "notes": "High-quality Gemini image-editing candidate; especially interesting for bilingual visual work after deterministic text overlays.",
     },
     {
+        "id": "gemini-3-1-flash-image-edit",
+        "canonical_name": "Nano Banana 2 / Gemini 3.1 Flash Image",
+        "provider": "google",
+        "route": "google/gemini-3.1-flash-image",
+        "role": "image_editor",
+        "status": "available_if_key",
+        "context_tokens": 0,
+        "input_price_per_million": None,
+        "output_price_per_million": None,
+        "quality_prior": 91,
+        "speed_prior": 82,
+        "cost_prior": 82,
+        "capabilities": ["image_editing", "inpainting", "object_removal", "text_removal", "image_generation", "multilingual", "preserve_landmarks", "low_cost", "commercial_use", "api_only", "high_quality"],
+        "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        "notes": "Current all-around Gemini image-editing candidate; start here when price/quality matters more than absolute lowest cost.",
+    },
+    {
         "id": "gemini-2-5-flash-image-edit",
         "canonical_name": "Nano Banana / Gemini 2.5 Flash Image",
         "provider": "google",
@@ -1329,6 +1346,16 @@ MODEL_ALIAS_SEEDS = {
         "nano banana",
         "gemini flash image",
     ],
+    "gemini-3-1-flash-image-edit": [
+        "google/gemini-3.1-flash-image",
+        "google/gemini-3-1-flash-image",
+        "gemini-3.1-flash-image",
+        "gemini-3-1-flash-image",
+        "nano-banana-2",
+        "nano banana 2",
+        "gemini 3.1 flash image",
+        "gemini 3-1 flash image",
+    ],
     "gemini-3-pro-image-edit": [
         "google/gemini-3-pro-image-preview",
         "gemini-3-pro-image",
@@ -1369,7 +1396,7 @@ MODEL_ALIAS_SEEDS = {
         "text-embedding-v4",
     ],
     "qwen-image-edit-max": ["dashscope/qwen-image-edit-max", "qwen/qwen-image-edit-max", "qwen-image-edit-max", "qwen image edit max"],
-    "qwen-image-edit-plus": ["dashscope/qwen-image-edit-plus", "qwen/qwen-image-edit-plus", "qwen-image-edit-plus", "qwen image edit plus", "qwen-image-edit"],
+    "qwen-image-edit-plus": ["dashscope/qwen-image-edit-plus", "qwen/qwen-image-edit-plus", "qwen-image-edit-plus", "qwen image edit plus"],
     "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
     "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
     "recraft-v4-image-edit": ["recraft/recraft-v4-image-edit", "recraft-v4-image-edit", "recraft image editing", "recraft v4"],
@@ -2302,6 +2329,8 @@ def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: 
         return None
     field = field_name.lower()
     unit = str(row.get("unit") or row.get("price_unit") or "").lower()
+    if "per_million" in field or "per_1m" in field or "per_mtok" in field or field.endswith("_mtok"):
+        return parsed
     source_price_is_single_unit = (
         "per_token" in field
         or "cost_per_token" in field
@@ -2435,6 +2464,8 @@ def image_pricing_from_row(row: dict[str, Any]) -> dict[str, Any]:
     credits_per_image = parse_float(first_present(row, [credits_field])) if credits_field else None
     if price_per_image is None and price_per_credit is not None and credits_per_image is not None:
         price_per_image = price_per_credit * credits_per_image
+    if price_per_image is None and price_per_megapixel is None and price_per_credit is None and credits_per_image is None:
+        return {}
 
     operation = first_present(row, ["operation", "endpoint", "capability", "task_type"])
     billing_unit = first_present(row, ["billing_unit", "unit", "price_unit"])
@@ -2853,8 +2884,11 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
 
 def benchmark_summary(scores: list[dict[str, Any]]) -> str:
     if not scores:
-        return "missing"
+        return "benchmark missing"
     priority = [
+        "image_editing_elo",
+        "price_per_image",
+        "median_generation_time_seconds",
         "intelligence_index",
         "artificial_analysis_intelligence_index",
         "coding_index",
@@ -2921,6 +2955,25 @@ def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> l
     return warnings
 
 
+def report_profile_issues(profile_issues: list[str], pricing: dict[str, Any] | None) -> list[str]:
+    if pricing:
+        return [issue for issue in profile_issues if issue != "missing_price"]
+    return profile_issues
+
+
+def report_score_component(rationale: dict[str, Any], name: str) -> str:
+    components = rationale.get("score_components") or {}
+    score = components.get(f"{name}_score", rationale.get(f"{name}_prior"))
+    source = components.get(f"{name}_source") or "seed_prior"
+    try:
+        score_text = f"{float(score):.3g}"
+    except (TypeError, ValueError):
+        score_text = str(score)
+    if source == "seed_prior":
+        return f"{name} {score_text}"
+    return f"{name} {score_text} via {source}"
+
+
 def secretref_available(provider: str, env_names: list[str], secret_paths: set[str]) -> bool:
     provider_hints = {
         "dashscope": ["dashscope", "qwen"],
@@ -2973,6 +3026,214 @@ def fit_weights(raw_weights: dict[str, Any]) -> dict[str, float]:
         values = {"quality": 0.50, "cost": 0.25, "speed": 0.15, "capability": 0.10}
     total = sum(values.values())
     return {name: value / total for name, value in values.items()}
+
+
+def clamp_score(value: float, lower: float = 0.0, upper: float = 100.0) -> float:
+    return max(lower, min(upper, value))
+
+
+def score_from_unit_or_percent(value: float) -> float:
+    if 0.0 <= value <= 1.0:
+        return clamp_score(value * 100.0)
+    return clamp_score(value)
+
+
+def score_price_against_max(price: float, max_price: float) -> float:
+    if max_price <= 0:
+        return 0.0
+    ratio = max(0.0, price / max_price)
+    if ratio <= 1.0:
+        return clamp_score(100.0 - (50.0 * ratio))
+    return clamp_score(50.0 - (50.0 * (ratio - 1.0)))
+
+
+def latest_metric(scores: list[dict[str, Any]], names: list[str]) -> dict[str, Any] | None:
+    by_metric = {str(row.get("metric")): row for row in scores}
+    for name in names:
+        row = by_metric.get(name)
+        if row and row.get("score") is not None:
+            return row
+    return None
+
+
+def evidence_quality_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    local_positive = [
+        row
+        for row in scores
+        if row.get("metric") in {"landmark_fidelity", "cleanup_quality", "schema_validity", "label_accuracy", "citation_precision", "answer_grounding"}
+        and row.get("score") is not None
+    ]
+    if local_positive:
+        values = [score_from_unit_or_percent(float(row["score"])) for row in local_positive]
+        return {
+            "score": sum(values) / len(values),
+            "source": "benchmark:local_quality",
+            "metric": ",".join(str(row["metric"]) for row in local_positive),
+            "value": sum(float(row["score"]) for row in local_positive) / len(local_positive),
+        }
+
+    row = latest_metric(scores, ["image_editing_elo", "editing_elo", "image_arena_elo", "elo"])
+    if row:
+        elo = float(row["score"])
+        return {
+            "score": clamp_score(70.0 + ((elo - 1000.0) * 0.10)),
+            "source": f"benchmark:{row['metric']}",
+            "metric": row["metric"],
+            "value": elo,
+        }
+
+    row = latest_metric(
+        scores,
+        [
+            "quality_score",
+            "intelligence_index",
+            "artificial_analysis_intelligence_index",
+            "coding_index",
+            "artificial_analysis_coding_index",
+            "agentic_index",
+            "artificial_analysis_agentic_index",
+            "mean_score",
+            "retrieval_score",
+        ],
+    )
+    if row:
+        value = float(row["score"])
+        return {
+            "score": score_from_unit_or_percent(value),
+            "source": f"benchmark:{row['metric']}",
+            "metric": row["metric"],
+            "value": value,
+        }
+    return None
+
+
+def evidence_speed_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    row = latest_metric(scores, ["median_output_tokens_per_second"])
+    if row:
+        value = float(row["score"])
+        return {
+            "score": clamp_score(value),
+            "source": f"benchmark:{row['metric']}",
+            "metric": row["metric"],
+            "value": value,
+        }
+
+    row = latest_metric(
+        scores,
+        [
+            "median_generation_time_seconds",
+            "generation_time_seconds",
+            "median_time_to_first_answer_token_seconds",
+            "median_time_to_first_token_seconds",
+            "median_end_to_end_response_time_seconds",
+        ],
+    )
+    if row:
+        value = float(row["score"])
+        return {
+            "score": clamp_score(100.0 - (value * 3.0)),
+            "source": f"benchmark:{row['metric']}",
+            "metric": row["metric"],
+            "value": value,
+        }
+    return None
+
+
+def benchmark_price_per_image(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    row = latest_metric(scores, ["price_per_image"])
+    if not row:
+        return None
+    return {
+        "price": float(row["score"]),
+        "source": f"benchmark:{row['metric']}",
+        "metric": row["metric"],
+        "value": float(row["score"]),
+    }
+
+
+def pricing_price_per_image(pricing: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not pricing:
+        return None
+    image_pricing = pricing.get("image_pricing") if isinstance(pricing.get("image_pricing"), dict) else {}
+    if image_pricing.get("price_per_image") is not None:
+        value = float(image_pricing["price_per_image"])
+        return {
+            "price": value,
+            "source": f"pricing:{pricing.get('source_type') or pricing.get('source_name') or 'snapshot'}",
+            "metric": "price_per_image",
+            "value": value,
+        }
+    return None
+
+
+def evidence_cost_signal(spec: dict[str, Any], pricing: dict[str, Any] | None, scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    constraints = spec.get("constraints") or {}
+    max_price_per_image = constraints.get("max_price_per_image")
+    if max_price_per_image is not None:
+        price_signal = pricing_price_per_image(pricing)
+        if not price_signal and pricing:
+            price_signal = benchmark_price_per_image(scores)
+        if price_signal:
+            max_price = float(max_price_per_image)
+            price = float(price_signal["price"])
+            return {
+                "score": score_price_against_max(price, max_price),
+                "source": price_signal["source"],
+                "metric": price_signal["metric"],
+                "value": price,
+                "max_value": max_price,
+            }
+
+    if pricing:
+        parts = []
+        max_in = constraints.get("max_input_price_per_million")
+        input_price = pricing.get("input_price_per_million")
+        if pricing.get("promo") and pricing.get("regular_input_price_per_million") is not None:
+            input_price = pricing.get("regular_input_price_per_million")
+        if max_in is not None and input_price is not None:
+            parts.append(score_price_against_max(float(input_price), float(max_in)))
+        max_out = constraints.get("max_output_price_per_million")
+        output_price = pricing.get("output_price_per_million")
+        if pricing.get("promo") and pricing.get("regular_output_price_per_million") is not None:
+            output_price = pricing.get("regular_output_price_per_million")
+        if max_out is not None and output_price is not None:
+            parts.append(score_price_against_max(float(output_price), float(max_out)))
+        if parts:
+            return {
+                "score": sum(parts) / len(parts),
+                "source": f"pricing:{pricing.get('source_type') or pricing.get('source_name') or 'snapshot'}",
+                "metric": "token_price",
+                "value": None,
+                "max_value": None,
+            }
+    return None
+
+
+def evidence_adjusted_component_scores(
+    row: sqlite3.Row,
+    spec: dict[str, Any],
+    pricing: dict[str, Any] | None,
+    benchmark_scores: list[dict[str, Any]],
+) -> dict[str, Any]:
+    components = {
+        "quality": {"score": float(row["quality_prior"]), "source": "seed_prior", "metric": None, "value": float(row["quality_prior"])},
+        "cost": {"score": float(row["cost_prior"]), "source": "seed_prior", "metric": None, "value": float(row["cost_prior"])},
+        "speed": {"score": float(row["speed_prior"]), "source": "seed_prior", "metric": None, "value": float(row["speed_prior"])},
+    }
+    quality = evidence_quality_signal(benchmark_scores)
+    if quality:
+        components["quality"] = quality
+    cost = evidence_cost_signal(spec, pricing, benchmark_scores)
+    if cost:
+        components["cost"] = cost
+    speed = evidence_speed_signal(benchmark_scores)
+    if speed:
+        components["speed"] = speed
+    components["used_as_fit_score_input"] = any(
+        isinstance(components[name], dict) and components[name].get("source") != "seed_prior"
+        for name in ("quality", "cost", "speed")
+    )
+    return components
 
 
 def parse_weight_override(value: str) -> tuple[str, float]:
@@ -3028,7 +3289,12 @@ def fetch_models(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return list(conn.execute("SELECT * FROM models ORDER BY canonical_name"))
 
 
-def score_model(row: sqlite3.Row, spec: dict[str, Any]) -> tuple[float, dict[str, Any]]:
+def score_model(
+    row: sqlite3.Row,
+    spec: dict[str, Any],
+    pricing: dict[str, Any] | None = None,
+    benchmark_scores: list[dict[str, Any]] | None = None,
+) -> tuple[float, dict[str, Any]]:
     weights = spec.get("weights") or {}
     normalized_weights = fit_weights(weights)
     required = set(spec.get("required_capabilities") or [])
@@ -3058,6 +3324,12 @@ def score_model(row: sqlite3.Row, spec: dict[str, Any]) -> tuple[float, dict[str
     if row["status"] == "benchmark_only":
         availability_score = 10.0
 
+    benchmark_scores = benchmark_scores or []
+    evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores)
+    quality_score = float(evidence_scores["quality"]["score"])
+    cost_score = float(evidence_scores["cost"]["score"])
+    speed_score = float(evidence_scores["speed"]["score"])
+
     constraints = spec.get("constraints") or {}
     max_in = constraints.get("max_input_price_per_million")
     max_out = constraints.get("max_output_price_per_million")
@@ -3070,9 +3342,9 @@ def score_model(row: sqlite3.Row, spec: dict[str, Any]) -> tuple[float, dict[str
             price_penalty += 25.0
 
     score = (
-        normalized_weights["quality"] * float(row["quality_prior"])
-        + normalized_weights["cost"] * max(0.0, float(row["cost_prior"]) - price_penalty)
-        + normalized_weights["speed"] * float(row["speed_prior"])
+        normalized_weights["quality"] * quality_score
+        + normalized_weights["cost"] * max(0.0, cost_score - price_penalty)
+        + normalized_weights["speed"] * speed_score
         + normalized_weights["capability"] * capability_score
     )
     if not required_ok:
@@ -3082,12 +3354,27 @@ def score_model(row: sqlite3.Row, spec: dict[str, Any]) -> tuple[float, dict[str
         "quality_prior": row["quality_prior"],
         "cost_prior": row["cost_prior"],
         "speed_prior": row["speed_prior"],
+        "effective_quality_score": round(quality_score, 3),
+        "effective_cost_score": round(cost_score, 3),
+        "effective_speed_score": round(speed_score, 3),
+        "evidence_adjusted_scores": evidence_scores,
         "score_components": {
             "availability_score": availability_score,
             "availability_used_in_score": False,
             "capability_score": capability_score,
+            "quality_score": round(quality_score, 3),
+            "quality_source": evidence_scores["quality"]["source"],
+            "cost_score": round(cost_score, 3),
+            "cost_source": evidence_scores["cost"]["source"],
+            "speed_score": round(speed_score, 3),
+            "speed_source": evidence_scores["speed"]["source"],
             "fit_weights": normalized_weights,
             "price_penalty": price_penalty,
+            "pricing_used_in_score": str(evidence_scores["cost"]["source"]).startswith("pricing:"),
+            "benchmarks_used_in_score": any(
+                str(evidence_scores[name]["source"]).startswith("benchmark:") for name in ("quality", "cost", "speed")
+            ),
+            "evidence_used_as_fit_score_input": bool(evidence_scores["used_as_fit_score_input"]),
         },
         "availability": {
             "available": signal.available,
@@ -4243,9 +4530,9 @@ def command_recommend(args: argparse.Namespace) -> int:
         upsert_task(conn, task_spec)
         scored = []
         for row in fetch_models(conn):
-            score, rationale = score_model(row, task_spec)
             pricing = latest_pricing_snapshot(conn, row["id"])
             benchmark_scores = latest_benchmark_scores(conn, row["id"])
+            score, rationale = score_model(row, task_spec, pricing=pricing, benchmark_scores=benchmark_scores)
             rationale["pricing_snapshot"] = pricing
             rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
             rationale["benchmark_scores"] = benchmark_scores
@@ -4293,6 +4580,10 @@ def command_recommend(args: argparse.Namespace) -> int:
                 "quality_prior": rationale["quality_prior"],
                 "cost_prior": rationale["cost_prior"],
                 "speed_prior": rationale["speed_prior"],
+                "effective_quality_score": rationale["effective_quality_score"],
+                "effective_cost_score": rationale["effective_cost_score"],
+                "effective_speed_score": rationale["effective_speed_score"],
+                "evidence_adjusted_scores": rationale["evidence_adjusted_scores"],
                 "score_components": rationale["score_components"],
                 "required_missing": rationale["required_missing"],
                 "required_capability_status": rationale["required_capability_status"],
@@ -4321,12 +4612,12 @@ def command_recommend(args: argparse.Namespace) -> int:
         "pricing": {
             "snapshots_present": [row["model_id"] for row in recommendations if row.get("pricing_snapshot")],
             "snapshots_missing": [row["model_id"] for row in recommendations if not row.get("pricing_snapshot")],
-            "used_as_fit_score_input": False,
+            "used_as_fit_score_input": any(row["rationale"]["score_components"].get("pricing_used_in_score") for row in recommendations),
         },
         "benchmarks": {
             "scores_present": [row["model_id"] for row in recommendations if row.get("benchmark_scores")],
             "scores_missing": [row["model_id"] for row in recommendations if not row.get("benchmark_scores")],
-            "used_as_fit_score_input": False,
+            "used_as_fit_score_input": any(row["rationale"]["score_components"].get("benchmarks_used_in_score") for row in recommendations),
         },
         "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
     }
@@ -4378,6 +4669,10 @@ def command_report(args: argparse.Namespace) -> int:
         )
     if not rows:
         raise ValueError(f"run has no recommendations: {run_id}")
+    evidence_used_in_score = any(
+        (json.loads(row["rationale_json"]).get("score_components") or {}).get("evidence_used_as_fit_score_input")
+        for row in rows
+    )
 
     report_dir = Path(args.output_dir) if args.output_dir else root / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -4506,6 +4801,7 @@ def command_report(args: argparse.Namespace) -> int:
             "- Profile: `{profile}`".format(profile=score_policy.get("profile", "default")),
             "- Normalized weights: "
             + ", ".join(f"{key} {value:.3g}" for key, value in (score_policy.get("normalized_weights") or {}).items()),
+            "- Evidence-adjusted inputs: " + ("enabled for this run" if evidence_used_in_score else "none used for this run"),
             "- Constraint overrides: "
             + (json.dumps(score_policy.get("constraint_overrides"), sort_keys=True) if score_policy.get("constraint_overrides") else "none"),
             "",
@@ -4585,15 +4881,15 @@ def command_report(args: argparse.Namespace) -> int:
         hits = rationale.get("preferred_hits", [])
         missing = rationale.get("required_missing", [])
         parts = [
-            f"quality {rationale.get('quality_prior')}",
-            f"cost {rationale.get('cost_prior')}",
-            f"speed {rationale.get('speed_prior')}",
+            report_score_component(rationale, "quality"),
+            report_score_component(rationale, "cost"),
+            report_score_component(rationale, "speed"),
         ]
         if hits:
             parts.append("hits " + ", ".join(hits))
         if missing:
             parts.append("missing " + ", ".join(missing))
-        profile_issues = rationale.get("profile_issues", [])
+        profile_issues = report_profile_issues(rationale.get("profile_issues", []), pricing)
         if profile_issues:
             parts.append("profile issues " + ", ".join(profile_issues))
         note = rationale.get("notes") or ""

@@ -71,7 +71,7 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 43)
+        self.assertEqual(result["seeded_models"], 44)
         self.assertEqual(result["task_profiles"], 10)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
@@ -81,7 +81,7 @@ class ModelCarteCliTests(unittest.TestCase):
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 43)
+        self.assertEqual(model_count, 44)
         self.assertEqual(task_count, 10)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
@@ -158,6 +158,7 @@ class ModelCarteCliTests(unittest.TestCase):
             "clipdrop-remove-text",
             "flux-1-kontext-pro",
             "gemini-2-5-flash-image-edit",
+            "gemini-3-1-flash-image-edit",
             "gemini-3-pro-image-edit",
             "gpt-image-2-edit",
             "hunyuan-image-3-instruct",
@@ -185,7 +186,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 43)
+        self.assertEqual(doctor["models"], 44)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -757,12 +758,14 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertTrue(result["snapshots"][0]["promo"])
         with sqlite3.connect(self.db) as conn:
             row = conn.execute(
-                "SELECT input_price_per_million, output_price_per_million, promo, promo_end FROM pricing_snapshots"
+                "SELECT input_price_per_million, output_price_per_million, promo, promo_end, regular_input_price_per_million, regular_output_price_per_million FROM pricing_snapshots"
             ).fetchone()
         self.assertEqual(row[0], 0.0)
         self.assertEqual(row[1], 0.0)
         self.assertEqual(row[2], 1)
         self.assertEqual(row[3], "2026-06-22")
+        self.assertAlmostEqual(row[4], 0.20)
+        self.assertAlmostEqual(row[5], 0.60)
 
         self.run_cli("recommend", "--limit", "8")
         report = Path(json.loads(self.run_cli("report").stdout)["report"])
@@ -893,6 +896,13 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
                             "operation": "image_editing",
                             "price_per_image": 0.03,
                             "billing_unit": "image",
+                        },
+                        {
+                            "id": "qwen-image-edit",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.045,
+                            "billing_unit": "image",
                         }
                     ]
                 }
@@ -914,6 +924,7 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
             ).stdout
         )
         self.assertEqual(result["imported"], 1)
+        self.assertIn("qwen-image-edit", result["unmatched"])
         snapshot = result["snapshots"][0]
         self.assertEqual(snapshot["model_id"], "qwen-image-edit-plus")
         self.assertEqual(snapshot["unit"], "image")
@@ -923,6 +934,135 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertEqual(row[0], "image")
         self.assertAlmostEqual(row[1], 0.03)
         self.assertAlmostEqual(json.loads(row[2])["image_pricing"]["price_per_image"], 0.03)
+        self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12")
+        report = Path(json.loads(self.run_cli("report", "image-cleanup-inpainting-v1").stdout)["report"])
+        report_text = report.read_text(encoding="utf-8")
+        qwen_row = next(line for line in report_text.splitlines() if "| Qwen Image Edit Plus |" in line)
+        self.assertIn("official-image-pricing", qwen_row)
+        self.assertNotIn("missing_price", qwen_row)
+        qwen_brief = next(line for line in report_text.splitlines() if "`Qwen Image Edit Plus`" in line)
+        self.assertIn("benchmark missing", qwen_brief)
+        self.assertIn("image 0.03", qwen_brief)
+
+    def test_recommend_uses_pricing_and_benchmark_evidence_as_fit_inputs(self) -> None:
+        self.run_cli("init")
+        baseline = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        baseline_qwen = [row for row in baseline["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+
+        price_source = self.root / "qwen-prices.json"
+        price_source.write_text(
+            json.dumps(
+                {
+                    "models": [
+                        {
+                            "id": "qwen-image-edit-plus",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.01,
+                            "billing_unit": "image",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "pricing-import",
+            "--source-type",
+            "official-image-pricing",
+            "--file",
+            str(price_source),
+            "--source-url",
+            "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "--captured-at",
+            "2026-06-24T00:00:00+00:00",
+        )
+
+        benchmark_source = self.root / "qwen-aa-image.json"
+        benchmark_source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1300},
+                            "performance": {"median_generation_time_seconds": 5},
+                            "pricing": {"price_per_image": 0.01},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "artificial-analysis-image-models",
+            "--file",
+            str(benchmark_source),
+            "--source-url",
+            "https://artificialanalysis.ai/image/leaderboard/editing",
+            "--captured-at",
+            "2026-06-24T00:00:00+00:00",
+        )
+
+        data = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        qwen = [row for row in data["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+        self.assertGreater(qwen["score"], baseline_qwen["score"])
+        self.assertTrue(data["pricing"]["used_as_fit_score_input"])
+        self.assertTrue(data["benchmarks"]["used_as_fit_score_input"])
+        components = qwen["rationale"]["score_components"]
+        self.assertEqual(components["quality_source"], "benchmark:image_editing_elo")
+        self.assertEqual(components["cost_source"], "pricing:official-image-pricing")
+        self.assertEqual(components["speed_source"], "benchmark:median_generation_time_seconds")
+        self.assertTrue(components["evidence_used_as_fit_score_input"])
+
+    def test_benchmark_price_without_pricing_snapshot_does_not_drive_cost_score(self) -> None:
+        self.run_cli("init")
+        benchmark_source = self.root / "qwen-aa-image.json"
+        benchmark_source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1300},
+                            "pricing": {"price_per_image": 0.01},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "artificial-analysis-image-models",
+            "--file",
+            str(benchmark_source),
+            "--source-url",
+            "https://artificialanalysis.ai/image/leaderboard/editing",
+            "--captured-at",
+            "2026-06-24T00:00:00+00:00",
+        )
+
+        data = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        qwen = [row for row in data["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+        components = qwen["rationale"]["score_components"]
+        self.assertEqual(components["quality_source"], "benchmark:image_editing_elo")
+        self.assertEqual(components["cost_source"], "seed_prior")
+        self.assertFalse(data["pricing"]["used_as_fit_score_input"])
+        self.assertTrue(data["benchmarks"]["used_as_fit_score_input"])
 
     def test_benchmark_import_openrouter_records_index_scores(self) -> None:
         self.run_cli("init")
