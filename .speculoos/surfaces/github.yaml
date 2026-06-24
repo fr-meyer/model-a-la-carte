@@ -18,8 +18,9 @@ project:
 current_task:
   id: pr-026-pullfrog-workflow
   issue: 41
-  pull_request: null
-  project_item: PVTI_lAHOAZY4Cs4BbK12zgwqqOY
+  pull_request: 42
+  issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqqOY
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqtuU
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
@@ -36,4 +37,5 @@ notes:
   - PR #24 was merged into dev for task-family benchmark selectors on 2026-06-22 and updated in Project #2 to status Done.
   - PR #37 was merged into dev for the image editing evaluation profile on 2026-06-23 and updated in Project #2 to status Done.
   - Issue #41 was created for pr-026-pullfrog-workflow on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqqOY.
+  - PR #42 was opened for pr-026-pullfrog-workflow and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqtuU.
   - PR #40 for pr-025-image-evidence-refresh is waiting for the Pullfrog workflow bootstrap before review can be dispatched.
