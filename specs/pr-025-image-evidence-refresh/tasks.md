@@ -1,0 +1,27 @@
+# Tasks
+
+- [x] Create local feature branch.
+- [x] Add `gemini-3-1-flash-image-edit` model profile.
+- [x] Add Gemini 3.1 Flash Image alias variants for source matching.
+- [x] Import official Gemini image-pricing snapshot into ignored registry.
+- [x] Import official Alibaba Qwen image-pricing snapshot into ignored registry.
+- [x] Import official Black Forest Labs FLUX image-pricing snapshot into ignored registry.
+- [x] Import official OpenAI GPT Image 2 token-pricing snapshot into ignored registry.
+- [x] Import curated image-editing benchmark snapshot into ignored registry.
+- [x] Record and regenerate `image-cleanup-inpainting-v1` report.
+- [x] Fix report wording for priced rows.
+- [x] Fix Qwen Plus aliasing so base `qwen-image-edit` pricing does not attach to Plus.
+- [x] Move pricing and benchmark evidence lookup before scoring.
+- [x] Normalize imported official image pricing into cost fit-score components.
+- [x] Normalize imported benchmark metrics into quality/speed fit-score components.
+- [x] Keep benchmark-only per-image prices out of cost scoring unless the model also has a dated pricing snapshot.
+- [x] Render score-component evidence sources in the Markdown report.
+- [x] Add regression test for report wording.
+- [x] Add regression coverage for distinct Qwen base/Plus price matching.
+- [x] Add regression coverage proving pricing/benchmark evidence changes fit-score inputs.
+- [x] Add regression coverage for the benchmark-only price guard.
+- [x] Run py_compile.
+- [x] Run full unit suite.
+- [x] Run `scripts/model-carte-smoke`.
+- [x] Run Speculoos validation for this task.
+- [x] Open PR / project surface when ready.
