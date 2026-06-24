@@ -15,6 +15,11 @@ project:
     linked_at: 2026-06-22
     command: mergeguez project-link-repo model-a-la-carte 2 --with-project-token --json
     evidence: GitHub returned already_linked true and linked true.
+current_task:
+  id: pr-026-pullfrog-workflow
+  issue: 41
+  pull_request: null
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgwqqOY
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
@@ -30,4 +35,5 @@ notes:
   - v0.1.1 was published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1 on 2026-06-22.
   - PR #24 was merged into dev for task-family benchmark selectors on 2026-06-22 and updated in Project #2 to status Done.
   - PR #37 was merged into dev for the image editing evaluation profile on 2026-06-23 and updated in Project #2 to status Done.
-  - There is no active feature PR after the PR-037 metadata closeout.
+  - Issue #41 was created for pr-026-pullfrog-workflow on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqqOY.
+  - PR #40 for pr-025-image-evidence-refresh is waiting for the Pullfrog workflow bootstrap before review can be dispatched.
