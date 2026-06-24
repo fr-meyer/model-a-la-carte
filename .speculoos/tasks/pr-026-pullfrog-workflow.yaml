@@ -5,9 +5,9 @@ branch: feature/pr-026-pullfrog-workflow
 base_branch: dev
 github:
   issue: 41
-  pull_request: null
+  pull_request: 42
   issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqqOY
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqtuU
   project_status: In Progress
 scope:
   - add the standard Pullfrog workflow_dispatch workflow
@@ -23,4 +23,5 @@ acceptance:
   - follow-up PRs can be dispatched through the Mergeguez Pullfrog path after merge
 evidence:
   - issue #41 created and added to Project #2
+  - PR #42 opened and added to Project #2 as item PVTI_lAHOAZY4Cs4BbK12zgwqtuU
   - local YAML/file checks pass
