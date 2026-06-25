@@ -18,10 +18,10 @@ project:
 current_task:
   id: pr-027-litellm-image-route-health
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 44
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.

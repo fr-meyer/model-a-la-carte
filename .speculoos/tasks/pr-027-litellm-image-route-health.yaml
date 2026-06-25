@@ -1,14 +1,14 @@
 id: pr-027-litellm-image-route-health
 title: LiteLLM image route health and smoke checks
-status: validated-local
+status: in_review
 branch: feature/pr-027-litellm-image-route-health
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 44
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: Local
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
+  project_status: In Progress
 scope:
   - make image-editing candidate route metadata LiteLLM-first
   - keep provider-native image route IDs as metadata-only references
@@ -49,6 +49,7 @@ evidence:
   - scripts/model-carte-smoke passed
   - git diff --check passed
   - speculoos validate --task pr-027-litellm-image-route-health passed with expected dirty-worktree/no-upstream warnings
+  - PR #44 opened against dev and added to GitHub Project #2 as In Progress
 links:
   spec: specs/pr-027-litellm-image-route-health/spec.md
   plan: specs/pr-027-litellm-image-route-health/plan.md
