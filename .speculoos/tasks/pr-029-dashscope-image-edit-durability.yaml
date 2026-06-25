@@ -1,0 +1,58 @@
+id: pr-029-dashscope-image-edit-durability
+title: DashScope image-edit handler durability notes
+status: validated
+branch: feature/pr-029-dashscope-image-edit-durability
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+scope:
+  - start from current dev in a clean worktree
+  - audit LiteLLM upstream for native DashScope image-edit support
+  - document the local Qwen Image Edit Plus handler contract and limits
+  - record a no-live regression/self-test path for the local handler
+  - keep Model a la Carte changes to Speculoos metadata and sanitized reporting
+non_goals:
+  - opening or maintaining an upstream LiteLLM PR without separate approval
+  - generic model-selector expansion
+  - new image route plumbing
+  - changing OpenClaw or LiteLLM runtime defaults
+  - adding provider keys or committing private smoke artifacts
+  - making new paid provider image calls
+acceptance:
+  - upstream LiteLLM audit shows whether native DashScope /v1/images/edits support exists
+  - Alibaba Qwen Image Edit API limits are captured for the local handler
+  - the local handler has a documented no-live self-test before paid smokes
+  - the sanitized report states Qwen is working locally through the custom handler, not native LiteLLM DashScope image-edit support
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+evidence:
+  - clean dev worktree at b96ba8797f71665cff8710e09921d9311dd1ecd6
+  - branch created: feature/pr-029-dashscope-image-edit-durability
+  - LiteLLM upstream HEAD c712c20d0f24e99ba4f1f063e4eab0903be9d116 was audited for DashScope image-edit support
+  - LiteLLM image-edits docs list OpenAI, Gemini, Vertex AI, Stability, Black Forest Labs, OpenRouter, and related providers, but no DashScope image-edit route
+  - LiteLLM upstream source has DashScope image-generation support but no native DashScope image-edit adapter found in the targeted source/doc grep
+  - Alibaba Cloud Qwen Image Edit docs confirm one to three input images, 10 MB per input image, output `n` one to six for qwen-image-edit-plus, and `size` as `width*height`
+  - workspace ops patch adds local no-live handler self-test coverage before any paid provider smoke
+  - python3 -m py_compile docker/openclaw-litellm/qwen_dashscope_image_edit.py docker/openclaw-litellm/qwen-image-edit-handler-selftest.py passed in workspace ops
+  - python3 docker/openclaw-litellm/qwen-image-edit-handler-selftest.py passed with 7 tests in workspace ops
+  - git diff --check passed for the workspace ops handler/doc patch
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 40 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-029-dashscope-image-edit-durability passed with expected dirty-worktree/no-upstream warnings before commit
+links:
+  report: docs/reports/dashscope-image-edit-handler-durability-2026-06-25.md
+  spec: specs/pr-029-dashscope-image-edit-durability/spec.md
+  plan: specs/pr-029-dashscope-image-edit-durability/plan.md
+  tasks: specs/pr-029-dashscope-image-edit-durability/tasks.md
+notes:
+  - Qwen Image Edit Plus works locally through the mounted `dashscope_image_edit` custom handler.
+  - The current upstream gap is native LiteLLM DashScope image-edit support, not local route health.
+  - Future upstream work should adapt LiteLLM's existing DashScope image-generation transform into an image-edit provider with unit tests and an opt-in live smoke.
