@@ -1235,6 +1235,38 @@ ROUTE_LAYER_PRIORITY = {
     "openrouter": 2,
     "self_host": 3,
     "benchmark_only": 4,
+    "provider_reference": 5,
+}
+
+IMAGE_LITELLM_ROUTES: dict[str, dict[str, str]] = {
+    "gemini-2-5-flash-image-edit": {
+        "alias": "gemini-2-5-flash-image",
+        "provider_route": "google/gemini-2.5-flash-image",
+    },
+    "gemini-3-1-flash-image-edit": {
+        "alias": "gemini-3-1-flash-image",
+        "provider_route": "google/gemini-3.1-flash-image",
+    },
+    "gemini-3-pro-image-edit": {
+        "alias": "gemini-3-pro-image",
+        "provider_route": "google/gemini-3-pro-image-preview",
+    },
+    "qwen-image-edit-plus": {
+        "alias": "qwen-image-edit-plus",
+        "provider_route": "dashscope/qwen-image-edit-plus",
+    },
+    "qwen-image-edit-max": {
+        "alias": "qwen-image-edit-max",
+        "provider_route": "dashscope/qwen-image-edit-max",
+    },
+    "flux-1-kontext-pro": {
+        "alias": "flux-1-kontext-pro",
+        "provider_route": "bfl/flux-1-kontext-pro",
+    },
+    "gpt-image-2-edit": {
+        "alias": "gpt-image-2",
+        "provider_route": "openai/gpt-image-2",
+    },
 }
 
 SOURCE_ADAPTERS: dict[str, SourceAdapter] = {
@@ -1837,6 +1869,28 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
     if not route:
         return []
 
+    model_id = model.get("id")
+    if model_id in IMAGE_LITELLM_ROUTES:
+        image_route = IMAGE_LITELLM_ROUTES[str(model_id)]
+        alias = image_route["alias"]
+        return [
+            {
+                "layer": "local_litellm_alias",
+                "route": f"litellm/{alias}",
+                "alias": alias,
+                "status": "available_if_configured",
+                "preferred": True,
+                "notes": "Executable image route should go through the local LiteLLM alias.",
+            },
+            {
+                "layer": "provider_reference",
+                "route": image_route["provider_route"],
+                "credential_env": env_names,
+                "status": "metadata_only",
+                "notes": "Provider-native route is kept for pricing, benchmark, and documentation evidence only.",
+            },
+        ]
+
     routes: list[dict[str, Any]] = [
         {
             "layer": "direct_provider",
@@ -1847,7 +1901,6 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
         }
     ]
 
-    model_id = model.get("id")
     if model_id == "gemini-3-5-flash":
         routes.insert(
             0,
@@ -2128,6 +2181,9 @@ def route_signal(
 
     if layer == "benchmark_only":
         return RouteSignal(False, "benchmark_only", "not_runnable", "discover_route", "benchmark evidence exists but no route is configured")
+
+    if layer == "provider_reference":
+        return RouteSignal(False, route_id, "metadata_only", "reference_only", "provider-native route is metadata only; execute through a local LiteLLM alias")
 
     return RouteSignal(False, "unknown", "unknown_layer", "fix_route_layer_metadata", f"unknown route layer: {layer or 'empty'}")
 

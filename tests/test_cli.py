@@ -151,7 +151,17 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_image_cleanup_profile_ranks_api_image_candidates(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "24", "--pretty").stdout)
+        data = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "image-cleanup-inpainting-v1",
+                "--limit",
+                "24",
+                "--pretty",
+                env={"HOME": str(self.root / "isolated-home")},
+            ).stdout
+        )
         self.assertEqual(data["task_id"], "image-cleanup-inpainting-v1")
         expected = {
             "bria-fibo-edit",
@@ -182,6 +192,17 @@ class ModelCarteCliTests(unittest.TestCase):
             )
         )
         self.assertEqual(data["task_profile"]["constraints"]["local_gpu_available"], False)
+        qwen_plus = [row for row in recommendations if row["model_id"] == "qwen-image-edit-plus"][0]
+        route_layers = {route["layer"] for route in qwen_plus["routes"]}
+        self.assertEqual(route_layers, {"local_litellm_alias", "provider_reference"})
+        self.assertNotIn("direct_provider", route_layers)
+        self.assertEqual(qwen_plus["route_readiness"], "needs_route")
+        qwen_alias = [route for route in qwen_plus["routes"] if route["layer"] == "local_litellm_alias"][0]
+        qwen_reference = [route for route in qwen_plus["routes"] if route["layer"] == "provider_reference"][0]
+        self.assertEqual(qwen_alias["route"], "litellm/qwen-image-edit-plus")
+        self.assertEqual(qwen_alias["action"], "add_litellm_alias")
+        self.assertEqual(qwen_reference["route"], "dashscope/qwen-image-edit-plus")
+        self.assertEqual(qwen_reference["status"], "metadata_only")
 
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
@@ -239,6 +260,58 @@ model_list:
         qwen = data["models_detail"][0]
         self.assertEqual(qwen["best_route"]["layer"], "local_litellm_alias")
         self.assertEqual(qwen["best_route"]["action"], "use_litellm_alias")
+
+    def test_image_route_health_prefers_litellm_alias_over_provider_reference(self) -> None:
+        self.run_cli("init")
+        litellm_config = self.root / "litellm.yaml"
+        litellm_config.write_text(
+            """
+model_list:
+  - model_name: qwen-image-edit-plus
+    litellm_params:
+      model: dashscope/qwen-image-edit-plus
+  - model_name: gemini-3-1-flash-image
+    litellm_params:
+      model: gemini/gemini-3.1-flash-image
+""".lstrip(),
+            encoding="utf-8",
+        )
+        openclaw_config = self.root / "openclaw.json"
+        openclaw_config.write_text(
+            json.dumps(
+                {
+                    "models": {
+                        "litellm/qwen-image-edit-plus": {"enabled": True},
+                        "litellm/gemini-3-1-flash-image": {"enabled": True},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        secrets = self.root / "missing-secrets.json"
+        data = json.loads(
+            self.run_cli(
+                "route-health",
+                "--model",
+                "qwen-image-edit-plus",
+                "--model",
+                "gemini-3-1-flash-image-edit",
+                "--litellm-config",
+                str(litellm_config),
+                "--openclaw-config",
+                str(openclaw_config),
+                "--openclaw-secrets",
+                str(secrets),
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["route_groups"]["runnable_now"], ["gemini-3-1-flash-image-edit", "qwen-image-edit-plus"])
+        for row in data["models_detail"]:
+            self.assertEqual(row["best_route"]["layer"], "local_litellm_alias")
+            self.assertEqual(row["best_route"]["action"], "use_litellm_alias")
+            layers = {route["layer"] for route in row["routes"]}
+            self.assertEqual(layers, {"local_litellm_alias", "provider_reference"})
 
     def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
         data = json.loads(

@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-025-image-evidence-refresh
+canonical_task: pr-027-litellm-image-route-health
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-025-image-evidence-refresh-rebased
+  working_branch: feature/pr-027-litellm-image-route-health
 status:
   phase: in_review
   pret_a_coder: satisfied-local
@@ -59,10 +59,10 @@ surfaces:
   github_pull_request:
     enabled: true
     status: open
-    number: 43
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/43
+    number: 44
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/44
     base_branch: dev
-    head_branch: feature/pr-025-image-evidence-refresh-rebased
+    head_branch: feature/pr-027-litellm-image-route-health
     head_sha: null
     merge_commit: null
     project_status: In Progress

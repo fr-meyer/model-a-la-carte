@@ -1,0 +1,60 @@
+id: pr-027-litellm-image-route-health
+title: LiteLLM image route health and smoke checks
+status: in_review
+branch: feature/pr-027-litellm-image-route-health
+base_branch: dev
+github:
+  issue: null
+  pull_request: 44
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
+  project_status: In Progress
+scope:
+  - make image-editing candidate route metadata LiteLLM-first
+  - keep provider-native image route IDs as metadata-only references
+  - run dry route-health checks for Gemini and Qwen image-edit aliases
+  - prepare no-secret LiteLLM and OpenClaw alias wiring for the selected image routes
+  - run tiny non-sensitive live smokes only through approved local LiteLLM aliases
+non_goals:
+  - changing text/chat model defaults
+  - adding new provider keys
+  - broad model-selector plumbing
+  - committing generated image inputs, outputs, or paid-call artifacts
+  - exposing LiteLLM keys, credential references, or raw provider payloads
+acceptance:
+  - image-edit candidates report local_litellm_alias routes before provider_reference metadata
+  - image-edit candidates do not expose direct_provider executable routes by default
+  - route-health reports qwen-image-edit-plus runnable only when litellm/qwen-image-edit-plus is configured
+  - route-health reports gemini image-edit candidates runnable only when their LiteLLM aliases are configured
+  - no-secret runtime alias diff is recorded in ignored local artifacts
+  - tiny live smokes use non-sensitive synthetic inputs and store only ignored local evidence
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+evidence:
+  - clean worktree created from dev commit 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3
+  - branch renamed to feature/pr-027-litellm-image-route-health
+  - initial dry route-health showed Gemini image candidates incorrectly runnable through direct provider routes and Qwen needing a direct provider key
+  - route metadata patch adds LiteLLM-first image aliases and provider_reference metadata-only routes
+  - focused image route tests passed
+  - runtime aliases added for litellm/gemini-2-5-flash-image, litellm/gemini-3-1-flash-image, and litellm/qwen-image-edit-plus
+  - local LiteLLM allowlist updated with the three image aliases without printing credential values
+  - LiteLLM sidecar restarted and reported healthy
+  - dry route-health after runtime wiring reported the three target image models runnable_now via local LiteLLM aliases
+  - live gemini-2-5-flash-image generation smoke passed with HTTP 200 using a synthetic prompt
+  - live qwen-image-edit-plus edit smoke reached DashScope but LiteLLM returned image edit is not supported for dashscope
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 40 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --task pr-027-litellm-image-route-health passed with expected dirty-worktree/no-upstream warnings
+  - PR #44 opened against dev and added to GitHub Project #2 as In Progress
+links:
+  spec: specs/pr-027-litellm-image-route-health/spec.md
+  plan: specs/pr-027-litellm-image-route-health/plan.md
+  tasks: specs/pr-027-litellm-image-route-health/tasks.md
+notes:
+  - GitHub issue/project linkage is pending because the currently loaded GitHub connector exposes comment/update operations but not issue creation.
+  - Local runtime and live smoke artifacts should stay under ignored artifact paths.
+  - Dry route-health marks qwen-image-edit-plus runnable when its alias is configured, but the live LiteLLM image-edit endpoint currently blocks DashScope image edit execution.
