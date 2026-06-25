@@ -1,13 +1,13 @@
 id: pr-029-dashscope-image-edit-durability
 title: DashScope image-edit handler durability notes
-status: validated
+status: pr_open
 branch: feature/pr-029-dashscope-image-edit-durability
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 48
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw0BUY
   project_status: In Progress
 scope:
   - start from current dev in a clean worktree
@@ -47,7 +47,10 @@ evidence:
   - scripts/model-carte-smoke passed
   - git diff --check passed
   - speculoos validate --repo . --task pr-029-dashscope-image-edit-durability passed with expected dirty-worktree/no-upstream warnings before commit
+  - PR #48 opened against dev and added to GitHub Project #2 as In Progress
 links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/48
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw0BUY
   report: docs/reports/dashscope-image-edit-handler-durability-2026-06-25.md
   spec: specs/pr-029-dashscope-image-edit-durability/spec.md
   plan: specs/pr-029-dashscope-image-edit-durability/plan.md

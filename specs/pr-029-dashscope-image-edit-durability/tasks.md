@@ -9,5 +9,5 @@
 - [x] Update the LiteLLM runbook with the self-test-first workflow.
 - [x] Produce a dated sanitized report.
 - [x] Run Model a la Carte validation.
-- [ ] Commit the bounded metadata/report branch.
-- [ ] Publish PR and sync project metadata if validation passes.
+- [x] Commit the bounded metadata/report branch.
+- [x] Publish PR and sync project metadata if validation passes.
