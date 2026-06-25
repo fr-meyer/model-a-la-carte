@@ -16,12 +16,12 @@ project:
     command: mergeguez project-link-repo model-a-la-carte 2 --with-project-token --json
     evidence: GitHub returned already_linked true and linked true.
 current_task:
-  id: pr-025-image-evidence-refresh
-  issue: 39
-  pull_request: 43
-  project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
-  issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
+  id: pr-027-litellm-image-route-health
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
