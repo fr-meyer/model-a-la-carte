@@ -1,6 +1,6 @@
 id: pr-029-dashscope-image-edit-durability
 title: DashScope image-edit handler durability notes
-status: pr_open
+status: done
 branch: feature/pr-029-dashscope-image-edit-durability
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 48
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw0BUY
-  project_status: In Progress
+  project_status: Done
 scope:
   - start from current dev in a clean worktree
   - audit LiteLLM upstream for native DashScope image-edit support
@@ -48,9 +48,14 @@ evidence:
   - git diff --check passed
   - speculoos validate --repo . --task pr-029-dashscope-image-edit-durability passed with expected dirty-worktree/no-upstream warnings before commit
   - PR #48 opened against dev and added to GitHub Project #2 as In Progress
+  - GitHub Actions CI passed on current PR head 068b600110a87d0eac9b336cb8fe0ecfaab006ec
+  - Pullfrog reviewed the substantive docs/report commit fb8fb7117a4b9dd999d1e1cd95215ff0b6dc8bf1a with no new issues found
+  - PR #48 merged into dev as 7b64edb8e4a92133842fbfc8aee4e99d187378d1 and its remote feature branch was deleted
+  - PR #48 Project #2 item PVTI_lAHOAZY4Cs4BbK12zgw0BUY was moved to Done
 links:
   pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/48
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw0BUY
+  merge_commit: 7b64edb8e4a92133842fbfc8aee4e99d187378d1
   report: docs/reports/dashscope-image-edit-handler-durability-2026-06-25.md
   spec: specs/pr-029-dashscope-image-edit-durability/spec.md
   plan: specs/pr-029-dashscope-image-edit-durability/plan.md
