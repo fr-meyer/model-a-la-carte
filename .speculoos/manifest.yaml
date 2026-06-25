@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-030-broader-image-edit-eval
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-030-broader-image-edit-eval
+  working_branch: null
 status:
-  phase: review
+  phase: idle
   pret_a_coder: satisfied-local
   blocker_summary: []
 release_policy:
@@ -58,14 +58,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: merged
     number: 50
     url: https://github.com/fr-meyer/model-a-la-carte/pull/50
     base_branch: dev
     head_branch: feature/pr-030-broader-image-edit-eval
-    head_sha: 52ba6411e2aea0b5a49d987cf851b08cca085bab
-    merge_commit: null
-    project_status: In Progress
+    head_sha: cb64986f8d03e875b0f13dd94c673f3b87a373c0
+    merge_commit: 945b252b272d595f7008e12ab0e8136c6e766546
+    project_status: Done
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

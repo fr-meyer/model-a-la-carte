@@ -1,6 +1,6 @@
 id: pr-030-broader-image-edit-eval
 title: Broader image edit eval for Qwen and Gemini
-status: in_progress
+status: done
 branch: feature/pr-030-broader-image-edit-eval
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 50
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw2Cu8
-  project_status: In Progress
+  project_status: Done
 scope:
   - start from current dev in a clean worktree
   - run six synthetic non-sensitive single-image edit cases
@@ -52,9 +52,14 @@ evidence:
   - speculoos validate --repo . --task pr-030-broader-image-edit-eval passed with explicit validation commands and expected dirty-worktree/no-upstream warnings before commit
   - PR #50 opened against dev and added to GitHub Project #2 as In Progress
   - Pullfrog review was requested on PR #50
+  - GitHub Actions passed for Python 3.10 and 3.12 on PR #50 head cb64986f8d03e875b0f13dd94c673f3b87a373c0
+  - Pullfrog approved PR #50 current head cb64986f8d03e875b0f13dd94c673f3b87a373c0 at https://github.com/fr-meyer/model-a-la-carte/pull/50#pullrequestreview-4572128151
+  - PR #50 merged into dev as 945b252b272d595f7008e12ab0e8136c6e766546 through the user_api lane as fr-meyer and its remote feature branch was deleted
+  - PR #50 Project #2 item PVTI_lAHOAZY4Cs4BbK12zgw2Cu8 was moved to Done
 links:
   pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/50
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw2Cu8
+  merge_commit: 945b252b272d595f7008e12ab0e8136c6e766546
   report: docs/reports/image-edit-broader-eval-2026-06-25.md
   spec: specs/pr-030-broader-image-edit-eval/spec.md
   plan: specs/pr-030-broader-image-edit-eval/plan.md
