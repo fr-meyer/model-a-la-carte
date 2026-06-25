@@ -1,0 +1,63 @@
+id: pr-028-image-edit-tiny-eval
+title: Tiny image edit eval for Qwen and Gemini
+status: local_validated
+branch: feature/pr-028-image-edit-tiny-eval
+base_branch: dev
+github:
+  issue: null
+  pull_request: 46
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwzWRo
+  project_status: In Progress
+scope:
+  - start from current dev in a clean worktree
+  - create a small Speculoos task for a bounded image-edit evaluation
+  - run three synthetic non-sensitive image-edit cases
+  - compare Qwen Image Edit Plus through the local LiteLLM DashScope handler
+  - compare Gemini 2.5 Flash Image through the local LiteLLM image alias
+  - record route success, output quality, latency, cost signal, and default recommendation
+non_goals:
+  - generic model-selector expansion
+  - new route plumbing
+  - changing OpenClaw or LiteLLM runtime defaults
+  - adding provider keys
+  - committing raw images, masks, provider responses, or paid-call artifacts
+acceptance:
+  - route-health shows Qwen and Gemini image aliases as runnable_now before live calls
+  - live eval uses only synthetic generated inputs
+  - Qwen Image Edit Plus is called through /v1/images/edits via the dashscope_image_edit LiteLLM handler
+  - Gemini image route is called through the comparable /v1/images/edits LiteLLM endpoint
+  - private artifacts are stored under ignored .model-carte/
+  - a dated sanitized report records route works/fails, output quality, latency/cost, and the recommended default
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+evidence:
+  - clean dev worktree at 38beca3c462561643ac9e120819e3acd3d8623c2
+  - branch created: feature/pr-028-image-edit-tiny-eval
+  - route-health showed gemini-2-5-flash-image-edit, gemini-3-1-flash-image-edit, and qwen-image-edit-plus runnable_now through local LiteLLM aliases
+  - live eval ran three synthetic cases: color_object_change, simple_cleanup, and text_shape_preservation
+  - qwen-image-edit-plus returned HTTP 200 for all three /v1/images/edits calls
+  - gemini-2-5-flash-image returned HTTP 200 for all three /v1/images/edits calls
+  - Qwen average latency was 6.721s over three cases; Gemini average latency was 12.453s
+  - Gemini returned a LiteLLM response-cost header of 0.039 USD on each call; Qwen did not return a response-cost header
+  - output inspection favored Qwen for cleanup/editing quality, especially because Gemini left the wavy scratch in the cleanup case
+  - private raw artifacts are under .model-carte/pr-028-image-edit-tiny-eval/run-20260625T074817Z/
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 40 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-028-image-edit-tiny-eval passed with expected dirty-worktree/no-upstream warnings before commit
+  - PR #46 opened against dev and added to GitHub Project #2 as In Progress
+links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/46
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwzWRo
+  report: docs/reports/image-edit-tiny-eval-2026-06-25.md
+  spec: specs/pr-028-image-edit-tiny-eval/spec.md
+  plan: specs/pr-028-image-edit-tiny-eval/plan.md
+  tasks: specs/pr-028-image-edit-tiny-eval/tasks.md
+notes:
+  - This is a tiny synthetic smoke/eval, not a broad benchmark.
+  - Qwen Image Edit Plus should be the provisional default for image cleanup/editing through the local LiteLLM route.
+  - Gemini 2.5 Flash Image remains a viable fallback and generation baseline, but this eval does not make it the cleanup/editing default.
