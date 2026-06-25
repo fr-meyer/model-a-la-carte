@@ -24,5 +24,5 @@ Generated route-health JSON, no-secret config diffs, and live smoke payload/resu
 ## Closeout Notes
 
 - Keep `gemini-2-5-flash-image` as the first live image-generation baseline; its synthetic generation smoke returned HTTP 200.
-- Treat `qwen-image-edit-plus` as configured/provider-reachable but not live image-edit runnable through the current LiteLLM DashScope image-edit endpoint.
-- Do not run further paid image calls until the next task decides whether to use another Qwen execution path or wait for LiteLLM DashScope image-edit support.
+- Treat `qwen-image-edit-plus` as configured/provider-reachable through the local LiteLLM alias. The built-in LiteLLM DashScope image-edit path did not support it, but a follow-up runtime shim now forwards the alias to DashScope's native multimodal-generation endpoint.
+- Use the private LiteLLM Qwen image-edit smoke helper after sidecar/image updates before trusting the route for a new eval batch.

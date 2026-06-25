@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-027-litellm-image-route-health
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-027-litellm-image-route-health
+  working_branch: null
 status:
-  phase: in_review
+  phase: idle
   pret_a_coder: satisfied-local
   blocker_summary: []
 release_policy:
@@ -26,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python -m unittest discover -s tests
-    result: 39 passed, 0 failed
+    result: 40 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -47,8 +47,8 @@ surfaces:
     enabled: true
     authority: canonical
   github_issue:
-    enabled: true
-    status: active
+    enabled: planned
+    status: not-yet-used
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -58,14 +58,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: merged
     number: 44
     url: https://github.com/fr-meyer/model-a-la-carte/pull/44
     base_branch: dev
     head_branch: feature/pr-027-litellm-image-route-health
-    head_sha: null
-    merge_commit: null
-    project_status: In Progress
+    head_sha: 6826e061909d42155ed2afe8550f99fb4e9d5e24
+    merge_commit: 52280eb16aa4624f7274a2811caab58bc4fc9929
+    project_status: Done
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

@@ -15,13 +15,6 @@ project:
     linked_at: 2026-06-22
     command: mergeguez project-link-repo model-a-la-carte 2 --with-project-token --json
     evidence: GitHub returned already_linked true and linked true.
-current_task:
-  id: pr-027-litellm-image-route-health
-  issue: null
-  pull_request: 44
-  project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.
@@ -42,3 +35,5 @@ notes:
   - Issue #39 was created for pr-025-image-evidence-refresh on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqL0g; title/body later expanded to evidence-adjusted ranking.
   - PR #40 was opened for pr-025-image-evidence-refresh on 2026-06-24 and later superseded by rebased PR #43 after the Pullfrog workflow bootstrap landed on dev.
   - PR #43 was opened for pr-025-image-evidence-refresh on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqz64.
+  - PR #44 was opened for pr-027-litellm-image-route-health on 2026-06-25, merged into dev as 52280eb16aa4624f7274a2811caab58bc4fc9929, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgwyWTw.
+  - There is no active feature PR after the PR-027 metadata closeout.
