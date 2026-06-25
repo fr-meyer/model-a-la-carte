@@ -1,0 +1,64 @@
+id: pr-030-broader-image-edit-eval
+title: Broader image edit eval for Qwen and Gemini
+status: in_progress
+branch: feature/pr-030-broader-image-edit-eval
+base_branch: dev
+github:
+  issue: null
+  pull_request: 50
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw2Cu8
+  project_status: In Progress
+scope:
+  - start from current dev in a clean worktree
+  - run six synthetic non-sensitive single-image edit cases
+  - compare Qwen Image Edit Plus through the local LiteLLM DashScope handler
+  - compare Gemini 2.5 Flash Image through the local LiteLLM image alias
+  - record route success, output quality, latency, cost signal, and default recommendation
+non_goals:
+  - generic model-selector expansion
+  - new route plumbing
+  - changing OpenClaw or LiteLLM runtime defaults
+  - adding provider keys
+  - committing raw images, provider responses, response headers, or paid-call artifacts
+  - opening an upstream LiteLLM PR
+acceptance:
+  - all six synthetic cases are attempted through both image-edit routes
+  - Qwen Image Edit Plus is called through /v1/images/edits via the dashscope_image_edit LiteLLM handler
+  - Gemini image route is called through the comparable /v1/images/edits LiteLLM endpoint
+  - private artifacts are stored under ignored .model-carte/
+  - a dated sanitized report records route works/fails, output quality, latency/cost, and whether Qwen remains the recommended default
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+evidence:
+  - clean dev worktree at 7cf2758d036deb59f5640b6e6158d0db0b0c1f2c
+  - branch created: feature/pr-030-broader-image-edit-eval
+  - after-reload Qwen smoke qwen-image-edit-plus-after-reload-20260625T114437Z passed with HTTP 200
+  - no-live Qwen handler self-test passed with 7 tests after the reload
+  - route-health reports qwen-image-edit-plus and gemini-2-5-flash-image-edit runnable_now through local LiteLLM aliases
+  - live eval ran six synthetic cases: dense_scratch_cleanup, object_removal, text_badge_preservation, background_stain_cleanup, icon_recolor, and small_target_edit
+  - qwen-image-edit-plus returned HTTP 200 for all six /v1/images/edits calls
+  - gemini-2-5-flash-image returned HTTP 200 for all six /v1/images/edits calls
+  - Qwen average latency was 7.466s over six cases; Gemini average latency was 10.880s
+  - Gemini returned a LiteLLM response-cost header of 0.039 USD on each call; Qwen did not return a response-cost header
+  - output inspection still favors Qwen overall, but Gemini clearly won the background_stain_cleanup case
+  - private raw artifacts are under .model-carte/pr-030-broader-image-edit-eval/run-20260625T115129Z/
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py .model-carte/pr-030-broader-image-edit-eval/run_broader_image_edit_eval.py passed
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v passed with 40 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-030-broader-image-edit-eval passed with explicit validation commands and expected dirty-worktree/no-upstream warnings before commit
+  - PR #50 opened against dev and added to GitHub Project #2 as In Progress
+  - Pullfrog review was requested on PR #50
+links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/50
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgw2Cu8
+  report: docs/reports/image-edit-broader-eval-2026-06-25.md
+  spec: specs/pr-030-broader-image-edit-eval/spec.md
+  plan: specs/pr-030-broader-image-edit-eval/plan.md
+  tasks: specs/pr-030-broader-image-edit-eval/tasks.md
+notes:
+  - This is still a bounded synthetic eval, not a broad benchmark.
+  - Raw paid-call artifacts stay ignored/private under .model-carte/.
