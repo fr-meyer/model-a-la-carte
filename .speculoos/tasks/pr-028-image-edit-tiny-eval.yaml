@@ -5,10 +5,10 @@ branch: feature/pr-028-image-edit-tiny-eval
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 46
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwzWRo
+  project_status: In Progress
 scope:
   - start from current dev in a clean worktree
   - create a small Speculoos task for a bounded image-edit evaluation
@@ -49,7 +49,10 @@ evidence:
   - scripts/model-carte-smoke passed
   - git diff --check passed
   - speculoos validate --repo . --task pr-028-image-edit-tiny-eval passed with expected dirty-worktree/no-upstream warnings before commit
+  - PR #46 opened against dev and added to GitHub Project #2 as In Progress
 links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/46
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwzWRo
   report: docs/reports/image-edit-tiny-eval-2026-06-25.md
   spec: specs/pr-028-image-edit-tiny-eval/spec.md
   plan: specs/pr-028-image-edit-tiny-eval/plan.md
