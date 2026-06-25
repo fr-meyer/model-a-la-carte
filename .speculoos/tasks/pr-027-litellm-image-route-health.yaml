@@ -1,6 +1,6 @@
 id: pr-027-litellm-image-route-health
 title: LiteLLM image route health and smoke checks
-status: in_review
+status: done
 branch: feature/pr-027-litellm-image-route-health
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 44
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwyWTw
-  project_status: In Progress
+  project_status: Done
 scope:
   - make image-editing candidate route metadata LiteLLM-first
   - keep provider-native image route IDs as metadata-only references
@@ -50,6 +50,9 @@ evidence:
   - git diff --check passed
   - speculoos validate --task pr-027-litellm-image-route-health passed with expected dirty-worktree/no-upstream warnings
   - PR #44 opened against dev and added to GitHub Project #2 as In Progress
+  - PR #44 merged into dev as 52280eb16aa4624f7274a2811caab58bc4fc9929 and the remote feature branch was deleted
+  - GitHub Project #2 PR item PVTI_lAHOAZY4Cs4BbK12zgwyWTw was updated to Done
+  - Post-publication runtime follow-up added a local LiteLLM dashscope_image_edit custom handler for qwen-image-edit-plus; a synthetic red-square-to-blue-square smoke then passed through /v1/images/edits with HTTP 200
 links:
   spec: specs/pr-027-litellm-image-route-health/spec.md
   plan: specs/pr-027-litellm-image-route-health/plan.md
@@ -57,4 +60,4 @@ links:
 notes:
   - GitHub issue/project linkage is pending because the currently loaded GitHub connector exposes comment/update operations but not issue creation.
   - Local runtime and live smoke artifacts should stay under ignored artifact paths.
-  - Dry route-health marks qwen-image-edit-plus runnable when its alias is configured, but the live LiteLLM image-edit endpoint currently blocks DashScope image edit execution.
+  - Dry route-health marks qwen-image-edit-plus runnable when its alias is configured. Runtime image-edit execution now works through the local LiteLLM dashscope_image_edit custom handler rather than the built-in DashScope image-edit path.
