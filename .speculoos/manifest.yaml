@@ -63,7 +63,7 @@ surfaces:
     url: https://github.com/fr-meyer/model-a-la-carte/pull/50
     base_branch: dev
     head_branch: feature/pr-030-broader-image-edit-eval
-    head_sha: e8c393a53765a83862953f76105132a04b98ad69
+    head_sha: 52ba6411e2aea0b5a49d987cf851b08cca085bab
     merge_commit: null
     project_status: In Progress
   vibe_kanban:
