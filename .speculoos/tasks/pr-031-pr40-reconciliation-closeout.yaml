@@ -1,0 +1,41 @@
+id: pr-031-pr40-reconciliation-closeout
+title: Reconcile superseded PR #40 metadata
+status: self_finalizing_closeout
+branch: chore/pr-031-pr40-reconciliation-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 52
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgybJcM
+  project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgybJcM
+scope:
+  - mark PR-025 image evidence metadata done through replacement PR #43
+  - record PR #40 as closed, unmerged, and superseded
+  - mark PR-026 Pullfrog workflow metadata done after live merged-PR readback
+  - keep the old dirty PR #40 checkout preserved without reset or branch deletion
+non_goals:
+  - changing model selection, routing, pricing, or eval behavior
+  - resuming or force-updating PR #40
+  - deleting local dirty worktrees or branches
+  - changing GitHub rulesets, credentials, app permissions, or model routes
+acceptance:
+  - PR-025 task status is done and points to merged replacement PR #43
+  - PR-025 records PR #40 as superseded rather than active
+  - PR-026 task status is done and points to merged PR #42
+  - plancha-status reports no active ordinary task and zero drift
+  - speculoos validate passes for this metadata-only closeout
+evidence:
+  - PR #40 live readback showed state closed, merged false, mergeable_state dirty, and no current Mergeguez review evidence
+  - PR #43 live readback showed merged true, merge commit 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3, and Pullfrog approval on current head 6079971bd4b6948a0b8a469015888681daba2f5e
+  - PR #42 live readback showed merged true and merge commit 148bf1bf47e8beee1ebc1d05b9d8a971b73dff10
+  - 'PR #52 opened for pr-031-pr40-reconciliation-closeout'
+  - 'PR #52 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgybJcM'
+links:
+  superseded_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/40
+  replacement_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/43
+  workflow_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/42
+notes:
+  - The preserved stale checkout is /home/node/.openclaw/repos/model-a-la-carte on feature/pr-025-image-evidence-refresh.
+  - New Model a la Carte work should continue from /home/node/.openclaw/repos/model-a-la-carte-pr026 or another clean worktree from current dev.

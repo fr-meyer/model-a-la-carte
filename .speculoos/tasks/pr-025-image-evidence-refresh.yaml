@@ -1,6 +1,15 @@
 id: pr-025-image-evidence-refresh
 title: Image evidence refresh, provider pricing, and evidence-adjusted ranking
-status: in_review
+status: done
+branch: feature/pr-025-image-evidence-refresh-rebased
+base_branch: dev
+github:
+  issue: 39
+  pull_request: 43
+  superseded_pull_request: 40
+  issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
+  project_status: Done
 scope:
   - add a local model profile and aliases for Gemini 3.1 Flash Image / Nano Banana 2 image editing
   - import dated official Gemini image-pricing evidence into the ignored local registry
@@ -53,9 +62,13 @@ evidence:
   - speculoos validate --repo . --task pr-025-image-evidence-refresh passed with only expected dirty-worktree and no-upstream warnings before commit
   - OpenRouter regular per-million promo fields parsing fixed so regular fallback prices are not multiplied as per-token prices
   - PR #43 opened as the rebased replacement after PR #40 became conflicted behind the Pullfrog workflow bootstrap
+  - Live readback on 2026-07-10 confirmed PR #40 is closed, unmerged, and superseded by PR #43
+  - Live readback on 2026-07-10 confirmed PR #43 merged into dev as 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3
 links:
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/39
   pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/43
+  superseded_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/40
+  merge_commit: 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3
   issue_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqL0g
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgwqz64
   spec: specs/pr-025-image-evidence-refresh/spec.md
@@ -66,3 +79,4 @@ notes:
   - Qwen Image Edit Plus now has clean official pricing in the local registry, but still lacks a current normalized public benchmark score in this evidence set.
   - OpenAI GPT Image 2 official pricing is token-based; the report keeps official token pricing separate from Artificial Analysis per-image cost estimates.
   - The regenerated report is advisory only and does not change live routing defaults.
+  - The old local checkout at /home/node/.openclaw/repos/model-a-la-carte may still preserve dirty PR #40-era work; do not resume or reset that branch as the publication path is superseded.
