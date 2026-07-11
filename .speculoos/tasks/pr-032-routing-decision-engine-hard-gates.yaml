@@ -11,6 +11,13 @@ github:
   project_status: In Progress
   project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
   head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
+post_merge_expected:
+  pull_request: 53
+  base_branch: dev
+  head_branch: feature/pr-032-routing-decision-engine-hard-gates
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
 scope:
   - make missing required task capabilities make a model ineligible for recommendation ranking
   - expose hard-gate ineligibility in JSON and Markdown recommendation reports
@@ -25,7 +32,6 @@ non_goals:
   - adding or printing provider keys, SecretRefs, signed URLs, cookies, or local env-file paths
   - committing raw model outputs, raw provider responses, private corpora, or ignored .model-carte artifacts
   - GitHub issue, release, tag, or main/master promotion
-  - main/master promotion
 acceptance:
   - recommendations exclude models missing required capabilities from ranked results
   - recommendation JSON reports ineligible model counts and missing-capability reasons
