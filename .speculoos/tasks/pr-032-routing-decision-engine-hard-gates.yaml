@@ -1,0 +1,76 @@
+id: pr-032-routing-decision-engine-hard-gates
+title: Routing decision engine hard gates and OpenClaw profiles
+status: in_review
+branch: feature/pr-032-routing-decision-engine-hard-gates
+base_branch: dev
+github:
+  issue: null
+  pull_request: 53
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
+  project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
+  head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
+post_merge_expected:
+  pull_request: 53
+  base_branch: dev
+  head_branch: feature/pr-032-routing-decision-engine-hard-gates
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+scope:
+  - make missing required task capabilities make a model ineligible for recommendation ranking
+  - expose hard-gate ineligibility in JSON and Markdown recommendation reports
+  - add OpenClaw-specific advisory task profiles for repo review, OCR/doc extraction, paper classification, cheap subagents, risky-action verification, translation, and UI screenshot review
+  - refresh committed registry aliases and route metadata from public evidence plus local no-secret route-health evidence
+  - summarize existing ignored local production evidence in sanitized committed documentation
+  - generate fresh local advisory recommendation artifacts from model-carte
+  - clean stale local Speculoos status for already-merged pr-023 and pr-031 metadata
+non_goals:
+  - live provider refreshes or paid model calls
+  - changing OpenClaw, LiteLLM, or provider runtime defaults
+  - adding or printing provider keys, SecretRefs, signed URLs, cookies, or local env-file paths
+  - committing raw model outputs, raw provider responses, private corpora, or ignored .model-carte artifacts
+  - GitHub issue, release, tag, or main/master promotion
+acceptance:
+  - recommendations exclude models missing required capabilities from ranked results
+  - recommendation JSON reports ineligible model counts and missing-capability reasons
+  - Markdown reports include a compact ineligible-profile summary
+  - tests cover required-capability exclusion from recommendation rankings and reports
+  - OpenClaw-specific task profiles are listed by task-profiles and usable by recommend/report
+  - sanitized evidence and generated advisory recommendations are committed under docs/reports
+  - python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+  - speculoos validate passes with explicit validation commands
+evidence:
+  - clean dev worktree at 7adb865 before branch creation
+  - branch created: feature/pr-032-routing-decision-engine-hard-gates
+  - hard required-capability gating implemented in recommend/report flows
+  - recommendation JSON now records hard-gate eligibility counts and missing-capability reasons
+  - Markdown reports now include hard-gate exclusion summaries
+  - tests added for ranked-result exclusion and report exclusion output
+  - OpenClaw advisory profiles added for repo review, OCR/doc extraction, paper classification, cheap subagent, risky-action verifier, translation, and UI screenshot review
+  - committed registry and alias seeds refreshed from public model documentation plus local no-secret route-health evidence
+  - sanitized evidence summary written to docs/reports/routing-decision-engine-hard-gates-2026-07-11.md
+  - generated advisory reports written under docs/reports/routing-decision-engine-hard-gates/
+  - python3 -m unittest discover -s tests passed with 41 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-032-routing-decision-engine-hard-gates --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed
+  - Speculoos validation warnings were limited to no upstream branch and dirty worktree, both expected for a local-ready uncommitted branch
+  - broker readback confirmed PR #36 already merged; pr-023 local status updated from in_review to done
+  - broker readback confirmed PR #52 already merged; pr-031 local status updated from self_finalizing_closeout to done
+  - branch pushed through Mergeguez broker to feature/pr-032-routing-decision-engine-hard-gates
+  - 'PR #53 opened for pr-032-routing-decision-engine-hard-gates'
+  - 'PR #53 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgye7QQ'
+links:
+  spec: specs/pr-032-routing-decision-engine-hard-gates/spec.md
+  plan: specs/pr-032-routing-decision-engine-hard-gates/plan.md
+  tasks: specs/pr-032-routing-decision-engine-hard-gates/tasks.md
+  evidence_summary: docs/reports/routing-decision-engine-hard-gates-2026-07-11.md
+  recommendation_reports: docs/reports/routing-decision-engine-hard-gates/
+notes:
+  - Existing ignored local evidence under .model-carte may be summarized only after checking for secret-safe/sanitized content.
+  - Public evidence refresh is limited to committed metadata and citations; raw authenticated snapshots stay out of Git.
+  - GitHub branch, pull-request, and Project writes were performed only after explicit approval on 2026-07-11; no issue, release, tag, or main/master promotion was performed.

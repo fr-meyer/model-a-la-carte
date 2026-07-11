@@ -1,6 +1,14 @@
 id: pr-023-memory-embedding-shortlist
 title: Memory embedding evaluation shortlist
-status: in_review
+status: done
+branch: feature/pr-023-memory-embedding-shortlist
+base_branch: dev
+github:
+  issue: null
+  pull_request: 36
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
 scope:
   - seed the embedding/retrieval evaluation shortlist
   - include Gemini Embedding 001 as the current local LiteLLM memory baseline
@@ -26,6 +34,10 @@ evidence:
   - scripts/model-carte-smoke passed
   - speculoos validate --repo . --task pr-023-memory-embedding-shortlist --json passed after commit with no blockers, clean worktree, and only the expected no-upstream warning before first push
   - Mergeguez opened https://github.com/fr-meyer/model-a-la-carte/pull/36 against dev
+  - Broker readback on 2026-07-11 confirmed PR #36 merged into dev on 2026-06-23T09:38:49Z as d3823727c9a8dfda8410c96bc12014f0165f37f6
+links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/36
+  merge_commit: d3823727c9a8dfda8410c96bc12014f0165f37f6
 notes:
   - This task is intentionally separate from the future image-cleanup/inpainting evaluation work.
   - Future image-editing work should use generic local-evaluation wording in committed metadata and keep use-case-specific files in ignored local artifacts.

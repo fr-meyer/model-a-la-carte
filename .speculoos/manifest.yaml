@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-031-pr40-reconciliation-closeout
+canonical_task: pr-032-routing-decision-engine-hard-gates
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: chore/pr-031-pr40-reconciliation-closeout
+  working_branch: feature/pr-032-routing-decision-engine-hard-gates
 status:
   phase: in_review
   pret_a_coder: satisfied-local
@@ -25,11 +25,19 @@ release_policy:
 validation:
   no_secret_tests:
     status: passed
-    command: python -m unittest discover -s tests
-    result: 40 passed, 0 failed
+    command: python3 -m unittest discover -s tests
+    result: 41 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
+  diff_check:
+    status: passed
+    command: git diff --check
+  speculoos_validate:
+    status: passed
+    command: speculoos validate --repo . --task pr-032-routing-decision-engine-hard-gates --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
+    warnings:
+      - current branch has no upstream
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -59,11 +67,11 @@ surfaces:
   github_pull_request:
     enabled: true
     status: open
-    number: 52
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/52
+    number: 53
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/53
     base_branch: dev
-    head_branch: chore/pr-031-pr40-reconciliation-closeout
-    head_sha: null
+    head_branch: feature/pr-032-routing-decision-engine-hard-gates
+    head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
     merge_commit: null
     project_status: In Progress
   vibe_kanban:
