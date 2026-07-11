@@ -1,6 +1,6 @@
 id: pr-031-pr40-reconciliation-closeout
 title: Reconcile superseded PR #40 metadata
-status: self_finalizing_closeout
+status: done
 branch: chore/pr-031-pr40-reconciliation-closeout
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 52
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgybJcM
-  project_status: In Progress
+  project_status: null
   project_item: PVTI_lAHOAZY4Cs4BbK12zgybJcM
 scope:
   - mark PR-025 image evidence metadata done through replacement PR #43
@@ -32,10 +32,14 @@ evidence:
   - PR #42 live readback showed merged true and merge commit 148bf1bf47e8beee1ebc1d05b9d8a971b73dff10
   - 'PR #52 opened for pr-031-pr40-reconciliation-closeout'
   - 'PR #52 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgybJcM'
+  - Broker readback on 2026-07-11 confirmed PR #52 merged into dev on 2026-07-10T16:19:06Z as 7adb865d3629935b1d188fe39d8774e34779496f
 links:
   superseded_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/40
   replacement_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/43
   workflow_pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/42
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/52
+  merge_commit: 7adb865d3629935b1d188fe39d8774e34779496f
 notes:
   - The preserved stale checkout is /home/node/.openclaw/repos/model-a-la-carte on feature/pr-025-image-evidence-refresh.
   - New Model a la Carte work should continue from /home/node/.openclaw/repos/model-a-la-carte-pr026 or another clean worktree from current dev.
+  - Project item status was not returned by the 2026-07-11 broker readback; the stale In Progress value was removed from local task metadata.

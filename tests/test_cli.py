@@ -72,26 +72,33 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
         self.assertEqual(result["seeded_models"], 44)
-        self.assertEqual(result["task_profiles"], 10)
+        self.assertEqual(result["task_profiles"], 17)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "openclaw-repo-review-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "openclaw-risky-action-verifier-v1.json").exists())
         self.assertIn("embeddings-retrieval-v1", result["wrote_default_tasks"])
         self.assertIn("image-cleanup-inpainting-v1", result["wrote_default_tasks"])
+        self.assertIn("openclaw-ui-screenshot-review-v1", result["wrote_default_tasks"])
         self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
         self.assertEqual(model_count, 44)
-        self.assertEqual(task_count, 10)
+        self.assertEqual(task_count, 17)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
-        self.assertEqual(data["count"], 10)
+        self.assertEqual(data["count"], 17)
         self.assertIn("coding-v1", data["profile_ids"])
         self.assertIn("long-context-research-v1", data["profile_ids"])
         self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
         self.assertIn("image-cleanup-inpainting-v1", data["profile_ids"])
+        self.assertIn("openclaw-repo-review-v1", data["profile_ids"])
+        self.assertIn("openclaw-cheap-subagent-v1", data["profile_ids"])
+        self.assertIn("openclaw-risky-action-verifier-v1", data["profile_ids"])
+        self.assertIn("openclaw-ui-screenshot-review-v1", data["profile_ids"])
         coding = [row for row in data["profiles"] if row["id"] == "coding-v1"][0]
         self.assertEqual(coding["task_family"], "coding")
         self.assertTrue(coding["benchmark_selectors"])
@@ -670,21 +677,47 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertEqual(data["missing_required_env_names"], [])
         self.assertTrue(data["output"].endswith("huggingface-official-benchmarks-20260622T000000Z.json"))
 
-    def test_recommend_exposes_task_profile_issues(self) -> None:
+    def test_required_capability_miss_is_hard_gated_from_recommendations(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "60").stdout)
-        qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
+        recommended_ids = {row["model_id"] for row in data["recommendations"]}
+        self.assertNotIn("qwen3-7-plus", recommended_ids)
+        qwen_plus = [row for row in data["eligibility"]["ineligible_models"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
-            qwen_plus["rationale"]["profile_issues"],
+            qwen_plus["profile_issues"],
         )
         self.assertEqual(
-            qwen_plus["rationale"]["required_capability_status"]["document_reasoning"],
+            qwen_plus["required_capability_status"]["document_reasoning"],
             "missing_from_profile",
         )
-        self.assertFalse(qwen_plus["rationale"]["score_components"]["availability_used_in_score"])
+        self.assertEqual(qwen_plus["required_missing"], ["document_reasoning"])
+        self.assertEqual(data["eligibility"]["hard_gate"], "required_capabilities")
+        self.assertGreater(data["eligibility"]["ineligible"], 0)
         self.assertIn("route_groups", data)
-        self.assertIn("route_readiness", qwen_plus)
+        self.assertTrue(all(row["rationale"]["eligible"] for row in data["recommendations"]))
+
+    def test_openclaw_task_profiles_are_recommendable(self) -> None:
+        self.run_cli("init")
+        review = json.loads(self.run_cli("recommend", "--task", "openclaw-repo-review-v1", "--limit", "12", "--pretty").stdout)
+        self.assertEqual(review["task_profile"]["task_family"], "openclaw_repo_review")
+        self.assertTrue(review["recommendations"])
+        self.assertTrue(all(not row["rationale"]["required_missing"] for row in review["recommendations"]))
+        self.assertIn("repo_review", review["task_profile"]["required_capabilities"])
+
+        verifier = json.loads(
+            self.run_cli("recommend", "--task", "openclaw-risky-action-verifier-v1", "--limit", "8", "--pretty").stdout
+        )
+        self.assertEqual(verifier["task_profile"]["task_family"], "openclaw_risky_action_verifier")
+        self.assertTrue(verifier["recommendations"])
+        self.assertTrue(all(row["rationale"]["required_capability_status"]["judge"] == "declared_unverified" for row in verifier["recommendations"]))
+
+        screenshot = json.loads(
+            self.run_cli("recommend", "--task", "openclaw-ui-screenshot-review-v1", "--limit", "8", "--pretty").stdout
+        )
+        self.assertEqual(screenshot["task_profile"]["task_family"], "openclaw_ui_screenshot_review")
+        self.assertTrue(screenshot["recommendations"])
+        self.assertTrue(all("screenshot_review" not in row["rationale"]["required_missing"] for row in screenshot["recommendations"]))
 
     def test_recommend_accepts_score_policy_overrides(self) -> None:
         self.run_cli("init")
@@ -785,6 +818,9 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertIn("### Budget / Cheap Extraction Candidates", text)
         self.assertIn("### Premium Judge Candidates", text)
         self.assertIn("### Evidence Gaps", text)
+        self.assertIn("### Hard Gate Exclusions", text)
+        self.assertIn("Qwen3.7 Plus", text)
+        self.assertIn("missing document_reasoning", text)
         self.assertIn("Best route now", text)
         self.assertIn("## Pricing Snapshot Coverage", text)
         self.assertIn("## Benchmark Evidence", text)

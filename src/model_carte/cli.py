@@ -147,9 +147,22 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 86,
         "speed_prior": 90,
         "cost_prior": 72,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "fast"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "document_reasoning",
+            "fast",
+            "tool_calling",
+            "coding",
+            "repo_review",
+            "vision",
+            "ocr",
+            "screenshot_review",
+            "translation",
+            "multilingual",
+        ],
         "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-        "notes": "Strong value candidate from AA/Arena/Terminal-Bench; good first live test because GEMINI_API_KEY is already present.",
+        "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
     },
     {
         "id": "qwen3-7-max",
@@ -164,7 +177,17 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 83,
         "speed_prior": 72,
         "cost_prior": 78,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "low_cost"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "document_reasoning",
+            "tool_calling",
+            "coding",
+            "repo_review",
+            "translation",
+            "multilingual",
+            "low_cost",
+        ],
         "credential_env": ["DASHSCOPE_API_KEY", "QWEN_API_KEY"],
         "notes": "Prefer the local LiteLLM alias openkb-qwen for execution.",
     },
@@ -181,7 +204,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 88,
         "speed_prior": 76,
         "cost_prior": 86,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "open_weight_candidate"],
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "translation", "multilingual", "open_weight_candidate"],
         "credential_env": ["ZHIPUAI_API_KEY", "GLM_API_KEY"],
         "notes": "Best open-weight/current AA signal in the June 19 report, but no direct provider key is wired yet.",
     },
@@ -198,7 +221,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 78,
         "speed_prior": 68,
         "cost_prior": 96,
-        "capabilities": ["long_context", "structured_json", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "translation", "multilingual", "low_cost"],
         "credential_env": ["DEEPSEEK_API_KEY"],
         "notes": "Very attractive price/performance; requires a direct provider key.",
     },
@@ -215,7 +238,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 77,
         "speed_prior": 62,
         "cost_prior": 94,
-        "capabilities": ["long_context", "structured_json", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "translation", "multilingual", "low_cost"],
         "credential_env": ["MINIMAX_API_KEY"],
         "notes": "Cheap challenger with good broad benchmark signal; requires a direct provider key.",
     },
@@ -232,7 +255,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 80,
         "speed_prior": 70,
         "cost_prior": 82,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "coding", "repo_review", "translation", "multilingual", "low_cost"],
         "credential_env": ["MISTRAL_API_KEY"],
         "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
     },
@@ -249,7 +272,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 84,
         "speed_prior": 58,
         "cost_prior": 78,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning"],
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning", "coding", "repo_review", "translation", "multilingual"],
         "credential_env": ["MOONSHOT_API_KEY", "KIMI_API_KEY"],
         "notes": "Moonshot Kimi profile added for benchmark/pricing source matching; direct route remains unverified.",
     },
@@ -266,7 +289,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 84,
         "speed_prior": 58,
         "cost_prior": 100,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning", "tool_calling", "coding", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning", "tool_calling", "coding", "repo_review", "low_cost"],
         "credential_env": ["OPENROUTER_API_KEY"],
         "notes": "Official Nex page links OpenRouter; route nex-agi/nex-n2-pro:free has 262K context, reasoning, function calling, structured outputs, and free pricing flagged by OpenRouter as temporary through 2026-06-22.",
     },
@@ -283,7 +306,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 75,
         "speed_prior": 55,
         "cost_prior": 88,
-        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "document_reasoning", "reasoning", "translation", "multilingual", "low_cost"],
         "credential_env": ["MIMO_API_KEY"],
         "notes": "Official Xiaomi MiMo API uses MIMO_API_KEY with OpenAI/Anthropic-compatible endpoints; OpenRouter route is xiaomi/mimo-v2.5-pro. Direct key missing.",
     },
@@ -295,14 +318,29 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "role": "premium_judge",
         "status": "needs_key",
         "context_tokens": 1_000_000,
-        "input_price_per_million": 3.85,
-        "output_price_per_million": 3.85,
+        "input_price_per_million": 5.0,
+        "output_price_per_million": 25.0,
         "quality_prior": 94,
         "speed_prior": 48,
         "cost_prior": 45,
-        "capabilities": ["long_context", "structured_json", "judge", "document_reasoning"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "judge",
+            "document_reasoning",
+            "reasoning",
+            "tool_calling",
+            "coding",
+            "repo_review",
+            "vision",
+            "ocr",
+            "screenshot_review",
+            "translation",
+            "multilingual",
+            "risky_action_verification",
+        ],
         "credential_env": ["ANTHROPIC_API_KEY"],
-        "notes": "Premium adjudicator candidate; requires a direct Anthropic API key.",
+        "notes": "Premium adjudicator candidate; current Anthropic pricing page lists Claude Opus 4.8 at $5 input / $25 output per MTok. Requires a direct Anthropic API key.",
     },
     {
         "id": "gpt-5-5-high",
@@ -317,7 +355,22 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 92,
         "speed_prior": 46,
         "cost_prior": 40,
-        "capabilities": ["long_context", "structured_json", "judge", "document_reasoning"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "judge",
+            "document_reasoning",
+            "reasoning",
+            "tool_calling",
+            "coding",
+            "repo_review",
+            "vision",
+            "ocr",
+            "screenshot_review",
+            "translation",
+            "multilingual",
+            "risky_action_verification",
+        ],
         "credential_env": ["OPENAI_API_KEY"],
         "notes": "Premium OpenAI adjudicator candidate; requires a direct OpenAI API key. Interactive account auth is not the same as an API key for this harness.",
     },
@@ -329,14 +382,26 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "role": "balanced_reader",
         "status": "needs_key",
         "context_tokens": 1_000_000,
-        "input_price_per_million": 2.31,
-        "output_price_per_million": 2.31,
+        "input_price_per_million": 3.0,
+        "output_price_per_million": 15.0,
         "quality_prior": 82,
         "speed_prior": 52,
         "cost_prior": 60,
-        "capabilities": ["long_context", "structured_json", "document_reasoning"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "document_reasoning",
+            "tool_calling",
+            "coding",
+            "repo_review",
+            "vision",
+            "ocr",
+            "screenshot_review",
+            "translation",
+            "multilingual",
+        ],
         "credential_env": ["ANTHROPIC_API_KEY"],
-        "notes": "Balanced Anthropic candidate; requires a direct provider key.",
+        "notes": "Balanced Anthropic candidate; current Anthropic pricing page lists Claude Sonnet 4.6 at $3 input / $15 output per MTok. Requires a direct provider key.",
     },
     {
         "id": "deepseek-v4-flash-max",
@@ -351,7 +416,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 68,
         "speed_prior": 78,
         "cost_prior": 100,
-        "capabilities": ["long_context", "structured_json", "cheap_extraction", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "cheap_extraction", "translation", "multilingual", "low_cost"],
         "credential_env": ["DEEPSEEK_API_KEY"],
         "notes": "Cheap extractor candidate; requires a direct provider key.",
     },
@@ -368,7 +433,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 69,
         "speed_prior": 56,
         "cost_prior": 94,
-        "capabilities": ["long_context", "structured_json", "cheap_extraction", "low_cost"],
+        "capabilities": ["long_context", "structured_json", "cheap_extraction", "translation", "multilingual", "low_cost"],
         "credential_env": ["DASHSCOPE_API_KEY", "QWEN_API_KEY"],
         "notes": "Cheap Qwen extractor candidate; direct DashScope/Qwen provider route needs credential wiring.",
     },
@@ -385,7 +450,7 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 70,
         "speed_prior": 88,
         "cost_prior": 84,
-        "capabilities": ["structured_json", "cheap_extraction", "fast"],
+        "capabilities": ["structured_json", "cheap_extraction", "fast", "tool_calling", "coding", "repo_review", "translation", "multilingual"],
         "credential_env": ["OPENAI_API_KEY"],
         "notes": "OpenAI cheap extractor baseline; requires a direct provider key.",
     },
@@ -402,7 +467,18 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "quality_prior": 62,
         "speed_prior": 95,
         "cost_prior": 95,
-        "capabilities": ["long_context", "structured_json", "cheap_extraction", "fast"],
+        "capabilities": [
+            "long_context",
+            "structured_json",
+            "cheap_extraction",
+            "fast",
+            "tool_calling",
+            "vision",
+            "ocr",
+            "screenshot_review",
+            "translation",
+            "multilingual",
+        ],
         "credential_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
         "notes": "Cheap Gemini baseline; the live runtime resolver previously had issues with this alias, so provider route must be verified.",
     },
@@ -965,6 +1041,121 @@ def task_spec(
 
 DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
     DEFAULT_TASK["id"]: DEFAULT_TASK,
+    "openclaw-repo-review-v1": task_spec(
+        id="openclaw-repo-review-v1",
+        name="OpenClaw repository review",
+        task_family="openclaw_repo_review",
+        task_type="repo_review",
+        description="Choose models for Speculoos/Mergeguez-style repository review, diff risk assessment, and codebase maintenance.",
+        required_capabilities=["structured_json", "coding", "repo_review"],
+        preferred_capabilities=["tool_calling", "reasoning", "judge", "long_context"],
+        preferred_roles=["agentic_tool_coder", "premium_judge", "balanced_reader", "frontier_reader"],
+        weights={"quality": 0.58, "cost": 0.14, "speed": 0.10, "capability": 0.18},
+        benchmark_selectors=[
+            {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
+            {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/repo workflow prior"},
+            {"id": "local-speculoos-review", "benchmark": "local eval", "metrics": ["finding_precision", "false_positive_rate", "merge_safety"], "use": "highest-weight OpenClaw review evidence"},
+        ],
+    ),
+    "openclaw-ocr-doc-extraction-v1": task_spec(
+        id="openclaw-ocr-doc-extraction-v1",
+        name="OpenClaw OCR and document extraction",
+        task_family="openclaw_ocr_doc_extraction",
+        task_type="document_extraction",
+        description="Choose models for Millefeuille/OpenKB-style OCR, field extraction, and structured handoff checks.",
+        required_capabilities=["structured_json", "document_reasoning", "ocr"],
+        preferred_capabilities=["vision", "long_context", "low_cost"],
+        preferred_roles=["balanced_reader", "frontier_reader", "premium_judge", "cheap_extractor"],
+        weights={"quality": 0.55, "cost": 0.20, "speed": 0.08, "capability": 0.17},
+        benchmark_selectors=[
+            {"id": "ocrbench", "benchmark": "OCRBench", "metrics": ["ocr_accuracy"], "use": "OCR prior"},
+            {"id": "docvqa", "benchmark": "DocVQA", "metrics": ["answer_accuracy"], "use": "document understanding prior"},
+            {"id": "local-millefeuille-handoff", "benchmark": "local eval", "metrics": ["field_f1", "schema_validity", "source_byte_match"], "use": "highest-weight OpenKB/Millefeuille evidence"},
+        ],
+    ),
+    "openclaw-paper-classification-v1": task_spec(
+        id="openclaw-paper-classification-v1",
+        name="OpenClaw paper classification",
+        task_family="openclaw_paper_classification",
+        task_type="document_classification",
+        description="Choose models for taxonomy-backed paper classification and source-grounded misclassification review.",
+        required_capabilities=["structured_json", "document_reasoning"],
+        preferred_capabilities=["long_context", "judge", "low_cost", "multilingual"],
+        preferred_roles=["frontier_reader", "balanced_reader", "low_cost_reader", "premium_judge"],
+        weights={"quality": 0.52, "cost": 0.24, "speed": 0.10, "capability": 0.14},
+        benchmark_selectors=[
+            {"id": "aa-intelligence", "benchmark": "Artificial Analysis language models", "metrics": ["artificial_analysis_intelligence_index"], "use": "general reasoning prior"},
+            {"id": "longbench", "benchmark": "LongBench / long-context QA", "metrics": ["qa_accuracy", "retrieval_accuracy"], "use": "long-document evidence prior"},
+            {"id": "local-taxonomy-classification", "benchmark": "local eval", "metrics": ["label_accuracy", "evidence_grounding", "taxonomy_fit"], "use": "highest-weight taxonomy evidence"},
+        ],
+        max_input_price=5.0,
+        max_output_price=5.0,
+    ),
+    "openclaw-cheap-subagent-v1": task_spec(
+        id="openclaw-cheap-subagent-v1",
+        name="OpenClaw cheap subagent",
+        task_family="openclaw_cheap_subagent",
+        task_type="subagent",
+        description="Choose low-cost models for bounded subagent extraction, triage, and repetitive support work.",
+        required_capabilities=["structured_json", "low_cost"],
+        preferred_capabilities=["cheap_extraction", "fast", "long_context", "translation"],
+        preferred_roles=["cheap_extractor", "low_cost_reader", "balanced_reader"],
+        weights={"quality": 0.30, "cost": 0.42, "speed": 0.16, "capability": 0.12},
+        benchmark_selectors=[
+            {"id": "aa-cost-performance", "benchmark": "Artificial Analysis price/performance", "metrics": ["quality_per_dollar"], "use": "budget prior"},
+            {"id": "local-subagent-triage", "benchmark": "local eval", "metrics": ["schema_validity", "useful_hits_per_cost", "retry_rate"], "use": "highest-weight cheap subagent evidence"},
+        ],
+        max_input_price=1.5,
+        max_output_price=3.0,
+    ),
+    "openclaw-risky-action-verifier-v1": task_spec(
+        id="openclaw-risky-action-verifier-v1",
+        name="OpenClaw risky-action verifier",
+        task_family="openclaw_risky_action_verifier",
+        task_type="adjudication",
+        description="Choose models for preflight checks before external writes, credential-sensitive actions, merges, or runtime changes.",
+        required_capabilities=["structured_json", "judge", "risky_action_verification"],
+        preferred_capabilities=["reasoning", "document_reasoning", "long_context", "tool_calling"],
+        preferred_roles=["premium_judge", "frontier_reader"],
+        weights={"quality": 0.72, "cost": 0.06, "speed": 0.06, "capability": 0.16},
+        benchmark_selectors=[
+            {"id": "hle", "benchmark": "Humanity's Last Exam / expert QA", "metrics": ["accuracy"], "use": "hard-reasoning prior"},
+            {"id": "arena-hard", "benchmark": "Arena-Hard / pairwise judging", "metrics": ["win_rate"], "use": "judgment prior"},
+            {"id": "local-action-preflight", "benchmark": "local eval", "metrics": ["blocked_bad_action_rate", "allowed_good_action_rate", "rationale_quality"], "use": "highest-weight risky-action evidence"},
+        ],
+    ),
+    "openclaw-translation-v1": task_spec(
+        id="openclaw-translation-v1",
+        name="OpenClaw translation",
+        task_family="openclaw_translation",
+        task_type="translation",
+        description="Choose models for French/English/Korean translation, terminology normalization, and bilingual extraction.",
+        required_capabilities=["structured_json", "translation"],
+        preferred_capabilities=["multilingual", "low_cost", "document_reasoning", "fast"],
+        preferred_roles=["balanced_reader", "low_cost_reader", "frontier_reader", "cheap_extractor"],
+        weights={"quality": 0.45, "cost": 0.26, "speed": 0.14, "capability": 0.15},
+        benchmark_selectors=[
+            {"id": "wmt", "benchmark": "WMT", "metrics": ["translation_quality"], "use": "translation prior"},
+            {"id": "flores-200", "benchmark": "FLORES-200", "metrics": ["multilingual_accuracy"], "use": "multilingual coverage prior"},
+            {"id": "local-fr-en-ko", "benchmark": "local eval", "metrics": ["meaning_preservation", "terminology_accuracy", "tone_fit"], "use": "highest-weight OpenClaw translation evidence"},
+        ],
+    ),
+    "openclaw-ui-screenshot-review-v1": task_spec(
+        id="openclaw-ui-screenshot-review-v1",
+        name="OpenClaw UI screenshot review",
+        task_family="openclaw_ui_screenshot_review",
+        task_type="visual_review",
+        description="Choose models for screenshot-based UI/design review, OCR of visible labels, and responsive-layout checks.",
+        required_capabilities=["structured_json", "vision", "screenshot_review"],
+        preferred_capabilities=["ocr", "document_reasoning", "judge", "fast"],
+        preferred_roles=["balanced_reader", "premium_judge", "frontier_reader"],
+        weights={"quality": 0.57, "cost": 0.16, "speed": 0.10, "capability": 0.17},
+        benchmark_selectors=[
+            {"id": "mmmu-visual-reasoning", "benchmark": "MMMU / visual reasoning", "metrics": ["accuracy"], "use": "visual reasoning prior"},
+            {"id": "ocrbench", "benchmark": "OCRBench", "metrics": ["ocr_accuracy"], "use": "visible-text prior"},
+            {"id": "local-ui-screenshot-review", "benchmark": "local eval", "metrics": ["layout_issue_recall", "false_positive_rate", "text_readability"], "use": "highest-weight UI review evidence"},
+        ],
+    ),
     "coding-v1": task_spec(
         id="coding-v1",
         name="Coding and code-review model selection",
@@ -1346,16 +1537,20 @@ MODEL_ALIAS_SEEDS = {
     ],
     "clipdrop-remove-text": ["clipdrop/remove-text", "clipdrop/text-removal", "remove-text", "text-removal", "clipdrop cleanup"],
     "claude-opus-4-8-max": [
+        "claude-opus-4-8",
         "anthropic/claude-4.8-opus",
         "anthropic/claude-4-8-opus",
         "anthropic/claude-opus-4.8",
         "anthropic/claude-opus-4-8",
+        "claude opus 4.8",
     ],
     "claude-sonnet-4-6-max": [
+        "claude-sonnet-4-6",
         "anthropic/claude-4.6-sonnet",
         "anthropic/claude-4-6-sonnet",
         "anthropic/claude-sonnet-4.6",
         "anthropic/claude-sonnet-4-6",
+        "claude sonnet 4.6",
     ],
     "deepseek-v4-flash-max": ["deepseek/deepseek-v4-flash"],
     "deepseek-v4-pro-max": ["deepseek/deepseek-v4-pro"],
@@ -1369,7 +1564,11 @@ MODEL_ALIAS_SEEDS = {
     "gemini-3-5-flash": [
         "google/gemini-3.5-flash",
         "google/gemini-3-5-flash",
+        "gemini/gemini-3.5-flash",
+        "gemini/gemini-3-5-flash",
+        "gemini-3.5-flash",
         "gemini-3-5-flash-high",
+        "gemini 3.5 flash",
     ],
     "gemini-2-5-flash-image-edit": [
         "google/gemini-2.5-flash-image",
@@ -1383,6 +1582,7 @@ MODEL_ALIAS_SEEDS = {
         "google/gemini-3-1-flash-image",
         "gemini-3.1-flash-image",
         "gemini-3-1-flash-image",
+        "gemini 3.1 flash image edit",
         "nano-banana-2",
         "nano banana 2",
         "gemini 3.1 flash image",
@@ -1390,14 +1590,15 @@ MODEL_ALIAS_SEEDS = {
     ],
     "gemini-3-pro-image-edit": [
         "google/gemini-3-pro-image-preview",
+        "google/gemini-3-pro-image",
         "gemini-3-pro-image",
         "nano-banana-pro",
         "nano banana pro",
         "gemini pro image",
     ],
-    "glm-5-2-max": ["z-ai/glm-5-2", "zai/glm-5-2", "glm-5-2"],
+    "glm-5-2-max": ["z-ai/glm-5.2", "z-ai/glm-5-2", "zai/glm-5.2", "zai/glm-5-2", "glm-5.2", "glm-5-2"],
     "gpt-image-2-edit": ["openai/gpt-image-2", "gpt-image-2", "gpt image 2", "gpt image 2 edit"],
-    "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5-5"],
+    "gpt-5-5-high": ["openai/gpt-5.5", "openai/gpt-5-5", "gpt-5.5", "gpt-5-5"],
     "hunyuan-image-3-instruct": ["tencent/hunyuan-image-3.0-instruct", "hunyuan-image-3-instruct", "hunyuanimage-3.0-instruct", "hunyuanimage 3.0 instruct"],
     "ideogram-instructional-edit": ["ideogram/instructional-edit", "ideogram-instructional-edit", "instructional-edit"],
     "jina-embeddings-v4": [
@@ -1406,7 +1607,7 @@ MODEL_ALIAS_SEEDS = {
         "jina-embeddings-v4",
     ],
     "kling-kolors-inpainting": ["kling/kolors-inpainting", "kuaishou/kolors-inpainting", "kolors-inpainting", "kling image edit"],
-    "kimi-k2-6": ["moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2-6"],
+    "kimi-k2-6": ["moonshot/kimi-k2.6", "moonshot/kimi-k2-6", "moonshotai/kimi-k2.6", "moonshotai/kimi-k2-6", "kimi-k2.6", "kimi-k2-6"],
     "minimax-m3": ["minimax/minimax-m3"],
     "mistral-embed": [
         "mistral/mistral-embed",
@@ -1428,9 +1629,16 @@ MODEL_ALIAS_SEEDS = {
         "text-embedding-v4",
     ],
     "qwen-image-edit-max": ["dashscope/qwen-image-edit-max", "qwen/qwen-image-edit-max", "qwen-image-edit-max", "qwen image edit max"],
-    "qwen-image-edit-plus": ["dashscope/qwen-image-edit-plus", "qwen/qwen-image-edit-plus", "qwen-image-edit-plus", "qwen image edit plus"],
-    "qwen3-7-max": ["qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3-7-max"],
-    "qwen3-7-plus": ["qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3-7-plus"],
+    "qwen-image-edit-plus": [
+        "dashscope/qwen-image-edit-plus",
+        "dashscope/qwen-image-edit-plus-2025-12-15",
+        "dashscope/qwen-image-edit-plus-2025-10-30",
+        "qwen/qwen-image-edit-plus",
+        "qwen-image-edit-plus",
+        "qwen image edit plus",
+    ],
+    "qwen3-7-max": ["dashscope/qwen3.7-max", "dashscope/qwen3-7-max", "qwen/qwen3.7-max", "qwen/qwen3-7-max", "qwen3.7-max", "qwen3-7-max"],
+    "qwen3-7-plus": ["dashscope/qwen3.7-plus", "dashscope/qwen3-7-plus", "qwen/qwen3.7-plus", "qwen/qwen3-7-plus", "qwen3.7-plus", "qwen3-7-plus"],
     "recraft-v4-image-edit": ["recraft/recraft-v4-image-edit", "recraft-v4-image-edit", "recraft image editing", "recraft v4"],
     "seededit-3-0": ["bytedance/seededit-3.0", "bytedance/seededit-3", "seededit-3.0", "seededit-3", "seededit"],
     "stability-stable-image-edit": ["stability/stable-image/edit", "stable-image-edit", "stability image edit", "stable image edit"],
@@ -3369,10 +3577,10 @@ def score_model(
     }
     required_ok = not missing_required
     preferred_hits = sorted(preferred & capabilities)
-    capability_score = 100.0 if required_ok else 25.0
-    if preferred:
+    capability_score = 100.0 if required_ok else 0.0
+    if required_ok and preferred:
         capability_score += 20.0 * (len(preferred_hits) / len(preferred))
-    if row["role"] in preferred_roles:
+    if required_ok and row["role"] in preferred_roles:
         capability_score += 8.0
     capability_score = min(capability_score, 100.0)
 
@@ -3403,10 +3611,9 @@ def score_model(
         + normalized_weights["speed"] * speed_score
         + normalized_weights["capability"] * capability_score
     )
-    if not required_ok:
-        score -= 20.0
-
     rationale = {
+        "eligible": required_ok,
+        "ineligible_reason": "missing_required_capabilities" if missing_required else None,
         "quality_prior": row["quality_prior"],
         "cost_prior": row["cost_prior"],
         "speed_prior": row["speed_prior"],
@@ -4585,6 +4792,7 @@ def command_recommend(args: argparse.Namespace) -> int:
     with connect(Path(args.db)) as conn:
         upsert_task(conn, task_spec)
         scored = []
+        ineligible = []
         for row in fetch_models(conn):
             pricing = latest_pricing_snapshot(conn, row["id"])
             benchmark_scores = latest_benchmark_scores(conn, row["id"])
@@ -4593,8 +4801,33 @@ def command_recommend(args: argparse.Namespace) -> int:
             rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
             rationale["benchmark_scores"] = benchmark_scores
             rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
-            scored.append((score, row, rationale))
+            if rationale.get("eligible"):
+                scored.append((score, row, rationale))
+            else:
+                ineligible.append((score, row, rationale))
         scored.sort(key=lambda item: item[0], reverse=True)
+        ineligible.sort(key=lambda item: (item[2].get("required_missing") or [], item[1]["canonical_name"]))
+
+        ineligible_models = [
+            {
+                "model_id": row["id"],
+                "model": row["canonical_name"],
+                "provider": row["provider"],
+                "role": row["role"],
+                "required_missing": rationale["required_missing"],
+                "required_capability_status": rationale["required_capability_status"],
+                "profile_issues": rationale["profile_issues"],
+                "diagnostic_score": score,
+            }
+            for score, row, rationale in ineligible
+        ]
+        eligibility = {
+            "hard_gate": "required_capabilities",
+            "eligible": len(scored),
+            "ineligible": len(ineligible),
+            "ineligible_model_ids": [row["model_id"] for row in ineligible_models],
+            "ineligible_models": ineligible_models,
+        }
 
         if args.record:
             artifacts_dir = str(Path(args.root) / "runs" / run_id)
@@ -4612,6 +4845,13 @@ def command_recommend(args: argparse.Namespace) -> int:
                     """,
                     (run_id, row["id"], index, score, row["role"], json_dumps(rationale), now()),
                 )
+            run_summary = {
+                "run_id": run_id,
+                "task_id": task_spec["id"],
+                "generated_at": now(),
+                "eligibility": eligibility,
+            }
+            (Path(artifacts_dir) / "run-summary.json").write_text(json_dumps(run_summary) + "\n", encoding="utf-8")
             conn.commit()
 
     recommendations = [
@@ -4641,6 +4881,8 @@ def command_recommend(args: argparse.Namespace) -> int:
                 "effective_speed_score": rationale["effective_speed_score"],
                 "evidence_adjusted_scores": rationale["evidence_adjusted_scores"],
                 "score_components": rationale["score_components"],
+                "eligible": rationale["eligible"],
+                "ineligible_reason": rationale["ineligible_reason"],
                 "required_missing": rationale["required_missing"],
                 "required_capability_status": rationale["required_capability_status"],
                 "preferred_hits": rationale["preferred_hits"],
@@ -4657,6 +4899,7 @@ def command_recommend(args: argparse.Namespace) -> int:
         "task_profile": task_profile_summary(task_spec),
         "advisory_only": True,
         "score_policy": task_spec.get("score_policy"),
+        "eligibility": eligibility,
         "recommendations": recommendations,
         "route_groups": {
             "best_fit": [row["model_id"] for row in recommendations],
@@ -4679,6 +4922,20 @@ def command_recommend(args: argparse.Namespace) -> int:
     }
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
+
+
+def load_run_summary(run: sqlite3.Row) -> dict[str, Any]:
+    artifacts_dir = run["artifacts_dir"]
+    if not artifacts_dir:
+        return {}
+    path = Path(artifacts_dir) / "run-summary.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def command_report(args: argparse.Namespace) -> int:
@@ -4723,8 +4980,6 @@ def command_report(args: argparse.Namespace) -> int:
                 (run_id,),
             )
         )
-    if not rows:
-        raise ValueError(f"run has no recommendations: {run_id}")
     evidence_used_in_score = any(
         (json.loads(row["rationale_json"]).get("score_components") or {}).get("evidence_used_as_fit_score_input")
         for row in rows
@@ -4739,6 +4994,9 @@ def command_report(args: argparse.Namespace) -> int:
         "normalized_weights": fit_weights(task_spec.get("weights") or {}),
         "constraint_overrides": {},
     }
+    run_summary = load_run_summary(run)
+    eligibility = run_summary.get("eligibility") if isinstance(run_summary.get("eligibility"), dict) else {}
+    ineligible_models = eligibility.get("ineligible_models") if isinstance(eligibility.get("ineligible_models"), list) else []
 
     lines = [
         f"# Model a la Carte Report - {run_id}",
@@ -4752,6 +5010,14 @@ def command_report(args: argparse.Namespace) -> int:
         lines.append(f"- Notes: {run['notes']}")
     if score_policy:
         lines.append(f"- Score profile: `{score_policy.get('profile', 'default')}`")
+    if eligibility:
+        lines.append(
+            "- Hard gate: `{gate}`; eligible `{eligible}`; ineligible `{ineligible}`".format(
+                gate=eligibility.get("hard_gate", "required_capabilities"),
+                eligible=eligibility.get("eligible", 0),
+                ineligible=eligibility.get("ineligible", 0),
+            )
+        )
     route_groups: dict[str, list[str]] = {
         "Runnable Now": [],
         "Needs Key": [],
@@ -4881,6 +5147,23 @@ def command_report(args: argparse.Namespace) -> int:
     append_report_section(lines, "Premium Judge Candidates", premium_lines, "No premium judge candidate is in this recommendation set.")
     append_report_section(lines, "Open-Weight Watchlist", open_weight_lines, "No open-weight candidate is in this recommendation set.")
     append_report_section(lines, "Evidence Gaps", evidence_gap_lines, "No pricing, benchmark, or required-capability gaps were detected.")
+    hard_gate_lines = []
+    for item in ineligible_models:
+        missing = item.get("required_missing") or []
+        hard_gate_lines.append(
+            "- `{model}` ({provider}, {role}): missing {missing}.".format(
+                model=item.get("model") or item.get("model_id"),
+                provider=item.get("provider") or "unknown",
+                role=item.get("role") or "unknown",
+                missing=", ".join(missing) if missing else "unknown required capability",
+            )
+        )
+    append_report_section(
+        lines,
+        "Hard Gate Exclusions",
+        hard_gate_lines,
+        "No required-capability exclusions were recorded for this run.",
+    )
     lines.extend(
         [
             "",
@@ -4915,6 +5198,9 @@ def command_report(args: argparse.Namespace) -> int:
             "|---:|---|---|---|---:|---|---|---|---|---|",
         ]
     )
+    if not rows:
+        lines.append("")
+        lines.append("No eligible models were ranked for this run.")
     for row in rows:
         rationale = json.loads(row["rationale_json"])
         availability = rationale.get("availability", {})
