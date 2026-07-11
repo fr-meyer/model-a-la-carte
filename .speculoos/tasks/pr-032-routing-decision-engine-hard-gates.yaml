@@ -1,14 +1,16 @@
 id: pr-032-routing-decision-engine-hard-gates
 title: Routing decision engine hard gates and OpenClaw profiles
-status: local_ready
+status: in_review
 branch: feature/pr-032-routing-decision-engine-hard-gates
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 53
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
+  project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
+  head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
 scope:
   - make missing required task capabilities make a model ineligible for recommendation ranking
   - expose hard-gate ineligibility in JSON and Markdown recommendation reports
@@ -22,7 +24,7 @@ non_goals:
   - changing OpenClaw, LiteLLM, or provider runtime defaults
   - adding or printing provider keys, SecretRefs, signed URLs, cookies, or local env-file paths
   - committing raw model outputs, raw provider responses, private corpora, or ignored .model-carte artifacts
-  - GitHub branch, pull-request, Project, release, or tag writes
+  - GitHub issue, release, tag, or main/master promotion
   - main/master promotion
 acceptance:
   - recommendations exclude models missing required capabilities from ranked results
@@ -53,6 +55,9 @@ evidence:
   - Speculoos validation warnings were limited to no upstream branch and dirty worktree, both expected for a local-ready uncommitted branch
   - broker readback confirmed PR #36 already merged; pr-023 local status updated from in_review to done
   - broker readback confirmed PR #52 already merged; pr-031 local status updated from self_finalizing_closeout to done
+  - branch pushed through Mergeguez broker to feature/pr-032-routing-decision-engine-hard-gates
+  - 'PR #53 opened for pr-032-routing-decision-engine-hard-gates'
+  - 'PR #53 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgye7QQ'
 links:
   spec: specs/pr-032-routing-decision-engine-hard-gates/spec.md
   plan: specs/pr-032-routing-decision-engine-hard-gates/plan.md
@@ -62,4 +67,4 @@ links:
 notes:
   - Existing ignored local evidence under .model-carte may be summarized only after checking for secret-safe/sanitized content.
   - Public evidence refresh is limited to committed metadata and citations; raw authenticated snapshots stay out of Git.
-  - No GitHub issue, pull-request, Project, release, or tag writes were performed for this local task.
+  - GitHub branch, pull-request, and Project writes were performed only after explicit approval on 2026-07-11; no issue, release, tag, or main/master promotion was performed.

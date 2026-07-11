@@ -42,12 +42,14 @@ notes:
   - PR #50 was opened for pr-030-broader-image-edit-eval on 2026-06-25, merged into dev as 945b252b272d595f7008e12ab0e8136c6e766546 through the user_api lane as fr-meyer, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgw2Cu8.
   - PR #52 was opened for pr-031-pr40-reconciliation-closeout and broker readback on 2026-07-11 confirmed it merged into dev as 7adb865d3629935b1d188fe39d8774e34779496f.
   - Local task pr-032-routing-decision-engine-hard-gates was created on 2026-07-11 on branch feature/pr-032-routing-decision-engine-hard-gates without GitHub issue, pull-request, or Project writes.
+  - PR #53 was opened for pr-032-routing-decision-engine-hard-gates on 2026-07-11 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgye7QQ.
 current_task:
   id: pr-032-routing-decision-engine-hard-gates
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 53
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
   branch: feature/pr-032-routing-decision-engine-hard-gates
-  status: Local Ready
-  project_status: null
-pull_request: null
+  status: In Progress
+  project_status: In Progress
+  head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
+pull_request: 53

@@ -9,7 +9,7 @@ repository:
   base_branch: dev
   working_branch: feature/pr-032-routing-decision-engine-hard-gates
 status:
-  phase: local_ready
+  phase: in_review
   pret_a_coder: satisfied-local
   blocker_summary: []
 release_policy:
@@ -38,7 +38,6 @@ validation:
     command: speculoos validate --repo . --task pr-032-routing-decision-engine-hard-gates --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
     warnings:
       - current branch has no upstream
-      - worktree is dirty
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -67,14 +66,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: not-created-local-only
-    number: null
-    url: null
+    status: open
+    number: 53
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/53
     base_branch: dev
     head_branch: feature/pr-032-routing-decision-engine-hard-gates
-    head_sha: null
+    head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
     merge_commit: null
-    project_status: null
+    project_status: In Progress
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted
