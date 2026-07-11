@@ -1,6 +1,6 @@
 id: pr-033-openclaw-advisory-policy-export
 title: OpenClaw advisory routing policy export
-status: in_progress
+status: merged
 branch: feature/pr-033-openclaw-advisory-policy-export
 base_branch: dev
 github:
@@ -8,9 +8,10 @@ github:
   pull_request: 55
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyfYDY
-  project_status: In Progress
+  project_status: Done
   project_item: PVTI_lAHOAZY4Cs4BbK12zgyfYDY
-  head_sha: null
+  head_sha: d2242409fe4471e067f8c01eba98e05ee70fe513
+  merge_commit: 65e2db31472f16cb52ff9122fac5e0115b1c8179
 scope:
   - add a no-write CLI export for OpenClaw advisory routing policy bundles
   - compose built-in OpenClaw task profiles into machine-readable policy output
@@ -51,6 +52,10 @@ evidence:
   - speculoos validate --repo . --task pr-033-openclaw-advisory-policy-export --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected local dirty/no-upstream warnings
   - 'PR #55 opened for pr-033-openclaw-advisory-policy-export'
   - 'PR #55 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyfYDY'
+  - 'PR #55 final reviewed head was d2242409fe4471e067f8c01eba98e05ee70fe513'
+  - 'PR #55 merged with merge commit 65e2db31472f16cb52ff9122fac5e0115b1c8179'
+  - Project item PVTI_lAHOAZY4Cs4BbK12zgyfYDY moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 links:
   spec: specs/pr-033-openclaw-advisory-policy-export/spec.md
   plan: specs/pr-033-openclaw-advisory-policy-export/plan.md

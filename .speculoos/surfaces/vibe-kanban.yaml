@@ -19,7 +19,7 @@ notes:
   - A self-hosted/local cockpit is the chosen strategy: use the web UI, local repository/task view, local helper bridge, and workflow status.
   - Cloud cockpit write surfaces are intentionally not configured; GitHub/project writes remain owned by the brokered workflow.
 task:
-  status: in_progress
-  id: pr-033-openclaw-advisory-policy-export
-  speculoos_task: pr-033-openclaw-advisory-policy-export
-  command: local-codex
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null
