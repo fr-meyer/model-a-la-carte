@@ -18,3 +18,8 @@ notes:
   - workspace helper launches the pinned cockpit service as a detached process.
   - A self-hosted/local cockpit is the chosen strategy: use the web UI, local repository/task view, local helper bridge, and workflow status.
   - Cloud cockpit write surfaces are intentionally not configured; GitHub/project writes remain owned by the brokered workflow.
+task:
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null

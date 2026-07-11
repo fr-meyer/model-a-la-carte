@@ -43,13 +43,6 @@ notes:
   - PR #52 was opened for pr-031-pr40-reconciliation-closeout and broker readback on 2026-07-11 confirmed it merged into dev as 7adb865d3629935b1d188fe39d8774e34779496f.
   - Local task pr-032-routing-decision-engine-hard-gates was created on 2026-07-11 on branch feature/pr-032-routing-decision-engine-hard-gates without GitHub issue, pull-request, or Project writes.
   - PR #53 was opened for pr-032-routing-decision-engine-hard-gates on 2026-07-11 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgye7QQ.
-current_task:
-  id: pr-032-routing-decision-engine-hard-gates
-  pull_request: 53
-  project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
-  branch: feature/pr-032-routing-decision-engine-hard-gates
-  status: In Progress
-  project_status: In Progress
-  head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
-pull_request: 53
+  - PR #53 was merged into dev on 2026-07-11 as 568b1e409030d8997b5ba8e4c03ebf80559b4263 and its Project #2 item PVTI_lAHOAZY4Cs4BbK12zgye7QQ was moved to Done.
+current_task: null
+pull_request: null
