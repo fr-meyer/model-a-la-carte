@@ -47,10 +47,11 @@ notes:
   - Local task pr-033-openclaw-advisory-policy-export was created on 2026-07-11 on branch feature/pr-033-openclaw-advisory-policy-export without GitHub issue, pull-request, or Project writes.
 current_task:
   id: pr-033-openclaw-advisory-policy-export
-  pull_request: null
-  project_item: null
+  pull_request: 55
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgyfYDY
   branch: feature/pr-033-openclaw-advisory-policy-export
-  status: local
-  project_status: local
+  status: In Progress
+  project_status: In Progress
   head_sha: null
-pull_request: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyfYDY
+pull_request: 55
