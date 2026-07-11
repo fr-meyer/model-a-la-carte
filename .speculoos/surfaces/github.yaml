@@ -44,5 +44,13 @@ notes:
   - Local task pr-032-routing-decision-engine-hard-gates was created on 2026-07-11 on branch feature/pr-032-routing-decision-engine-hard-gates without GitHub issue, pull-request, or Project writes.
   - PR #53 was opened for pr-032-routing-decision-engine-hard-gates on 2026-07-11 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgye7QQ.
   - PR #53 was merged into dev on 2026-07-11 as 568b1e409030d8997b5ba8e4c03ebf80559b4263 and its Project #2 item PVTI_lAHOAZY4Cs4BbK12zgye7QQ was moved to Done.
-current_task: null
+  - Local task pr-033-openclaw-advisory-policy-export was created on 2026-07-11 on branch feature/pr-033-openclaw-advisory-policy-export without GitHub issue, pull-request, or Project writes.
+current_task:
+  id: pr-033-openclaw-advisory-policy-export
+  pull_request: null
+  project_item: null
+  branch: feature/pr-033-openclaw-advisory-policy-export
+  status: local
+  project_status: local
+  head_sha: null
 pull_request: null

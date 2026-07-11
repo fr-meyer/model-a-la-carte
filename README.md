@@ -15,6 +15,7 @@ scripts/model-carte recommend --pretty
 scripts/model-carte recommend --task coding-v1 --pretty
 scripts/model-carte recommend --task openclaw-repo-review-v1 --pretty
 scripts/model-carte recommend --task openclaw-risky-action-verifier-v1 --pretty
+scripts/model-carte openclaw-policy --pretty
 scripts/model-carte recommend --task embeddings-retrieval-v1 --pretty
 scripts/model-carte report paper-classification-v1
 ```
@@ -141,6 +142,23 @@ scripts/model-carte task-profiles --profile tool-use-v1 --pretty
 
 Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, image cleanup/inpainting, adjudication, and OpenClaw-specific profiles for repository review, OCR/document extraction, paper classification, cheap subagents, risky-action verification, translation, and UI screenshot review. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
 
+Export an OpenClaw-consumable advisory policy bundle from those profiles:
+
+```bash
+scripts/model-carte openclaw-policy --pretty
+scripts/model-carte openclaw-policy \
+  --profile openclaw-repo-review-v1 \
+  --profile openclaw-risky-action-verifier-v1 \
+  --output .model-carte/openclaw-policy.json \
+  --pretty
+```
+
+The policy export is machine-readable JSON for OpenClaw-side planning. It
+includes top candidates, route-readiness groups, hard-gate exclusions, evidence
+gaps, and first-test order. It is still advisory-only: it does not write
+OpenClaw, LiteLLM, Gateway, provider routes, registry runs, schedulers, or
+credentials, and it performs no provider calls.
+
 The seeded embeddings/retrieval shortlist covers the current embedding baseline and the candidates the evaluation should compare before changing runtime retrieval defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the current runtime does not have dedicated local embedding compute for that path.
 
 The seeded image cleanup/inpainting shortlist covers API-hosted routes only: OpenAI GPT Image, Google Gemini/Nano Banana image editing, FLUX Kontext, Stability, Qwen Image Edit, ByteDance SeedEdit, Tencent HunyuanImage, Kling/Kolors, Bria, Recraft, Photoroom, Clipdrop, and Ideogram. Local ComfyUI/Stable Diffusion/LaMa paths are intentionally out of scope unless a dedicated GPU host becomes available.
@@ -162,6 +180,7 @@ The seeded image cleanup/inpainting shortlist covers API-hosted routes only: Ope
 - Seed API-only image-editing candidates for cleanup/inpainting evals while keeping local image cases out of Git.
 - Include latest normalized benchmark evidence in recommendation JSON and Markdown reports.
 - Include the active task profile and benchmark selector metadata in recommendation JSON and Markdown reports.
+- Export OpenClaw advisory routing policy bundles from the OpenClaw-specific profiles without live route writes.
 - Render recommendation reports with an action brief for first tests, budget candidates, premium judges, open-weight watchlist, and evidence gaps.
 - Warn in reports when a recommendation depends on temporary/promotional pricing or when dated pricing coverage is missing.
 - Report and fetch source snapshots for OpenRouter, Artificial Analysis, and Hugging Face without storing key values.

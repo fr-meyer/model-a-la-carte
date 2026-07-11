@@ -1,0 +1,57 @@
+id: pr-033-openclaw-advisory-policy-export
+title: OpenClaw advisory routing policy export
+status: in_progress
+branch: feature/pr-033-openclaw-advisory-policy-export
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local
+  project_item: null
+scope:
+  - add a no-write CLI export for OpenClaw advisory routing policy bundles
+  - compose built-in OpenClaw task profiles into machine-readable policy output
+  - include ranked candidates, route readiness, hard-gate exclusions, evidence gaps, and next-test guidance
+  - keep the export advisory-only and secret-safe by default
+  - document how OpenClaw can consume the policy without mutating live routes
+non_goals:
+  - changing OpenClaw, LiteLLM, Gateway, or provider runtime defaults
+  - live provider/API refreshes, paid model calls, or live eval execution
+  - writing OpenClaw config files or installing scheduler/cron entries
+  - adding provider keys, SecretRefs, signed URLs, cookies, or local env-file paths
+  - main/master promotion, release tag, or package publication
+acceptance:
+  - a CLI command writes/prints an OpenClaw advisory policy JSON bundle from selected profiles
+  - default export covers the OpenClaw-specific profiles added by pr-032
+  - exported profiles include top recommendations, route groups, hard-gate exclusions, benchmark/pricing coverage, and advisory-only guardrails
+  - command supports output file and pretty JSON without requiring provider keys
+  - committed sample policy artifact is generated from an isolated no-secret environment
+  - tests cover default OpenClaw export, profile filtering, and secret-safe/advisory guardrails
+  - README and architecture docs explain the export boundary and example command
+  - python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+  - speculoos validate passes with explicit validation commands
+evidence:
+  - clean dev worktree at a30aac1 before branch creation
+  - branch created: feature/pr-033-openclaw-advisory-policy-export
+  - openclaw-policy CLI command implemented as a no-provider-call advisory policy exporter
+  - recommendation scoring refactored so recommend and openclaw-policy share the same hard-gated ranking path
+  - docs/reports/openclaw-advisory-policy-2026-07-11.json generated from isolated no-secret HOME and deterministic timestamp
+  - tests added for default OpenClaw policy export and profile-filtered output-file export
+  - scripts/model-carte-smoke now covers openclaw-policy
+  - README and docs/architecture.md document the advisory export boundary
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - python3 -m unittest discover -s tests passed with 43 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-033-openclaw-advisory-policy-export --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected local dirty/no-upstream warnings
+links:
+  spec: specs/pr-033-openclaw-advisory-policy-export/spec.md
+  plan: specs/pr-033-openclaw-advisory-policy-export/plan.md
+  tasks: specs/pr-033-openclaw-advisory-policy-export/tasks.md
+  policy_artifact: docs/reports/openclaw-advisory-policy-2026-07-11.json
+notes:
+  - Policy export is an advisory artifact for OpenClaw planning and route selection discussion, not a live route writer.

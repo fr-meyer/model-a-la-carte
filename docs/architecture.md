@@ -42,6 +42,15 @@ constraint overrides alter only the recorded advisory run. They do not change
 live routing defaults or provider credentials, and reports render the normalized
 score policy for auditability.
 
+`openclaw-policy` composes the OpenClaw-specific task profiles into a
+machine-readable advisory bundle. The bundle is intended for OpenClaw planning
+surfaces and future import experiments, not direct runtime mutation. It includes
+profile summaries, top candidates, route-readiness groups, hard-gate
+exclusions, pricing/benchmark gaps, and first-test order. The command performs
+no provider calls, writes no recommendation runs, and sets explicit write flags
+to false for OpenClaw, LiteLLM, Gateway, provider routes, and schedulers unless
+the caller only writes the JSON policy file requested by `--output`.
+
 ## runtime Surfaces
 
 - `.speculoos/` is the repo-canonical workflow metadata.

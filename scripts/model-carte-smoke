@@ -19,6 +19,7 @@ CLI=("$PYTHON" -m model_carte.cli --root "$ROOT" --db "$DB")
 "${CLI[@]}" route-health --pretty > "$TMPDIR/route-health.json"
 "${CLI[@]}" provider-smoke --source huggingface-official-benchmarks --pretty > "$TMPDIR/provider-smoke.json"
 "${CLI[@]}" source-refresh-schedule --pretty > "$TMPDIR/source-refresh-schedule.json"
+"${CLI[@]}" openclaw-policy --pretty --limit 3 > "$TMPDIR/openclaw-policy.json"
 "${CLI[@]}" recommend --pretty --limit 5 > "$TMPDIR/recommend.json"
 "${CLI[@]}" report > "$TMPDIR/report.json"
 "${CLI[@]}" eval-plan --pretty > "$TMPDIR/eval-plan.json"
@@ -57,6 +58,7 @@ doctor = json.loads((tmpdir / "doctor.json").read_text(encoding="utf-8"))
 route_health = json.loads((tmpdir / "route-health.json").read_text(encoding="utf-8"))
 provider_smoke = json.loads((tmpdir / "provider-smoke.json").read_text(encoding="utf-8"))
 source_refresh_schedule = json.loads((tmpdir / "source-refresh-schedule.json").read_text(encoding="utf-8"))
+openclaw_policy = json.loads((tmpdir / "openclaw-policy.json").read_text(encoding="utf-8"))
 recommend = json.loads((tmpdir / "recommend.json").read_text(encoding="utf-8"))
 report_result = json.loads((tmpdir / "report.json").read_text(encoding="utf-8"))
 eval_plan = json.loads((tmpdir / "eval-plan.json").read_text(encoding="utf-8"))
@@ -80,6 +82,11 @@ assert provider_smoke["stores_payloads"] is False
 assert source_refresh_schedule["install_changes"] is False
 assert source_refresh_schedule["mode"] == "dry_run"
 assert "--dry-run" in source_refresh_schedule["command"]
+assert openclaw_policy["advisory_only"] is True
+assert openclaw_policy["no_provider_calls"] is True
+assert openclaw_policy["writes"]["openclaw_config"] is False
+assert openclaw_policy["profiles"]
+assert "openclaw-repo-review-v1" in openclaw_policy["profile_ids"]
 assert recommend["recommendations"]
 assert recommend["score_policy"]["profile"] == "default"
 assert "route_readiness" in recommend["recommendations"][0]
@@ -101,6 +108,7 @@ for text in [
     json.dumps(route_health),
     json.dumps(provider_smoke),
     json.dumps(source_refresh_schedule),
+    json.dumps(openclaw_policy),
     json.dumps(task_profiles),
     json.dumps(recommend),
     report_text,

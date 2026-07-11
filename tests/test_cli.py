@@ -719,6 +719,82 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertTrue(screenshot["recommendations"])
         self.assertTrue(all("screenshot_review" not in row["rationale"]["required_missing"] for row in screenshot["recommendations"]))
 
+    def test_openclaw_policy_exports_default_advisory_bundle(self) -> None:
+        self.run_cli("init")
+        data = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--pretty",
+                "--limit",
+                "4",
+                env={"GEMINI_API_KEY": "fake-gemini-key"},
+            ).stdout
+        )
+        self.assertEqual(data["schema_version"], "model-carte.openclaw-advisory-policy.v1")
+        self.assertTrue(data["advisory_only"])
+        self.assertTrue(data["secret_safe"])
+        self.assertTrue(data["no_provider_calls"])
+        self.assertFalse(data["writes"]["openclaw_config"])
+        self.assertFalse(data["writes"]["litellm_config"])
+        self.assertFalse(data["writes"]["gateway_config"])
+        self.assertFalse(data["writes"]["provider_routes"])
+        self.assertFalse(data["writes"]["registry_runs"])
+        expected_profiles = {
+            "openclaw-repo-review-v1",
+            "openclaw-ocr-doc-extraction-v1",
+            "openclaw-paper-classification-v1",
+            "openclaw-cheap-subagent-v1",
+            "openclaw-risky-action-verifier-v1",
+            "openclaw-translation-v1",
+            "openclaw-ui-screenshot-review-v1",
+        }
+        self.assertEqual(set(data["profile_ids"]), expected_profiles)
+        self.assertEqual(len(data["profiles"]), len(expected_profiles))
+        review = [profile for profile in data["profiles"] if profile["profile_id"] == "openclaw-repo-review-v1"][0]
+        self.assertEqual(review["task_profile"]["task_family"], "openclaw_repo_review")
+        self.assertTrue(review["recommendations"])
+        self.assertLessEqual(len(review["recommendations"]), 4)
+        self.assertEqual(
+            review["selection"]["primary_model_id"],
+            review["selection"]["first_test_order"][0],
+        )
+        self.assertTrue(review["selection"]["requires_local_eval_before_runtime_default"])
+        self.assertIn("route_groups", review)
+        self.assertIn("hard_gate_exclusions", review)
+        self.assertIn("evidence_gaps", review)
+        self.assertIn("openclaw-repo-review-v1", data["task_policy"])
+        encoded = json.dumps(data)
+        self.assertIn("env:GEMINI_API_KEY", encoded)
+        self.assertNotIn("fake-gemini-key", encoded)
+
+    def test_openclaw_policy_filters_profiles_and_writes_output(self) -> None:
+        self.run_cli("init")
+        output = self.root / "exports" / "policy.json"
+        summary = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--profile",
+                "openclaw-cheap-subagent-v1",
+                "--limit",
+                "3",
+                "--output",
+                str(output),
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(summary["profile_ids"], ["openclaw-cheap-subagent-v1"])
+        self.assertEqual(summary["output"], str(output))
+        self.assertTrue(summary["advisory_only"])
+        self.assertTrue(output.exists())
+        data = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(data["profile_ids"], ["openclaw-cheap-subagent-v1"])
+        self.assertEqual(len(data["profiles"]), 1)
+        profile = data["profiles"][0]
+        self.assertEqual(profile["task_profile"]["task_family"], "openclaw_cheap_subagent")
+        self.assertLessEqual(len(profile["recommendations"]), 3)
+        self.assertFalse(data["writes"]["openclaw_config"])
+        self.assertTrue(data["writes"]["policy_output"])
+
     def test_recommend_accepts_score_policy_overrides(self) -> None:
         self.run_cli("init")
         data = json.loads(
