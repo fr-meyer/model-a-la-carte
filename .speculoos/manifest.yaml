@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-033-openclaw-advisory-policy-export
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: null
+  working_branch: feature/pr-033-openclaw-advisory-policy-export
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: in_review
+  pret_a_coder: satisfied-local
   blocker_summary: []
 release_policy:
   file: docs/release-policy.md
@@ -26,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python3 -m unittest discover -s tests
-    result: 41 passed, 0 failed
+    result: 43 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -35,9 +35,10 @@ validation:
     command: git diff --check
   speculoos_validate:
     status: passed
-    command: speculoos validate --repo . --task pr-032-routing-decision-engine-hard-gates --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
+    command: speculoos validate --repo . --task pr-033-openclaw-advisory-policy-export --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
     warnings:
       - current branch has no upstream
+      - worktree is dirty
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -66,14 +67,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: merged
-    number: 53
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/53
+    status: open
+    number: 55
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/55
     base_branch: dev
-    head_branch: feature/pr-032-routing-decision-engine-hard-gates
-    head_sha: 48ba9797af508cbc6102f065214396ba8bae8fd1
-    merge_commit: 568b1e409030d8997b5ba8e4c03ebf80559b4263
-    project_status: Done
+    head_branch: feature/pr-033-openclaw-advisory-policy-export
+    head_sha: null
+    merge_commit: null
+    project_status: In Progress
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

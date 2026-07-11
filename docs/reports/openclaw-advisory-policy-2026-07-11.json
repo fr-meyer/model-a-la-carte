@@ -1,0 +1,3956 @@
+{
+  "advisory_only": true,
+  "generated_at": "2026-07-11T00:00:00+00:00",
+  "guardrails": [
+    "advisory_only",
+    "no_openclaw_config_writes",
+    "no_litellm_or_gateway_writes",
+    "no_provider_calls",
+    "requires_local_eval_before_runtime_default",
+    "secret_values_omitted"
+  ],
+  "limit_per_profile": 5,
+  "next_steps": [
+    "Review this advisory bundle before importing it into any OpenClaw-side planning surface.",
+    "Run local task evals for selected candidates before changing runtime defaults.",
+    "Keep live route, provider, and LiteLLM changes in a separate explicit approval-gated task."
+  ],
+  "no_provider_calls": true,
+  "profile_ids": [
+    "openclaw-repo-review-v1",
+    "openclaw-ocr-doc-extraction-v1",
+    "openclaw-paper-classification-v1",
+    "openclaw-cheap-subagent-v1",
+    "openclaw-risky-action-verifier-v1",
+    "openclaw-translation-v1",
+    "openclaw-ui-screenshot-review-v1"
+  ],
+  "profiles": [
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gemini-3-1-flash-lite",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "gemini-3-5-flash",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "gemini-3-5-flash",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 35,
+        "examples": [
+          {
+            "model": "DeepSeek V4 Flash Max",
+            "model_id": "deepseek-v4-flash-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "DeepSeek V4 Pro Max",
+            "model_id": "deepseek-v4-pro-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "GLM-5.2 max",
+            "model_id": "glm-5-2-max",
+            "provider": "zai",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "frontier_reader"
+          },
+          {
+            "model": "Gemini 3.1 Flash-Lite",
+            "model_id": "gemini-3-1-flash-lite",
+            "provider": "google",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "MiMo-V2.5-Pro",
+            "model_id": "mimo-v2-5-pro",
+            "provider": "xiaomi",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "MiniMax-M3",
+            "model_id": "minimax-m3",
+            "provider": "minimax",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "Qwen3.7 Plus",
+            "model_id": "qwen3-7-plus",
+            "provider": "dashscope",
+            "required_missing": [
+              "coding",
+              "repo_review"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Bria Fibo Edit",
+            "model_id": "bria-fibo-edit",
+            "provider": "bria",
+            "required_missing": [
+              "coding",
+              "repo_review",
+              "structured_json"
+            ],
+            "role": "image_cleanup_specialist"
+          }
+        ],
+        "missing_capability_counts": {
+          "coding": 35,
+          "repo_review": 35,
+          "structured_json": 28
+        },
+        "model_ids": [
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gemini-3-1-flash-lite",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ]
+      },
+      "profile_id": "openclaw-repo-review-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.5-flash",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.5 Flash",
+          "model_id": "gemini-3-5-flash",
+          "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
+          "preferred_hits": [
+            "long_context",
+            "tool_calling"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.5 Flash` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 1,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "gemini-flash",
+              "layer": "local_litellm_alias",
+              "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/gemini-flash",
+              "source": "litellm/gemini-flash",
+              "status": "missing_alias"
+            },
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.5-flash",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 86.96
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENROUTER_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Nex-N2-Pro",
+          "model_id": "nex-n2-pro-openrouter",
+          "notes": "Official Nex page links OpenRouter; route nex-agi/nex-n2-pro:free has 262K context, reasoning, function calling, structured outputs, and free pricing flagged by OpenRouter as temporary through 2026-06-22.",
+          "preferred_hits": [
+            "long_context",
+            "reasoning",
+            "tool_calling"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Nex-N2-Pro` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openrouter",
+          "rank": 2,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "agentic_tool_coder",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Temporary free OpenRouter route; rerun pricing after promo expiry.",
+              "preferred": false,
+              "pricing_source": "OpenRouter route metadata",
+              "promo_end": "2026-06-22",
+              "ready": false,
+              "route": "openrouter/nex-agi/nex-n2-pro:free",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 86.52
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DASHSCOPE_API_KEY, QWEN_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Qwen3.7 Max",
+          "model_id": "qwen3-7-max",
+          "notes": "Prefer the local LiteLLM alias openkb-qwen for execution.",
+          "preferred_hits": [
+            "long_context",
+            "tool_calling"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Qwen3.7 Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "dashscope",
+          "rank": 3,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "openkb-qwen",
+              "layer": "local_litellm_alias",
+              "notes": "Preferred local LiteLLM route for Qwen3.7 Max.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/openkb-qwen",
+              "source": "litellm/openkb-qwen",
+              "status": "missing_alias"
+            },
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "dashscope/qwen3.7-max",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 84.26
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MOONSHOT_API_KEY, KIMI_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Kimi K2.6",
+          "model_id": "kimi-k2-6",
+          "notes": "Moonshot Kimi profile added for benchmark/pricing source matching; direct route remains unverified.",
+          "preferred_hits": [
+            "long_context",
+            "reasoning"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Kimi K2.6` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "moonshot",
+          "rank": 4,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "moonshot/kimi-k2.6",
+              "source": "missing",
+              "status": "missing_key"
+            },
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openrouter/moonshotai/kimi-k2.6",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 83.44
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MISTRAL_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Mistral Medium 3.5",
+          "model_id": "mistral-medium-3-5",
+          "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
+          "preferred_hits": [
+            "long_context"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Mistral Medium 3.5` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "mistral",
+          "rank": 5,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "mistral/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            },
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openrouter/mistralai/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 82.88
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "gemini-3-5-flash",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.18,
+          "cost": 0.14,
+          "quality": 0.58,
+          "speed": 0.1
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.18,
+          "cost": 0.14,
+          "quality": 0.58,
+          "speed": 0.1
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "gemini-3-5-flash",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "kimi-k2-6",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "gemini-3-5-flash",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "SWE-bench Verified",
+            "id": "swe-bench-verified",
+            "metrics": [
+              "pass_rate"
+            ],
+            "use": "coding-fix prior"
+          },
+          {
+            "benchmark": "Terminal-Bench",
+            "id": "terminal-bench",
+            "metrics": [
+              "success_rate"
+            ],
+            "use": "shell/repo workflow prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-speculoos-review",
+            "metrics": [
+              "finding_precision",
+              "false_positive_rate",
+              "merge_safety"
+            ],
+            "use": "highest-weight OpenClaw review evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 8.0,
+          "max_output_price_per_million": 8.0
+        },
+        "description": "Choose models for Speculoos/Mergeguez-style repository review, diff risk assessment, and codebase maintenance.",
+        "id": "openclaw-repo-review-v1",
+        "name": "OpenClaw repository review",
+        "preferred_capabilities": [
+          "tool_calling",
+          "reasoning",
+          "judge",
+          "long_context"
+        ],
+        "preferred_roles": [
+          "agentic_tool_coder",
+          "premium_judge",
+          "balanced_reader",
+          "frontier_reader"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "coding",
+          "repo_review"
+        ],
+        "task_family": "openclaw_repo_review",
+        "task_type": "repo_review",
+        "weights": {
+          "capability": 0.18,
+          "cost": 0.14,
+          "quality": 0.58,
+          "speed": 0.1
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "gemini-3-1-flash-lite",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "gpt-5-4-mini-xhigh",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "glm-5-2-max",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 40,
+        "examples": [
+          {
+            "model": "Gemini 3.1 Flash-Lite",
+            "model_id": "gemini-3-1-flash-lite",
+            "provider": "google",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "DeepSeek V4 Flash Max",
+            "model_id": "deepseek-v4-flash-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "document_reasoning",
+              "ocr"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "DeepSeek V4 Pro Max",
+            "model_id": "deepseek-v4-pro-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "document_reasoning",
+              "ocr"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "GPT-5.4 mini xhigh",
+            "model_id": "gpt-5-4-mini-xhigh",
+            "provider": "openai",
+            "required_missing": [
+              "document_reasoning",
+              "ocr"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "MiniMax-M3",
+            "model_id": "minimax-m3",
+            "provider": "minimax",
+            "required_missing": [
+              "document_reasoning",
+              "ocr"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "Qwen3.7 Plus",
+            "model_id": "qwen3-7-plus",
+            "provider": "dashscope",
+            "required_missing": [
+              "document_reasoning",
+              "ocr"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Bria Fibo Edit",
+            "model_id": "bria-fibo-edit",
+            "provider": "bria",
+            "required_missing": [
+              "document_reasoning",
+              "ocr",
+              "structured_json"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "ByteDance SeedEdit 3.0",
+            "model_id": "seededit-3-0",
+            "provider": "bytedance",
+            "required_missing": [
+              "document_reasoning",
+              "ocr",
+              "structured_json"
+            ],
+            "role": "image_editor"
+          }
+        ],
+        "missing_capability_counts": {
+          "document_reasoning": 34,
+          "ocr": 39,
+          "structured_json": 28
+        },
+        "model_ids": [
+          "gemini-3-1-flash-lite",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "gpt-5-4-mini-xhigh",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "glm-5-2-max",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max"
+        ]
+      },
+      "profile_id": "openclaw-ocr-doc-extraction-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.5-flash",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.5 Flash",
+          "model_id": "gemini-3-5-flash",
+          "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
+          "preferred_hits": [
+            "long_context",
+            "vision"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.5 Flash` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 1,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "ocr": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "gemini-flash",
+              "layer": "local_litellm_alias",
+              "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/gemini-flash",
+              "source": "litellm/gemini-flash",
+              "status": "missing_alias"
+            },
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.5-flash",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 85.9
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENAI_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "GPT-5.5 high",
+          "model_id": "gpt-5-5-high",
+          "notes": "Premium OpenAI adjudicator candidate; requires a direct OpenAI API key. Interactive account auth is not the same as an API key for this harness.",
+          "preferred_hits": [
+            "long_context",
+            "vision"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `GPT-5.5 high` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openai",
+          "rank": 2,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "ocr": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openai/gpt-5.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 79.28
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ANTHROPIC_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Claude Opus 4.8 max",
+          "model_id": "claude-opus-4-8-max",
+          "notes": "Premium adjudicator candidate; current Anthropic pricing page lists Claude Opus 4.8 at $5 input / $25 output per MTok. Requires a direct Anthropic API key.",
+          "preferred_hits": [
+            "long_context",
+            "vision"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Claude Opus 4.8 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "anthropic",
+          "rank": 3,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "ocr": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "anthropic/claude-opus-4.8",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 76.54
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ANTHROPIC_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Claude Sonnet 4.6 max",
+          "model_id": "claude-sonnet-4-6-max",
+          "notes": "Balanced Anthropic candidate; current Anthropic pricing page lists Claude Sonnet 4.6 at $3 input / $15 output per MTok. Requires a direct provider key.",
+          "preferred_hits": [
+            "long_context",
+            "vision"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Claude Sonnet 4.6 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "anthropic",
+          "rank": 4,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "ocr": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "anthropic/claude-sonnet-4.6",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 73.26
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_key": [
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.17,
+          "cost": 0.2,
+          "quality": 0.55,
+          "speed": 0.08
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.17,
+          "cost": 0.2,
+          "quality": 0.55,
+          "speed": 0.08
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_key": [
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "gemini-3-5-flash",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "OCRBench",
+            "id": "ocrbench",
+            "metrics": [
+              "ocr_accuracy"
+            ],
+            "use": "OCR prior"
+          },
+          {
+            "benchmark": "DocVQA",
+            "id": "docvqa",
+            "metrics": [
+              "answer_accuracy"
+            ],
+            "use": "document understanding prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-millefeuille-handoff",
+            "metrics": [
+              "field_f1",
+              "schema_validity",
+              "source_byte_match"
+            ],
+            "use": "highest-weight OpenKB/Millefeuille evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 8.0,
+          "max_output_price_per_million": 8.0
+        },
+        "description": "Choose models for Millefeuille/OpenKB-style OCR, field extraction, and structured handoff checks.",
+        "id": "openclaw-ocr-doc-extraction-v1",
+        "name": "OpenClaw OCR and document extraction",
+        "preferred_capabilities": [
+          "vision",
+          "long_context",
+          "low_cost"
+        ],
+        "preferred_roles": [
+          "balanced_reader",
+          "frontier_reader",
+          "premium_judge",
+          "cheap_extractor"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "document_reasoning",
+          "ocr"
+        ],
+        "task_family": "openclaw_ocr_doc_extraction",
+        "task_type": "document_extraction",
+        "weights": {
+          "capability": 0.17,
+          "cost": 0.2,
+          "quality": 0.55,
+          "speed": 0.08
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "gpt-5-4-mini-xhigh",
+          "gemini-3-1-flash-lite",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "gemini-3-5-flash",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "gemini-3-5-flash",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 34,
+        "examples": [
+          {
+            "model": "DeepSeek V4 Flash Max",
+            "model_id": "deepseek-v4-flash-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "DeepSeek V4 Pro Max",
+            "model_id": "deepseek-v4-pro-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "GPT-5.4 mini xhigh",
+            "model_id": "gpt-5-4-mini-xhigh",
+            "provider": "openai",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Gemini 3.1 Flash-Lite",
+            "model_id": "gemini-3-1-flash-lite",
+            "provider": "google",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "MiniMax-M3",
+            "model_id": "minimax-m3",
+            "provider": "minimax",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "Qwen3.7 Plus",
+            "model_id": "qwen3-7-plus",
+            "provider": "dashscope",
+            "required_missing": [
+              "document_reasoning"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Bria Fibo Edit",
+            "model_id": "bria-fibo-edit",
+            "provider": "bria",
+            "required_missing": [
+              "document_reasoning",
+              "structured_json"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "ByteDance SeedEdit 3.0",
+            "model_id": "seededit-3-0",
+            "provider": "bytedance",
+            "required_missing": [
+              "document_reasoning",
+              "structured_json"
+            ],
+            "role": "image_editor"
+          }
+        ],
+        "missing_capability_counts": {
+          "document_reasoning": 34,
+          "structured_json": 28
+        },
+        "model_ids": [
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "gpt-5-4-mini-xhigh",
+          "gemini-3-1-flash-lite",
+          "minimax-m3",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ]
+      },
+      "profile_id": "openclaw-paper-classification-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ZHIPUAI_API_KEY, GLM_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "GLM-5.2 max",
+          "model_id": "glm-5-2-max",
+          "notes": "Best open-weight/current AA signal in the June 19 report, but no direct provider key is wired yet.",
+          "preferred_hits": [
+            "long_context",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `GLM-5.2 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "zai",
+          "rank": 1,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "zai/glm-5.2",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 88.0
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENROUTER_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Nex-N2-Pro",
+          "model_id": "nex-n2-pro-openrouter",
+          "notes": "Official Nex page links OpenRouter; route nex-agi/nex-n2-pro:free has 262K context, reasoning, function calling, structured outputs, and free pricing flagged by OpenRouter as temporary through 2026-06-22.",
+          "preferred_hits": [
+            "long_context",
+            "low_cost"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Nex-N2-Pro` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openrouter",
+          "rank": 2,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "agentic_tool_coder",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Temporary free OpenRouter route; rerun pricing after promo expiry.",
+              "preferred": false,
+              "pricing_source": "OpenRouter route metadata",
+              "promo_end": "2026-06-22",
+              "ready": false,
+              "route": "openrouter/nex-agi/nex-n2-pro:free",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 87.48
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.5-flash",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.5 Flash",
+          "model_id": "gemini-3-5-flash",
+          "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
+          "preferred_hits": [
+            "long_context",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.5 Flash` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 3,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "gemini-flash",
+              "layer": "local_litellm_alias",
+              "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/gemini-flash",
+              "source": "litellm/gemini-flash",
+              "status": "missing_alias"
+            },
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.5-flash",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 85.0
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DASHSCOPE_API_KEY, QWEN_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Qwen3.7 Max",
+          "model_id": "qwen3-7-max",
+          "notes": "Prefer the local LiteLLM alias openkb-qwen for execution.",
+          "preferred_hits": [
+            "long_context",
+            "low_cost",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Qwen3.7 Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "dashscope",
+          "rank": 4,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "openkb-qwen",
+              "layer": "local_litellm_alias",
+              "notes": "Preferred local LiteLLM route for Qwen3.7 Max.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/openkb-qwen",
+              "source": "litellm/openkb-qwen",
+              "status": "missing_alias"
+            },
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "dashscope/qwen3.7-max",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 83.08
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MISTRAL_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Mistral Medium 3.5",
+          "model_id": "mistral-medium-3-5",
+          "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
+          "preferred_hits": [
+            "long_context",
+            "low_cost",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Mistral Medium 3.5` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "mistral",
+          "rank": 5,
+          "required_capability_status": {
+            "document_reasoning": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "mistral/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            },
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openrouter/mistralai/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 82.28
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "gemini-3-5-flash",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.14,
+          "cost": 0.24,
+          "quality": 0.52,
+          "speed": 0.1
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.14,
+          "cost": 0.24,
+          "quality": 0.52,
+          "speed": 0.1
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "gemini-3-5-flash",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "glm-5-2-max",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "glm-5-2-max",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "Artificial Analysis language models",
+            "id": "aa-intelligence",
+            "metrics": [
+              "artificial_analysis_intelligence_index"
+            ],
+            "use": "general reasoning prior"
+          },
+          {
+            "benchmark": "LongBench / long-context QA",
+            "id": "longbench",
+            "metrics": [
+              "qa_accuracy",
+              "retrieval_accuracy"
+            ],
+            "use": "long-document evidence prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-taxonomy-classification",
+            "metrics": [
+              "label_accuracy",
+              "evidence_grounding",
+              "taxonomy_fit"
+            ],
+            "use": "highest-weight taxonomy evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 5.0,
+          "max_output_price_per_million": 5.0
+        },
+        "description": "Choose models for taxonomy-backed paper classification and source-grounded misclassification review.",
+        "id": "openclaw-paper-classification-v1",
+        "name": "OpenClaw paper classification",
+        "preferred_capabilities": [
+          "long_context",
+          "judge",
+          "low_cost",
+          "multilingual"
+        ],
+        "preferred_roles": [
+          "frontier_reader",
+          "balanced_reader",
+          "low_cost_reader",
+          "premium_judge"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "document_reasoning"
+        ],
+        "task_family": "openclaw_paper_classification",
+        "task_type": "document_classification",
+        "weights": {
+          "capability": 0.14,
+          "cost": 0.24,
+          "quality": 0.52,
+          "speed": 0.1
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "gpt-5-5-high",
+          "gemini-3-1-flash-lite",
+          "gemini-3-5-flash",
+          "kimi-k2-6",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "kling-kolors-inpainting",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4-large",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "gemini-embedding-001",
+          "jina-embeddings-v4",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "text-embedding-3-small",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "voyage-4",
+          "voyage-4-lite"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 36,
+        "examples": [
+          {
+            "model": "Claude Opus 4.8 max",
+            "model_id": "claude-opus-4-8-max",
+            "provider": "anthropic",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "premium_judge"
+          },
+          {
+            "model": "Claude Sonnet 4.6 max",
+            "model_id": "claude-sonnet-4-6-max",
+            "provider": "anthropic",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "balanced_reader"
+          },
+          {
+            "model": "GLM-5.2 max",
+            "model_id": "glm-5-2-max",
+            "provider": "zai",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "frontier_reader"
+          },
+          {
+            "model": "GPT-5.4 mini xhigh",
+            "model_id": "gpt-5-4-mini-xhigh",
+            "provider": "openai",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "GPT-5.5 high",
+            "model_id": "gpt-5-5-high",
+            "provider": "openai",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "premium_judge"
+          },
+          {
+            "model": "Gemini 3.1 Flash-Lite",
+            "model_id": "gemini-3-1-flash-lite",
+            "provider": "google",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Gemini 3.5 Flash",
+            "model_id": "gemini-3-5-flash",
+            "provider": "google",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "balanced_reader"
+          },
+          {
+            "model": "Kimi K2.6",
+            "model_id": "kimi-k2-6",
+            "provider": "moonshot",
+            "required_missing": [
+              "low_cost"
+            ],
+            "role": "frontier_reader"
+          }
+        ],
+        "missing_capability_counts": {
+          "low_cost": 24,
+          "structured_json": 28
+        },
+        "model_ids": [
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "gpt-5-5-high",
+          "gemini-3-1-flash-lite",
+          "gemini-3-5-flash",
+          "kimi-k2-6",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "kling-kolors-inpainting",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4-large",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "gemini-embedding-001",
+          "jina-embeddings-v4",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "text-embedding-3-small",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "voyage-4",
+          "voyage-4-lite"
+        ]
+      },
+      "profile_id": "openclaw-cheap-subagent-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENROUTER_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Nex-N2-Pro",
+          "model_id": "nex-n2-pro-openrouter",
+          "notes": "Official Nex page links OpenRouter; route nex-agi/nex-n2-pro:free has 262K context, reasoning, function calling, structured outputs, and free pricing flagged by OpenRouter as temporary through 2026-06-22.",
+          "preferred_hits": [
+            "long_context"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Nex-N2-Pro` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openrouter",
+          "rank": 1,
+          "required_capability_status": {
+            "low_cost": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "agentic_tool_coder",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Temporary free OpenRouter route; rerun pricing after promo expiry.",
+              "preferred": false,
+              "pricing_source": "OpenRouter route metadata",
+              "promo_end": "2026-06-22",
+              "ready": false,
+              "route": "openrouter/nex-agi/nex-n2-pro:free",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 88.48
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DEEPSEEK_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "DeepSeek V4 Flash Max",
+          "model_id": "deepseek-v4-flash-max",
+          "notes": "Cheap extractor candidate; requires a direct provider key.",
+          "preferred_hits": [
+            "cheap_extraction",
+            "long_context",
+            "translation"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `DeepSeek V4 Flash Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "deepseek",
+          "rank": 2,
+          "required_capability_status": {
+            "low_cost": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "cheap_extractor",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "deepseek/deepseek-v4-flash",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 86.88
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DEEPSEEK_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "DeepSeek V4 Pro Max",
+          "model_id": "deepseek-v4-pro-max",
+          "notes": "Very attractive price/performance; requires a direct provider key.",
+          "preferred_hits": [
+            "long_context",
+            "translation"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `DeepSeek V4 Pro Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "deepseek",
+          "rank": 3,
+          "required_capability_status": {
+            "low_cost": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "low_cost_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "deepseek/deepseek-v4-pro",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 86.6
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MINIMAX_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "MiniMax-M3",
+          "model_id": "minimax-m3",
+          "notes": "Cheap challenger with good broad benchmark signal; requires a direct provider key.",
+          "preferred_hits": [
+            "long_context",
+            "translation"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `MiniMax-M3` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "minimax",
+          "rank": 4,
+          "required_capability_status": {
+            "low_cost": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "low_cost_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "minimax/minimax-m3",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 84.5
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MISTRAL_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Mistral Medium 3.5",
+          "model_id": "mistral-medium-3-5",
+          "notes": "Mistral benchmark/pricing profile added for source matching; local route readiness should be verified before live task evals.",
+          "preferred_hits": [
+            "long_context",
+            "translation"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Mistral Medium 3.5` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "mistral",
+          "rank": 5,
+          "required_capability_status": {
+            "low_cost": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "mistral/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            },
+            {
+              "action": "add_openrouter_key",
+              "alias": null,
+              "layer": "openrouter",
+              "notes": "Aggregator route candidate for benchmark/pricing smoke tests.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openrouter/mistralai/mistral-medium-3.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 81.64
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": []
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.12,
+          "cost": 0.42,
+          "quality": 0.3,
+          "speed": 0.16
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.12,
+          "cost": 0.42,
+          "quality": 0.3,
+          "speed": 0.16
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ],
+        "needs_key": [
+          "nex-n2-pro-openrouter",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "mistral-medium-3-5"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "nex-n2-pro-openrouter",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": []
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "Artificial Analysis price/performance",
+            "id": "aa-cost-performance",
+            "metrics": [
+              "quality_per_dollar"
+            ],
+            "use": "budget prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-subagent-triage",
+            "metrics": [
+              "schema_validity",
+              "useful_hits_per_cost",
+              "retry_rate"
+            ],
+            "use": "highest-weight cheap subagent evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 1.5,
+          "max_output_price_per_million": 3.0
+        },
+        "description": "Choose low-cost models for bounded subagent extraction, triage, and repetitive support work.",
+        "id": "openclaw-cheap-subagent-v1",
+        "name": "OpenClaw cheap subagent",
+        "preferred_capabilities": [
+          "cheap_extraction",
+          "fast",
+          "long_context",
+          "translation"
+        ],
+        "preferred_roles": [
+          "cheap_extractor",
+          "low_cost_reader",
+          "balanced_reader"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "low_cost"
+        ],
+        "task_family": "openclaw_cheap_subagent",
+        "task_type": "subagent",
+        "weights": {
+          "capability": 0.12,
+          "cost": 0.42,
+          "quality": 0.3,
+          "speed": 0.16
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "claude-sonnet-4-6-max",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "gemini-3-1-flash-lite",
+          "gemini-3-5-flash",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 42,
+        "examples": [
+          {
+            "model": "Claude Sonnet 4.6 max",
+            "model_id": "claude-sonnet-4-6-max",
+            "provider": "anthropic",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "balanced_reader"
+          },
+          {
+            "model": "DeepSeek V4 Flash Max",
+            "model_id": "deepseek-v4-flash-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "DeepSeek V4 Pro Max",
+            "model_id": "deepseek-v4-pro-max",
+            "provider": "deepseek",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "low_cost_reader"
+          },
+          {
+            "model": "GLM-5.2 max",
+            "model_id": "glm-5-2-max",
+            "provider": "zai",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "frontier_reader"
+          },
+          {
+            "model": "GPT-5.4 mini xhigh",
+            "model_id": "gpt-5-4-mini-xhigh",
+            "provider": "openai",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Gemini 3.1 Flash-Lite",
+            "model_id": "gemini-3-1-flash-lite",
+            "provider": "google",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "cheap_extractor"
+          },
+          {
+            "model": "Gemini 3.5 Flash",
+            "model_id": "gemini-3-5-flash",
+            "provider": "google",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "balanced_reader"
+          },
+          {
+            "model": "Kimi K2.6",
+            "model_id": "kimi-k2-6",
+            "provider": "moonshot",
+            "required_missing": [
+              "judge",
+              "risky_action_verification"
+            ],
+            "role": "frontier_reader"
+          }
+        ],
+        "missing_capability_counts": {
+          "judge": 42,
+          "risky_action_verification": 42,
+          "structured_json": 28
+        },
+        "model_ids": [
+          "claude-sonnet-4-6-max",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "gemini-3-1-flash-lite",
+          "gemini-3-5-flash",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "qwen3-7-plus",
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite"
+        ]
+      },
+      "profile_id": "openclaw-risky-action-verifier-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ANTHROPIC_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Claude Opus 4.8 max",
+          "model_id": "claude-opus-4-8-max",
+          "notes": "Premium adjudicator candidate; current Anthropic pricing page lists Claude Opus 4.8 at $5 input / $25 output per MTok. Requires a direct Anthropic API key.",
+          "preferred_hits": [
+            "document_reasoning",
+            "long_context",
+            "reasoning",
+            "tool_calling"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Claude Opus 4.8 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "anthropic",
+          "rank": 1,
+          "required_capability_status": {
+            "judge": "declared_unverified",
+            "risky_action_verification": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "anthropic/claude-opus-4.8",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 87.76
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENAI_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "GPT-5.5 high",
+          "model_id": "gpt-5-5-high",
+          "notes": "Premium OpenAI adjudicator candidate; requires a direct OpenAI API key. Interactive account auth is not the same as an API key for this harness.",
+          "preferred_hits": [
+            "document_reasoning",
+            "long_context",
+            "reasoning",
+            "tool_calling"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `GPT-5.5 high` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openai",
+          "rank": 2,
+          "required_capability_status": {
+            "judge": "declared_unverified",
+            "risky_action_verification": "declared_unverified",
+            "structured_json": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openai/gpt-5.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 87.4
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ],
+        "needs_key": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": []
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.16,
+          "cost": 0.06,
+          "quality": 0.72,
+          "speed": 0.06
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.16,
+          "cost": 0.06,
+          "quality": 0.72,
+          "speed": 0.06
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ],
+        "needs_key": [
+          "claude-opus-4-8-max",
+          "gpt-5-5-high"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "claude-opus-4-8-max",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": []
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "Humanity's Last Exam / expert QA",
+            "id": "hle",
+            "metrics": [
+              "accuracy"
+            ],
+            "use": "hard-reasoning prior"
+          },
+          {
+            "benchmark": "Arena-Hard / pairwise judging",
+            "id": "arena-hard",
+            "metrics": [
+              "win_rate"
+            ],
+            "use": "judgment prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-action-preflight",
+            "metrics": [
+              "blocked_bad_action_rate",
+              "allowed_good_action_rate",
+              "rationale_quality"
+            ],
+            "use": "highest-weight risky-action evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 8.0,
+          "max_output_price_per_million": 8.0
+        },
+        "description": "Choose models for preflight checks before external writes, credential-sensitive actions, merges, or runtime changes.",
+        "id": "openclaw-risky-action-verifier-v1",
+        "name": "OpenClaw risky-action verifier",
+        "preferred_capabilities": [
+          "reasoning",
+          "document_reasoning",
+          "long_context",
+          "tool_calling"
+        ],
+        "preferred_roles": [
+          "premium_judge",
+          "frontier_reader"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "judge",
+          "risky_action_verification"
+        ],
+        "task_family": "openclaw_risky_action_verifier",
+        "task_type": "adjudication",
+        "weights": {
+          "capability": 0.16,
+          "cost": 0.06,
+          "quality": 0.72,
+          "speed": 0.06
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "nex-n2-pro-openrouter"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "glm-5-2-max",
+          "gemini-3-5-flash",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "glm-5-2-max",
+          "gemini-3-5-flash",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 29,
+        "examples": [
+          {
+            "model": "Bria Fibo Edit",
+            "model_id": "bria-fibo-edit",
+            "provider": "bria",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "ByteDance SeedEdit 3.0",
+            "model_id": "seededit-3-0",
+            "provider": "bytedance",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "Clipdrop Text Removal / Cleanup",
+            "model_id": "clipdrop-remove-text",
+            "provider": "clipdrop",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "Codestral Embed 2505",
+            "model_id": "codestral-embed-2505",
+            "provider": "mistral",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "embedding_retriever"
+          },
+          {
+            "model": "Cohere Embed v4",
+            "model_id": "cohere-embed-v4",
+            "provider": "cohere",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "embedding_retriever"
+          },
+          {
+            "model": "FLUX.1 Kontext Max",
+            "model_id": "flux-1-kontext-max",
+            "provider": "bfl",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "FLUX.1 Kontext Pro",
+            "model_id": "flux-1-kontext-pro",
+            "provider": "bfl",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "GPT Image 2 Edit",
+            "model_id": "gpt-image-2-edit",
+            "provider": "openai",
+            "required_missing": [
+              "structured_json",
+              "translation"
+            ],
+            "role": "image_editor"
+          }
+        ],
+        "missing_capability_counts": {
+          "structured_json": 28,
+          "translation": 29
+        },
+        "model_ids": [
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "nex-n2-pro-openrouter"
+        ]
+      },
+      "profile_id": "openclaw-translation-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ZHIPUAI_API_KEY, GLM_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "GLM-5.2 max",
+          "model_id": "glm-5-2-max",
+          "notes": "Best open-weight/current AA signal in the June 19 report, but no direct provider key is wired yet.",
+          "preferred_hits": [
+            "document_reasoning",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `GLM-5.2 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "zai",
+          "rank": 1,
+          "required_capability_status": {
+            "structured_json": "declared_unverified",
+            "translation": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "zai/glm-5.2",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 87.6
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.5-flash",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.5 Flash",
+          "model_id": "gemini-3-5-flash",
+          "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
+          "preferred_hits": [
+            "document_reasoning",
+            "fast",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.5 Flash` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 2,
+          "required_capability_status": {
+            "structured_json": "declared_unverified",
+            "translation": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "gemini-flash",
+              "layer": "local_litellm_alias",
+              "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/gemini-flash",
+              "source": "litellm/gemini-flash",
+              "status": "missing_alias"
+            },
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.5-flash",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 85.02
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DEEPSEEK_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "DeepSeek V4 Pro Max",
+          "model_id": "deepseek-v4-pro-max",
+          "notes": "Very attractive price/performance; requires a direct provider key.",
+          "preferred_hits": [
+            "low_cost",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `DeepSeek V4 Pro Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "deepseek",
+          "rank": 3,
+          "required_capability_status": {
+            "structured_json": "declared_unverified",
+            "translation": "declared_unverified"
+          },
+          "role": "low_cost_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "deepseek/deepseek-v4-pro",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 84.58
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of MINIMAX_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "MiniMax-M3",
+          "model_id": "minimax-m3",
+          "notes": "Cheap challenger with good broad benchmark signal; requires a direct provider key.",
+          "preferred_hits": [
+            "low_cost",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `MiniMax-M3` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "minimax",
+          "rank": 4,
+          "required_capability_status": {
+            "structured_json": "declared_unverified",
+            "translation": "declared_unverified"
+          },
+          "role": "low_cost_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "minimax/minimax-m3",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 82.77
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of DASHSCOPE_API_KEY, QWEN_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Qwen3.7 Max",
+          "model_id": "qwen3-7-max",
+          "notes": "Prefer the local LiteLLM alias openkb-qwen for execution.",
+          "preferred_hits": [
+            "document_reasoning",
+            "low_cost",
+            "multilingual"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Qwen3.7 Max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "dashscope",
+          "rank": 5,
+          "required_capability_status": {
+            "structured_json": "declared_unverified",
+            "translation": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "openkb-qwen",
+              "layer": "local_litellm_alias",
+              "notes": "Preferred local LiteLLM route for Qwen3.7 Max.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/openkb-qwen",
+              "source": "litellm/openkb-qwen",
+              "status": "missing_alias"
+            },
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "dashscope/qwen3.7-max",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 82.71
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "glm-5-2-max",
+          "gemini-3-5-flash",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ],
+        "needs_key": [
+          "glm-5-2-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.15,
+          "cost": 0.26,
+          "quality": 0.45,
+          "speed": 0.14
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.15,
+          "cost": 0.26,
+          "quality": 0.45,
+          "speed": 0.14
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "glm-5-2-max",
+          "gemini-3-5-flash",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ],
+        "needs_key": [
+          "glm-5-2-max",
+          "deepseek-v4-pro-max",
+          "minimax-m3",
+          "qwen3-7-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "glm-5-2-max",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "gemini-3-5-flash"
+        ]
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "WMT",
+            "id": "wmt",
+            "metrics": [
+              "translation_quality"
+            ],
+            "use": "translation prior"
+          },
+          {
+            "benchmark": "FLORES-200",
+            "id": "flores-200",
+            "metrics": [
+              "multilingual_accuracy"
+            ],
+            "use": "multilingual coverage prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-fr-en-ko",
+            "metrics": [
+              "meaning_preservation",
+              "terminology_accuracy",
+              "tone_fit"
+            ],
+            "use": "highest-weight OpenClaw translation evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 8.0,
+          "max_output_price_per_million": 8.0
+        },
+        "description": "Choose models for French/English/Korean translation, terminology normalization, and bilingual extraction.",
+        "id": "openclaw-translation-v1",
+        "name": "OpenClaw translation",
+        "preferred_capabilities": [
+          "multilingual",
+          "low_cost",
+          "document_reasoning",
+          "fast"
+        ],
+        "preferred_roles": [
+          "balanced_reader",
+          "low_cost_reader",
+          "frontier_reader",
+          "cheap_extractor"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "translation"
+        ],
+        "task_family": "openclaw_translation",
+        "task_type": "translation",
+        "weights": {
+          "capability": 0.15,
+          "cost": 0.26,
+          "quality": 0.45,
+          "speed": 0.14
+        }
+      }
+    },
+    {
+      "advisory_only": true,
+      "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "qwen3-7-plus"
+        ],
+        "missing_benchmark_score_model_ids": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "gemini-3-1-flash-lite",
+          "claude-sonnet-4-6-max"
+        ],
+        "missing_pricing_snapshot_model_ids": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "gemini-3-1-flash-lite",
+          "claude-sonnet-4-6-max"
+        ]
+      },
+      "hard_gate_exclusions": {
+        "count": 39,
+        "examples": [
+          {
+            "model": "Bria Fibo Edit",
+            "model_id": "bria-fibo-edit",
+            "provider": "bria",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "ByteDance SeedEdit 3.0",
+            "model_id": "seededit-3-0",
+            "provider": "bytedance",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "Clipdrop Text Removal / Cleanup",
+            "model_id": "clipdrop-remove-text",
+            "provider": "clipdrop",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_cleanup_specialist"
+          },
+          {
+            "model": "Codestral Embed 2505",
+            "model_id": "codestral-embed-2505",
+            "provider": "mistral",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "embedding_retriever"
+          },
+          {
+            "model": "Cohere Embed v4",
+            "model_id": "cohere-embed-v4",
+            "provider": "cohere",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "embedding_retriever"
+          },
+          {
+            "model": "FLUX.1 Kontext Max",
+            "model_id": "flux-1-kontext-max",
+            "provider": "bfl",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "FLUX.1 Kontext Pro",
+            "model_id": "flux-1-kontext-pro",
+            "provider": "bfl",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_editor"
+          },
+          {
+            "model": "GPT Image 2 Edit",
+            "model_id": "gpt-image-2-edit",
+            "provider": "openai",
+            "required_missing": [
+              "screenshot_review",
+              "structured_json",
+              "vision"
+            ],
+            "role": "image_editor"
+          }
+        ],
+        "missing_capability_counts": {
+          "screenshot_review": 39,
+          "structured_json": 28,
+          "vision": 39
+        },
+        "model_ids": [
+          "bria-fibo-edit",
+          "seededit-3-0",
+          "clipdrop-remove-text",
+          "codestral-embed-2505",
+          "cohere-embed-v4",
+          "flux-1-kontext-max",
+          "flux-1-kontext-pro",
+          "gpt-image-2-edit",
+          "gemini-embedding-001",
+          "hunyuan-image-3-instruct",
+          "ideogram-instructional-edit",
+          "jina-embeddings-v4",
+          "kling-kolors-inpainting",
+          "mistral-embed",
+          "gemini-2-5-flash-image-edit",
+          "gemini-3-1-flash-image-edit",
+          "gemini-3-pro-image-edit",
+          "text-embedding-3-large",
+          "text-embedding-3-small",
+          "photoroom-image-editing-api",
+          "qwen-image-edit-max",
+          "qwen-image-edit-plus",
+          "qwen-text-embedding-v4",
+          "recraft-v4-image-edit",
+          "stability-stable-image-edit",
+          "voyage-4",
+          "voyage-4-large",
+          "voyage-4-lite",
+          "deepseek-v4-flash-max",
+          "deepseek-v4-pro-max",
+          "glm-5-2-max",
+          "gpt-5-4-mini-xhigh",
+          "kimi-k2-6",
+          "mimo-v2-5-pro",
+          "minimax-m3",
+          "mistral-medium-3-5",
+          "nex-n2-pro-openrouter",
+          "qwen3-7-max",
+          "qwen3-7-plus"
+        ]
+      },
+      "profile_id": "openclaw-ui-screenshot-review-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.5-flash",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.5 Flash",
+          "model_id": "gemini-3-5-flash",
+          "notes": "Strong value candidate from AA/Arena/Terminal-Bench; local route-health sees litellm/gemini-flash runnable and Google docs position Gemini 3.5 Flash for agentic/coding loops.",
+          "preferred_hits": [
+            "document_reasoning",
+            "fast",
+            "ocr"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.5 Flash` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 1,
+          "required_capability_status": {
+            "screenshot_review": "declared_unverified",
+            "structured_json": "declared_unverified",
+            "vision": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "add_litellm_alias",
+              "alias": "gemini-flash",
+              "layer": "local_litellm_alias",
+              "notes": "Operational Gemini Flash LiteLLM alias. Verify exact model/version before a task eval.",
+              "preferred": true,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "litellm/gemini-flash",
+              "source": "litellm/gemini-flash",
+              "status": "missing_alias"
+            },
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.5-flash",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 86.54
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of OPENAI_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "GPT-5.5 high",
+          "model_id": "gpt-5-5-high",
+          "notes": "Premium OpenAI adjudicator candidate; requires a direct OpenAI API key. Interactive account auth is not the same as an API key for this harness.",
+          "preferred_hits": [
+            "document_reasoning",
+            "judge",
+            "ocr"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `GPT-5.5 high` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "openai",
+          "rank": 2,
+          "required_capability_status": {
+            "screenshot_review": "declared_unverified",
+            "structured_json": "declared_unverified",
+            "vision": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "openai/gpt-5.5",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 80.44
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ANTHROPIC_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Claude Opus 4.8 max",
+          "model_id": "claude-opus-4-8-max",
+          "notes": "Premium adjudicator candidate; current Anthropic pricing page lists Claude Opus 4.8 at $5 input / $25 output per MTok. Requires a direct Anthropic API key.",
+          "preferred_hits": [
+            "document_reasoning",
+            "judge",
+            "ocr"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Claude Opus 4.8 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "anthropic",
+          "rank": 3,
+          "required_capability_status": {
+            "screenshot_review": "declared_unverified",
+            "structured_json": "declared_unverified",
+            "vision": "declared_unverified"
+          },
+          "role": "premium_judge",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "anthropic/claude-opus-4.8",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 78.58
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": {
+            "action": "use_direct_provider",
+            "alias": null,
+            "layer": "direct_provider",
+            "notes": "Direct provider route inherited from the seed profile.",
+            "preferred": false,
+            "pricing_source": null,
+            "promo_end": null,
+            "ready": true,
+            "route": "google/gemini-3.1-flash-lite",
+            "source": "env:GEMINI_API_KEY",
+            "status": "ready"
+          },
+          "credential": {
+            "available": true,
+            "notes": "available in current process",
+            "source": "env:GEMINI_API_KEY"
+          },
+          "model": "Gemini 3.1 Flash-Lite",
+          "model_id": "gemini-3-1-flash-lite",
+          "notes": "Cheap Gemini baseline; the live runtime resolver previously had issues with this alias, so provider route must be verified.",
+          "preferred_hits": [
+            "fast",
+            "ocr"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Gemini 3.1 Flash-Lite` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "google",
+          "rank": 4,
+          "required_capability_status": {
+            "screenshot_review": "declared_unverified",
+            "structured_json": "declared_unverified",
+            "vision": "declared_unverified"
+          },
+          "role": "cheap_extractor",
+          "route_readiness": "runnable_now",
+          "routes": [
+            {
+              "action": "use_direct_provider",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": true,
+              "route": "google/gemini-3.1-flash-lite",
+              "source": "env:GEMINI_API_KEY",
+              "status": "ready"
+            }
+          ],
+          "score": 77.04
+        },
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": null,
+          "credential": {
+            "available": false,
+            "notes": "none of ANTHROPIC_API_KEY is available",
+            "source": "missing"
+          },
+          "model": "Claude Sonnet 4.6 max",
+          "model_id": "claude-sonnet-4-6-max",
+          "notes": "Balanced Anthropic candidate; current Anthropic pricing page lists Claude Sonnet 4.6 at $3 input / $15 output per MTok. Requires a direct provider key.",
+          "preferred_hits": [
+            "document_reasoning",
+            "ocr"
+          ],
+          "pricing": null,
+          "pricing_warnings": [
+            "- `Claude Sonnet 4.6 max` has no dated pricing snapshot yet; registry seed prices are only advisory priors."
+          ],
+          "profile_issues": [],
+          "provider": "anthropic",
+          "rank": 5,
+          "required_capability_status": {
+            "screenshot_review": "declared_unverified",
+            "structured_json": "declared_unverified",
+            "vision": "declared_unverified"
+          },
+          "role": "balanced_reader",
+          "route_readiness": "needs_key",
+          "routes": [
+            {
+              "action": "add_provider_key_or_prefer_litellm",
+              "alias": null,
+              "layer": "direct_provider",
+              "notes": "Direct provider route inherited from the seed profile.",
+              "preferred": false,
+              "pricing_source": null,
+              "promo_end": null,
+              "ready": false,
+              "route": "anthropic/claude-sonnet-4.6",
+              "source": "missing",
+              "status": "missing_key"
+            }
+          ],
+          "score": 74.54
+        }
+      ],
+      "route_groups": {
+        "best_fit": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "gemini-3-1-flash-lite",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_key": [
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "gemini-3-5-flash",
+          "gemini-3-1-flash-lite"
+        ]
+      },
+      "score_policy": {
+        "constraint_overrides": {},
+        "normalized_weights": {
+          "capability": 0.17,
+          "cost": 0.16,
+          "quality": 0.57,
+          "speed": 0.1
+        },
+        "profile": "default",
+        "used_as_fit_score_input": true,
+        "weight_overrides": {},
+        "weights": {
+          "capability": 0.17,
+          "cost": 0.16,
+          "quality": 0.57,
+          "speed": 0.1
+        }
+      },
+      "selection": {
+        "first_test_order": [
+          "gemini-3-5-flash",
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "gemini-3-1-flash-lite",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_key": [
+          "gpt-5-5-high",
+          "claude-opus-4-8-max",
+          "claude-sonnet-4-6-max"
+        ],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "gemini-3-5-flash",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "gemini-3-5-flash",
+          "gemini-3-1-flash-lite"
+        ]
+      },
+      "task_profile": {
+        "benchmark_selectors": [
+          {
+            "benchmark": "MMMU / visual reasoning",
+            "id": "mmmu-visual-reasoning",
+            "metrics": [
+              "accuracy"
+            ],
+            "use": "visual reasoning prior"
+          },
+          {
+            "benchmark": "OCRBench",
+            "id": "ocrbench",
+            "metrics": [
+              "ocr_accuracy"
+            ],
+            "use": "visible-text prior"
+          },
+          {
+            "benchmark": "local eval",
+            "id": "local-ui-screenshot-review",
+            "metrics": [
+              "layout_issue_recall",
+              "false_positive_rate",
+              "text_readability"
+            ],
+            "use": "highest-weight UI review evidence"
+          }
+        ],
+        "constraints": {
+          "advisory_only": true,
+          "max_input_price_per_million": 8.0,
+          "max_output_price_per_million": 8.0
+        },
+        "description": "Choose models for screenshot-based UI/design review, OCR of visible labels, and responsive-layout checks.",
+        "id": "openclaw-ui-screenshot-review-v1",
+        "name": "OpenClaw UI screenshot review",
+        "preferred_capabilities": [
+          "ocr",
+          "document_reasoning",
+          "judge",
+          "fast"
+        ],
+        "preferred_roles": [
+          "balanced_reader",
+          "premium_judge",
+          "frontier_reader"
+        ],
+        "required_capabilities": [
+          "structured_json",
+          "vision",
+          "screenshot_review"
+        ],
+        "task_family": "openclaw_ui_screenshot_review",
+        "task_type": "visual_review",
+        "weights": {
+          "capability": 0.17,
+          "cost": 0.16,
+          "quality": 0.57,
+          "speed": 0.1
+        }
+      }
+    }
+  ],
+  "schema_version": "model-carte.openclaw-advisory-policy.v1",
+  "secret_safe": true,
+  "source": "model-carte",
+  "task_policy": {
+    "openclaw-cheap-subagent-v1": {
+      "first_test_order": [
+        "nex-n2-pro-openrouter",
+        "deepseek-v4-flash-max",
+        "deepseek-v4-pro-max",
+        "minimax-m3",
+        "mistral-medium-3-5"
+      ],
+      "primary_model_id": "nex-n2-pro-openrouter",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": []
+    },
+    "openclaw-ocr-doc-extraction-v1": {
+      "first_test_order": [
+        "gemini-3-5-flash",
+        "gpt-5-5-high",
+        "claude-opus-4-8-max",
+        "claude-sonnet-4-6-max"
+      ],
+      "primary_model_id": "gemini-3-5-flash",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "gemini-3-5-flash"
+      ]
+    },
+    "openclaw-paper-classification-v1": {
+      "first_test_order": [
+        "glm-5-2-max",
+        "nex-n2-pro-openrouter",
+        "gemini-3-5-flash",
+        "qwen3-7-max",
+        "mistral-medium-3-5"
+      ],
+      "primary_model_id": "glm-5-2-max",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "gemini-3-5-flash"
+      ]
+    },
+    "openclaw-repo-review-v1": {
+      "first_test_order": [
+        "gemini-3-5-flash",
+        "nex-n2-pro-openrouter",
+        "qwen3-7-max",
+        "kimi-k2-6",
+        "mistral-medium-3-5"
+      ],
+      "primary_model_id": "gemini-3-5-flash",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "gemini-3-5-flash"
+      ]
+    },
+    "openclaw-risky-action-verifier-v1": {
+      "first_test_order": [
+        "claude-opus-4-8-max",
+        "gpt-5-5-high"
+      ],
+      "primary_model_id": "claude-opus-4-8-max",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": []
+    },
+    "openclaw-translation-v1": {
+      "first_test_order": [
+        "glm-5-2-max",
+        "gemini-3-5-flash",
+        "deepseek-v4-pro-max",
+        "minimax-m3",
+        "qwen3-7-max"
+      ],
+      "primary_model_id": "glm-5-2-max",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "gemini-3-5-flash"
+      ]
+    },
+    "openclaw-ui-screenshot-review-v1": {
+      "first_test_order": [
+        "gemini-3-5-flash",
+        "gpt-5-5-high",
+        "claude-opus-4-8-max",
+        "gemini-3-1-flash-lite",
+        "claude-sonnet-4-6-max"
+      ],
+      "primary_model_id": "gemini-3-5-flash",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "gemini-3-5-flash",
+        "gemini-3-1-flash-lite"
+      ]
+    }
+  },
+  "writes": {
+    "gateway_config": false,
+    "litellm_config": false,
+    "openclaw_config": false,
+    "policy_output": true,
+    "provider_routes": false,
+    "registry_runs": false,
+    "scheduler": false
+  }
+}

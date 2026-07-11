@@ -1387,6 +1387,15 @@ SCORE_PROFILE_WEIGHTS: dict[str, dict[str, float]] = {
     "speed": {"quality": 0.35, "cost": 0.15, "speed": 0.40, "capability": 0.10},
 }
 SCORE_WEIGHT_KEYS = tuple(DEFAULT_TASK["weights"].keys())
+OPENCLAW_POLICY_PROFILE_IDS = [
+    "openclaw-repo-review-v1",
+    "openclaw-ocr-doc-extraction-v1",
+    "openclaw-paper-classification-v1",
+    "openclaw-cheap-subagent-v1",
+    "openclaw-risky-action-verifier-v1",
+    "openclaw-translation-v1",
+    "openclaw-ui-screenshot-review-v1",
+]
 
 
 @dataclass
@@ -4786,74 +4795,50 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
     return 0
 
 
-def command_recommend(args: argparse.Namespace) -> int:
-    task_spec = apply_score_controls(resolve_task_spec(Path(args.root), args.task), args)
-    run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
-    with connect(Path(args.db)) as conn:
-        upsert_task(conn, task_spec)
-        scored = []
-        ineligible = []
-        for row in fetch_models(conn):
-            pricing = latest_pricing_snapshot(conn, row["id"])
-            benchmark_scores = latest_benchmark_scores(conn, row["id"])
-            score, rationale = score_model(row, task_spec, pricing=pricing, benchmark_scores=benchmark_scores)
-            rationale["pricing_snapshot"] = pricing
-            rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
-            rationale["benchmark_scores"] = benchmark_scores
-            rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
-            if rationale.get("eligible"):
-                scored.append((score, row, rationale))
-            else:
-                ineligible.append((score, row, rationale))
-        scored.sort(key=lambda item: item[0], reverse=True)
-        ineligible.sort(key=lambda item: (item[2].get("required_missing") or [], item[1]["canonical_name"]))
+def build_recommendation_result(
+    conn: sqlite3.Connection,
+    task_spec: dict[str, Any],
+    *,
+    limit: int,
+    run_id: str,
+) -> tuple[dict[str, Any], list[tuple[float, sqlite3.Row, dict[str, Any]]]]:
+    scored = []
+    ineligible = []
+    for row in fetch_models(conn):
+        pricing = latest_pricing_snapshot(conn, row["id"])
+        benchmark_scores = latest_benchmark_scores(conn, row["id"])
+        score, rationale = score_model(row, task_spec, pricing=pricing, benchmark_scores=benchmark_scores)
+        rationale["pricing_snapshot"] = pricing
+        rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
+        rationale["benchmark_scores"] = benchmark_scores
+        rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
+        if rationale.get("eligible"):
+            scored.append((score, row, rationale))
+        else:
+            ineligible.append((score, row, rationale))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    ineligible.sort(key=lambda item: (item[2].get("required_missing") or [], item[1]["canonical_name"]))
 
-        ineligible_models = [
-            {
-                "model_id": row["id"],
-                "model": row["canonical_name"],
-                "provider": row["provider"],
-                "role": row["role"],
-                "required_missing": rationale["required_missing"],
-                "required_capability_status": rationale["required_capability_status"],
-                "profile_issues": rationale["profile_issues"],
-                "diagnostic_score": score,
-            }
-            for score, row, rationale in ineligible
-        ]
-        eligibility = {
-            "hard_gate": "required_capabilities",
-            "eligible": len(scored),
-            "ineligible": len(ineligible),
-            "ineligible_model_ids": [row["model_id"] for row in ineligible_models],
-            "ineligible_models": ineligible_models,
+    ineligible_models = [
+        {
+            "model_id": row["id"],
+            "model": row["canonical_name"],
+            "provider": row["provider"],
+            "role": row["role"],
+            "required_missing": rationale["required_missing"],
+            "required_capability_status": rationale["required_capability_status"],
+            "profile_issues": rationale["profile_issues"],
+            "diagnostic_score": score,
         }
-
-        if args.record:
-            artifacts_dir = str(Path(args.root) / "runs" / run_id)
-            Path(artifacts_dir).mkdir(parents=True, exist_ok=True)
-            conn.execute(
-                "INSERT OR REPLACE INTO runs (id, task_id, created_at, status, notes, artifacts_dir) VALUES (?, ?, ?, ?, ?, ?)",
-                (run_id, task_spec["id"], now(), "advisory", args.notes, artifacts_dir),
-            )
-            conn.execute("DELETE FROM recommendations WHERE run_id = ?", (run_id,))
-            for index, (score, row, rationale) in enumerate(scored[: args.limit], 1):
-                conn.execute(
-                    """
-                    INSERT INTO recommendations (run_id, model_id, rank, score, role, rationale_json, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (run_id, row["id"], index, score, row["role"], json_dumps(rationale), now()),
-                )
-            run_summary = {
-                "run_id": run_id,
-                "task_id": task_spec["id"],
-                "generated_at": now(),
-                "eligibility": eligibility,
-            }
-            (Path(artifacts_dir) / "run-summary.json").write_text(json_dumps(run_summary) + "\n", encoding="utf-8")
-            conn.commit()
-
+        for score, row, rationale in ineligible
+    ]
+    eligibility = {
+        "hard_gate": "required_capabilities",
+        "eligible": len(scored),
+        "ineligible": len(ineligible),
+        "ineligible_model_ids": [row["model_id"] for row in ineligible_models],
+        "ineligible_models": ineligible_models,
+    }
     recommendations = [
         {
             "rank": index,
@@ -4891,7 +4876,7 @@ def command_recommend(args: argparse.Namespace) -> int:
                 "notes": rationale["notes"],
             },
         }
-        for index, (score, row, rationale) in enumerate(scored[: args.limit], 1)
+        for index, (score, row, rationale) in enumerate(scored[:limit], 1)
     ]
     result = {
         "run_id": run_id,
@@ -4920,7 +4905,210 @@ def command_recommend(args: argparse.Namespace) -> int:
         },
         "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
     }
+    return result, scored
+
+
+def command_recommend(args: argparse.Namespace) -> int:
+    task_spec = apply_score_controls(resolve_task_spec(Path(args.root), args.task), args)
+    run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    with connect(Path(args.db)) as conn:
+        upsert_task(conn, task_spec)
+        result, scored = build_recommendation_result(conn, task_spec, limit=args.limit, run_id=run_id)
+        if args.record:
+            artifacts_dir = str(Path(args.root) / "runs" / run_id)
+            Path(artifacts_dir).mkdir(parents=True, exist_ok=True)
+            conn.execute(
+                "INSERT OR REPLACE INTO runs (id, task_id, created_at, status, notes, artifacts_dir) VALUES (?, ?, ?, ?, ?, ?)",
+                (run_id, task_spec["id"], now(), "advisory", args.notes, artifacts_dir),
+            )
+            conn.execute("DELETE FROM recommendations WHERE run_id = ?", (run_id,))
+            for index, (score, row, rationale) in enumerate(scored[: args.limit], 1):
+                conn.execute(
+                    """
+                    INSERT INTO recommendations (run_id, model_id, rank, score, role, rationale_json, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (run_id, row["id"], index, score, row["role"], json_dumps(rationale), now()),
+                )
+            run_summary = {
+                "run_id": run_id,
+                "task_id": task_spec["id"],
+                "generated_at": now(),
+                "eligibility": result["eligibility"],
+            }
+            (Path(artifacts_dir) / "run-summary.json").write_text(json_dumps(run_summary) + "\n", encoding="utf-8")
+            conn.commit()
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
+    return 0
+
+
+def compact_policy_recommendation(row: dict[str, Any]) -> dict[str, Any]:
+    rationale = row.get("rationale") or {}
+    pricing = row.get("pricing_snapshot") if isinstance(row.get("pricing_snapshot"), dict) else None
+    pricing_summary = None
+    if pricing:
+        pricing_summary = {
+            "source": pricing.get("source_type") or pricing.get("source_name"),
+            "captured_at": pricing.get("captured_at"),
+            "input_price_per_million": pricing.get("input_price_per_million"),
+            "output_price_per_million": pricing.get("output_price_per_million"),
+            "promo": bool(pricing.get("promo")),
+        }
+        image_pricing = pricing.get("image_pricing") if isinstance(pricing.get("image_pricing"), dict) else {}
+        if image_pricing:
+            pricing_summary["image_pricing"] = image_pricing
+    return {
+        "rank": row["rank"],
+        "model_id": row["model_id"],
+        "model": row["model"],
+        "provider": row["provider"],
+        "role": row["role"],
+        "score": row["score"],
+        "route_readiness": row["route_readiness"],
+        "best_route": row.get("best_route"),
+        "routes": row.get("routes", []),
+        "credential": row.get("credential"),
+        "required_capability_status": rationale.get("required_capability_status", {}),
+        "preferred_hits": rationale.get("preferred_hits", []),
+        "profile_issues": rationale.get("profile_issues", []),
+        "pricing": pricing_summary,
+        "pricing_warnings": row.get("pricing_warnings", []),
+        "benchmark_summary": row.get("benchmark_summary", "benchmark missing"),
+        "benchmark_metrics": [
+            {
+                "benchmark": score.get("benchmark"),
+                "metric": score.get("metric"),
+                "score": score.get("score"),
+                "rank": score.get("rank"),
+                "extracted_at": score.get("extracted_at"),
+            }
+            for score in row.get("benchmark_scores", [])
+        ],
+        "notes": rationale.get("notes", ""),
+    }
+
+
+def hard_gate_exclusion_summary(ineligible_models: list[dict[str, Any]]) -> dict[str, Any]:
+    missing_counts: dict[str, int] = {}
+    for item in ineligible_models:
+        for capability in item.get("required_missing") or []:
+            missing_counts[capability] = missing_counts.get(capability, 0) + 1
+    return {
+        "count": len(ineligible_models),
+        "model_ids": [item.get("model_id") for item in ineligible_models],
+        "missing_capability_counts": dict(sorted(missing_counts.items())),
+        "examples": [
+            {
+                "model_id": item.get("model_id"),
+                "model": item.get("model"),
+                "provider": item.get("provider"),
+                "role": item.get("role"),
+                "required_missing": item.get("required_missing") or [],
+            }
+            for item in ineligible_models[:8]
+        ],
+    }
+
+
+def openclaw_policy_profile(result: dict[str, Any]) -> dict[str, Any]:
+    recommendations = result["recommendations"]
+    profile_id = result["task_id"]
+    route_groups = result["route_groups"]
+    hard_gate_exclusions = result["eligibility"]["ineligible_models"]
+    return {
+        "profile_id": profile_id,
+        "task_profile": result["task_profile"],
+        "advisory_only": True,
+        "selection": {
+            "primary_model_id": recommendations[0]["model_id"] if recommendations else None,
+            "first_test_order": [row["model_id"] for row in recommendations],
+            "runnable_now": route_groups["runnable_now"],
+            "needs_key": route_groups["needs_key"],
+            "needs_route": route_groups["needs_route"],
+            "needs_route_discovery": route_groups["needs_route_discovery"],
+            "requires_local_eval_before_runtime_default": True,
+        },
+        "route_groups": route_groups,
+        "recommendations": [compact_policy_recommendation(row) for row in recommendations],
+        "hard_gate_exclusions": hard_gate_exclusion_summary(hard_gate_exclusions),
+        "evidence_gaps": {
+            "missing_pricing_snapshot_model_ids": result["pricing"]["snapshots_missing"],
+            "missing_benchmark_score_model_ids": result["benchmarks"]["scores_missing"],
+            "hard_gate_excluded_model_ids": result["eligibility"]["ineligible_model_ids"],
+        },
+        "score_policy": result["score_policy"],
+        "caveat": result["caveat"],
+    }
+
+
+def command_openclaw_policy(args: argparse.Namespace) -> int:
+    profile_ids = args.profile or OPENCLAW_POLICY_PROFILE_IDS
+    generated_at = args.generated_at or now()
+    profiles = []
+    with connect(Path(args.db)) as conn:
+        for profile_id in profile_ids:
+            task_spec = apply_score_controls(resolve_task_spec(Path(args.root), profile_id), args)
+            run_id = f"openclaw-policy-{task_spec['id']}-{generated_at.replace(':', '').replace('+', 'Z')}"
+            result, _ = build_recommendation_result(conn, task_spec, limit=args.limit, run_id=run_id)
+            profiles.append(openclaw_policy_profile(result))
+
+    policy = {
+        "schema_version": "model-carte.openclaw-advisory-policy.v1",
+        "generated_at": generated_at,
+        "source": "model-carte",
+        "advisory_only": True,
+        "secret_safe": True,
+        "no_provider_calls": True,
+        "profile_ids": [profile["profile_id"] for profile in profiles],
+        "limit_per_profile": args.limit,
+        "guardrails": [
+            "advisory_only",
+            "no_openclaw_config_writes",
+            "no_litellm_or_gateway_writes",
+            "no_provider_calls",
+            "requires_local_eval_before_runtime_default",
+            "secret_values_omitted",
+        ],
+        "writes": {
+            "policy_output": bool(args.output),
+            "registry_runs": False,
+            "openclaw_config": False,
+            "litellm_config": False,
+            "gateway_config": False,
+            "provider_routes": False,
+            "scheduler": False,
+        },
+        "profiles": profiles,
+        "task_policy": {
+            profile["profile_id"]: {
+                "primary_model_id": profile["selection"]["primary_model_id"],
+                "first_test_order": profile["selection"]["first_test_order"],
+                "runnable_now": profile["selection"]["runnable_now"],
+                "requires_local_eval_before_runtime_default": True,
+            }
+            for profile in profiles
+        },
+        "next_steps": [
+            "Review this advisory bundle before importing it into any OpenClaw-side planning surface.",
+            "Run local task evals for selected candidates before changing runtime defaults.",
+            "Keep live route, provider, and LiteLLM changes in a separate explicit approval-gated task.",
+        ],
+    }
+    if args.output:
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(policy, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True) + "\n", encoding="utf-8")
+        summary = {
+            "schema_version": policy["schema_version"],
+            "output": str(output),
+            "profile_ids": policy["profile_ids"],
+            "advisory_only": True,
+            "secret_safe": True,
+            "no_provider_calls": True,
+        }
+        print(json.dumps(summary, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True))
+        return 0
+    print(json.dumps(policy, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True))
     return 0
 
 
@@ -5414,6 +5602,18 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_p.add_argument("--dry-run", action="store_true")
     benchmark_p.add_argument("--pretty", action="store_true")
     benchmark_p.set_defaults(func=command_benchmark_import)
+
+    openclaw_policy_p = sub.add_parser("openclaw-policy", help="export an OpenClaw advisory routing policy bundle without live route writes")
+    openclaw_policy_p.add_argument("--profile", action="append", help="OpenClaw task profile id to export; repeatable; defaults to all OpenClaw profiles")
+    openclaw_policy_p.add_argument("--limit", type=int, default=5, help="recommendations per task profile")
+    openclaw_policy_p.add_argument("--generated-at", help="ISO timestamp; defaults to now")
+    openclaw_policy_p.add_argument("--output", help="write the policy JSON to this path and print a short summary")
+    openclaw_policy_p.add_argument("--score-profile", choices=sorted(SCORE_PROFILE_WEIGHTS), default="default")
+    openclaw_policy_p.add_argument("--weight", action="append", help="override score weight as key=value; repeatable")
+    openclaw_policy_p.add_argument("--max-input-price", type=float, help="override max input price per million tokens")
+    openclaw_policy_p.add_argument("--max-output-price", type=float, help="override max output price per million tokens")
+    openclaw_policy_p.add_argument("--pretty", action="store_true")
+    openclaw_policy_p.set_defaults(func=command_openclaw_policy)
 
     recommend_p = sub.add_parser("recommend", help="score model profiles against a task spec")
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")
