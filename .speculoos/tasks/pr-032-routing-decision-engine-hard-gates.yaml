@@ -1,6 +1,6 @@
 id: pr-032-routing-decision-engine-hard-gates
 title: Routing decision engine hard gates and OpenClaw profiles
-status: in_review
+status: merged
 branch: feature/pr-032-routing-decision-engine-hard-gates
 base_branch: dev
 github:
@@ -8,9 +8,10 @@ github:
   pull_request: 53
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
-  project_status: In Progress
+  project_status: Done
   project_item: PVTI_lAHOAZY4Cs4BbK12zgye7QQ
-  head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
+  head_sha: 48ba9797af508cbc6102f065214396ba8bae8fd1
+  merge_commit: 568b1e409030d8997b5ba8e4c03ebf80559b4263
 post_merge_expected:
   pull_request: 53
   base_branch: dev
@@ -64,6 +65,10 @@ evidence:
   - branch pushed through Mergeguez broker to feature/pr-032-routing-decision-engine-hard-gates
   - 'PR #53 opened for pr-032-routing-decision-engine-hard-gates'
   - 'PR #53 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgye7QQ'
+  - 'PR #53 final reviewed head was 48ba9797af508cbc6102f065214396ba8bae8fd1'
+  - 'PR #53 merged with merge commit 568b1e409030d8997b5ba8e4c03ebf80559b4263'
+  - Project item PVTI_lAHOAZY4Cs4BbK12zgye7QQ moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 links:
   spec: specs/pr-032-routing-decision-engine-hard-gates/spec.md
   plan: specs/pr-032-routing-decision-engine-hard-gates/plan.md

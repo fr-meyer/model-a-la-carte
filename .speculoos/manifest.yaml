@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-032-routing-decision-engine-hard-gates
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-032-routing-decision-engine-hard-gates
+  working_branch: null
 status:
-  phase: in_review
-  pret_a_coder: satisfied-local
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 release_policy:
   file: docs/release-policy.md
@@ -66,14 +66,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: merged
     number: 53
     url: https://github.com/fr-meyer/model-a-la-carte/pull/53
     base_branch: dev
     head_branch: feature/pr-032-routing-decision-engine-hard-gates
-    head_sha: 341f74f53c9ab0fd6e9d94270e5db53141ce665f
-    merge_commit: null
-    project_status: In Progress
+    head_sha: 48ba9797af508cbc6102f065214396ba8bae8fd1
+    merge_commit: 568b1e409030d8997b5ba8e4c03ebf80559b4263
+    project_status: Done
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted
