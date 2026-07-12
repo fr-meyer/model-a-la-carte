@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-035-openclaw-policy-lint
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: null
+  working_branch: feature/pr-035-openclaw-policy-lint
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: implementation
+  pret_a_coder: in_progress
   blocker_summary: []
 release_policy:
   file: docs/release-policy.md
@@ -26,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python3 -m unittest discover -s tests
-    result: 44 passed, 0 failed
+    result: 48 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -35,7 +35,7 @@ validation:
     command: git diff --check
   speculoos_validate:
     status: passed
-    command: speculoos validate --repo . --task pr-034-openclaw-policy-eval-evidence --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
+    command: speculoos validate --repo . --task pr-035-openclaw-policy-lint --validation "python3 -m py_compile src/model_carte/cli.py tests/test_cli.py" --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
     warnings:
       - current branch has no upstream
       - worktree is dirty
@@ -67,11 +67,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
-    number: 57
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/57
+    status: not-yet-opened
+    number: null
+    url: null
     base_branch: dev
-    head_branch: null
+    head_branch: feature/pr-035-openclaw-policy-lint
     head_sha: null
     merge_commit: null
     project_status: In Progress

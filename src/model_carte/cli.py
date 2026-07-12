@@ -26,6 +26,49 @@ DEFAULT_TASK_SPEC = DEFAULT_ROOT / "task-specs" / "paper-classification-v1.json"
 OPENCLAW_SECRETS = Path.home() / ".openclaw" / "private" / "openclaw-secrets.json"
 OPENCLAW_CONFIG = Path.home() / ".openclaw" / "openclaw.json"
 LITELLM_CONFIG = Path.home() / ".openclaw" / "litellm" / "config.yaml"
+OPENCLAW_POLICY_SCHEMA_VERSION = "model-carte.openclaw-advisory-policy.v1"
+OPENCLAW_POLICY_LINT_SCHEMA_VERSION = "model-carte.openclaw-policy-lint.v1"
+OPENCLAW_POLICY_LIVE_WRITE_FLAGS = (
+    "registry_runs",
+    "openclaw_config",
+    "litellm_config",
+    "gateway_config",
+    "provider_routes",
+    "scheduler",
+)
+OPENCLAW_POLICY_REQUIRED_GUARDRAILS = (
+    "advisory_only",
+    "no_openclaw_config_writes",
+    "no_litellm_or_gateway_writes",
+    "no_provider_calls",
+    "requires_local_eval_before_runtime_default",
+    "secret_values_omitted",
+)
+OPENCLAW_POLICY_FORBIDDEN_FIELD_KEYS = {
+    "api_key",
+    "api_keys",
+    "authorization",
+    "bearer_token",
+    "cookie",
+    "cookies",
+    "messages",
+    "private_corpus",
+    "prompt",
+    "prompts",
+    "provider_payload",
+    "raw_message",
+    "raw_messages",
+    "raw_output",
+    "raw_prompt",
+    "secret",
+    "secret_value",
+    "signed_url",
+}
+OPENCLAW_POLICY_FORBIDDEN_VALUE_PATTERNS = (
+    (re.compile(r"sk-[A-Za-z0-9_-]{12,}"), "openai-style key material"),
+    (re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE), "bearer token material"),
+    (re.compile(r"BEGIN [A-Z ]*PRIVATE KEY"), "private key material"),
+)
 
 
 SCHEMA = """
@@ -5602,6 +5645,275 @@ def command_openclaw_policy(args: argparse.Namespace) -> int:
     return 0
 
 
+def openclaw_lint_record(
+    checks: list[dict[str, Any]],
+    blockers: list[dict[str, str]],
+    warnings: list[dict[str, str]],
+    check_id: str,
+    status: str,
+    message: str,
+) -> None:
+    item = {"id": check_id, "status": status, "message": message}
+    checks.append(item)
+    if status == "blocked":
+        blockers.append({"id": check_id, "message": message})
+    elif status == "warning":
+        warnings.append({"id": check_id, "message": message})
+
+
+def openclaw_lint_path(path: str, key: str | int) -> str:
+    if isinstance(key, int):
+        return f"{path}[{key}]"
+    if path == "$":
+        return f"$.{key}"
+    return f"{path}.{key}"
+
+
+def collect_openclaw_policy_sensitive_paths(value: Any, path: str = "$") -> list[dict[str, str]]:
+    findings: list[dict[str, str]] = []
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            normalized = str(key).lower().replace("-", "_")
+            nested_path = openclaw_lint_path(path, str(key))
+            if normalized in OPENCLAW_POLICY_FORBIDDEN_FIELD_KEYS:
+                findings.append({"path": nested_path, "reason": f"forbidden field name `{key}`"})
+            findings.extend(collect_openclaw_policy_sensitive_paths(nested, nested_path))
+    elif isinstance(value, list):
+        for index, nested in enumerate(value):
+            findings.extend(collect_openclaw_policy_sensitive_paths(nested, openclaw_lint_path(path, index)))
+    elif isinstance(value, str):
+        for pattern, reason in OPENCLAW_POLICY_FORBIDDEN_VALUE_PATTERNS:
+            if pattern.search(value):
+                findings.append({"path": path, "reason": reason})
+                break
+    return findings
+
+
+def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False) -> dict[str, Any]:
+    checks: list[dict[str, Any]] = []
+    blockers: list[dict[str, str]] = []
+    warnings: list[dict[str, str]] = []
+    facts: dict[str, Any] = {
+        "profile_count": 0,
+        "recommendation_count": 0,
+        "profiles_with_local_eval": [],
+        "profiles_missing_local_eval": [],
+    }
+
+    def ok(check_id: str, message: str) -> None:
+        openclaw_lint_record(checks, blockers, warnings, check_id, "ok", message)
+
+    def warn(check_id: str, message: str) -> None:
+        openclaw_lint_record(checks, blockers, warnings, check_id, "warning", message)
+
+    def block(check_id: str, message: str) -> None:
+        openclaw_lint_record(checks, blockers, warnings, check_id, "blocked", message)
+
+    if not isinstance(policy, dict):
+        block("top_level_object", "policy bundle must be a JSON object")
+        return {
+            "schema_version": OPENCLAW_POLICY_LINT_SCHEMA_VERSION,
+            "status": "blocked",
+            "facts": facts,
+            "checks": checks,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+    ok("top_level_object", "policy bundle is a JSON object")
+
+    schema_version = policy.get("schema_version")
+    if schema_version == OPENCLAW_POLICY_SCHEMA_VERSION:
+        ok("schema_version", f"schema_version is {OPENCLAW_POLICY_SCHEMA_VERSION}")
+    else:
+        block("schema_version", f"schema_version must be {OPENCLAW_POLICY_SCHEMA_VERSION}")
+
+    for key in ("advisory_only", "secret_safe", "no_provider_calls"):
+        if policy.get(key) is True:
+            ok(key, f"{key} is true")
+        else:
+            block(key, f"{key} must be true")
+
+    guardrails = policy.get("guardrails")
+    if isinstance(guardrails, list) and all(isinstance(item, str) for item in guardrails):
+        missing_guardrails = [item for item in OPENCLAW_POLICY_REQUIRED_GUARDRAILS if item not in guardrails]
+        if missing_guardrails:
+            block("guardrails", "missing guardrails: " + ", ".join(missing_guardrails))
+        else:
+            ok("guardrails", "required guardrails are present")
+    else:
+        block("guardrails", "guardrails must be a list of strings")
+
+    writes = policy.get("writes")
+    live_writes_present: list[str] = []
+    missing_write_flags: list[str] = []
+    if isinstance(writes, dict):
+        for flag in OPENCLAW_POLICY_LIVE_WRITE_FLAGS:
+            if flag not in writes:
+                missing_write_flags.append(flag)
+            elif writes.get(flag) is not False:
+                live_writes_present.append(flag)
+        if missing_write_flags:
+            block("writes_present", "missing write flags: " + ", ".join(missing_write_flags))
+        else:
+            ok("writes_present", "live write flags are explicit")
+        if live_writes_present:
+            block("writes_live_flags", "live write flags must be false: " + ", ".join(live_writes_present))
+        else:
+            ok("writes_live_flags", "no live route/config/scheduler writes are enabled")
+    else:
+        block("writes", "writes must be an object")
+
+    profile_ids = policy.get("profile_ids")
+    profiles = policy.get("profiles")
+    task_policy = policy.get("task_policy")
+    if not isinstance(profile_ids, list) or not all(isinstance(item, str) for item in profile_ids):
+        block("profile_ids", "profile_ids must be a list of strings")
+        profile_ids = []
+    elif len(profile_ids) != len(set(profile_ids)):
+        block("profile_ids_unique", "profile_ids must not contain duplicates")
+    else:
+        ok("profile_ids", "profile_ids are listed")
+
+    if not isinstance(profiles, list):
+        block("profiles", "profiles must be a list")
+        profiles = []
+    if not isinstance(task_policy, dict):
+        block("task_policy", "task_policy must be an object")
+        task_policy = {}
+
+    facts["profile_count"] = len(profiles)
+    profile_ids_from_profiles: list[str] = []
+    recommendation_count = 0
+    for index, profile in enumerate(profiles):
+        profile_path = f"$.profiles[{index}]"
+        if not isinstance(profile, dict):
+            block("profile_object", f"{profile_path} must be an object")
+            continue
+        profile_id = profile.get("profile_id")
+        if not isinstance(profile_id, str) or not profile_id:
+            block("profile_id", f"{profile_path}.profile_id must be a non-empty string")
+            continue
+        profile_ids_from_profiles.append(profile_id)
+        if profile.get("advisory_only") is not True:
+            block("profile_advisory_only", f"{profile_id} advisory_only must be true")
+
+        selection = profile.get("selection")
+        if not isinstance(selection, dict):
+            block("profile_selection", f"{profile_id} selection must be an object")
+        elif selection.get("requires_local_eval_before_runtime_default") is not True:
+            block(
+                "profile_runtime_default_gate",
+                f"{profile_id} must require local eval before runtime default changes",
+            )
+
+        recommendations = profile.get("recommendations")
+        if not isinstance(recommendations, list):
+            block("profile_recommendations", f"{profile_id} recommendations must be a list")
+            recommendations = []
+        elif not recommendations:
+            warn("profile_recommendations_empty", f"{profile_id} has no recommendations")
+        recommendation_count += len(recommendations)
+        for rec_index, recommendation in enumerate(recommendations):
+            rec_path = f"{profile_path}.recommendations[{rec_index}]"
+            if not isinstance(recommendation, dict):
+                block("recommendation_object", f"{rec_path} must be an object")
+                continue
+            missing_fields = [
+                field
+                for field in (
+                    "rank",
+                    "model_id",
+                    "provider",
+                    "role",
+                    "score",
+                    "route_readiness",
+                    "local_eval_summary",
+                    "local_eval_metrics",
+                )
+                if field not in recommendation
+            ]
+            if missing_fields:
+                block(
+                    "recommendation_required_fields",
+                    f"{rec_path} missing fields: " + ", ".join(missing_fields),
+                )
+            if not isinstance(recommendation.get("local_eval_metrics", []), list):
+                block("recommendation_local_eval_metrics", f"{rec_path}.local_eval_metrics must be a list")
+
+        evidence = profile.get("local_eval_evidence")
+        gaps = profile.get("evidence_gaps")
+        if not isinstance(evidence, dict):
+            block("local_eval_evidence", f"{profile_id} local_eval_evidence must be an object")
+        else:
+            evidence_required = ("scores_present_model_ids", "scores_missing_model_ids", "used_as_fit_score_input", "summaries")
+            missing_evidence = [field for field in evidence_required if field not in evidence]
+            if missing_evidence:
+                block("local_eval_evidence_fields", f"{profile_id} missing local eval evidence fields: " + ", ".join(missing_evidence))
+            present = evidence.get("scores_present_model_ids")
+            if isinstance(present, list) and present:
+                facts["profiles_with_local_eval"].append(profile_id)
+            else:
+                facts["profiles_missing_local_eval"].append(profile_id)
+                message = f"{profile_id} has no local eval scores in this bundle"
+                if require_local_eval:
+                    block("local_eval_required", message)
+                else:
+                    warn("local_eval_missing", message)
+        if not isinstance(gaps, dict):
+            block("evidence_gaps", f"{profile_id} evidence_gaps must be an object")
+        elif "missing_local_eval_result_model_ids" not in gaps:
+            block("evidence_gaps_local_eval", f"{profile_id} evidence_gaps must include missing_local_eval_result_model_ids")
+        if "score_policy" not in profile or not isinstance(profile.get("score_policy"), dict):
+            block("score_policy", f"{profile_id} score_policy must be an object")
+
+    facts["recommendation_count"] = recommendation_count
+    if profile_ids and profile_ids_from_profiles:
+        if profile_ids_from_profiles == profile_ids:
+            ok("profiles_match_profile_ids", "profiles match profile_ids order")
+        else:
+            block("profiles_match_profile_ids", "profiles must match profile_ids order")
+    if isinstance(task_policy, dict) and profile_ids:
+        missing_task_policy = [profile_id for profile_id in profile_ids if profile_id not in task_policy]
+        if missing_task_policy:
+            block("task_policy_profiles", "task_policy missing profiles: " + ", ".join(missing_task_policy))
+        else:
+            ok("task_policy_profiles", "task_policy covers all profile_ids")
+
+    sensitive_findings = collect_openclaw_policy_sensitive_paths(policy)
+    if sensitive_findings:
+        examples = "; ".join(f"{item['path']} ({item['reason']})" for item in sensitive_findings[:5])
+        block("sensitive_payload_fields", "policy contains forbidden private/provider payload fields: " + examples)
+    else:
+        ok("sensitive_payload_fields", "no forbidden private/provider payload fields detected")
+
+    status = "ok" if not blockers else "blocked"
+    return {
+        "schema_version": OPENCLAW_POLICY_LINT_SCHEMA_VERSION,
+        "status": status,
+        "advisory_only": policy.get("advisory_only") is True,
+        "secret_safe": policy.get("secret_safe") is True,
+        "no_provider_calls": policy.get("no_provider_calls") is True,
+        "writes": {
+            "policy_output_allowed": True,
+            "live_write_flags": list(OPENCLAW_POLICY_LIVE_WRITE_FLAGS),
+            "live_writes_present": live_writes_present,
+        },
+        "facts": facts,
+        "checks": checks,
+        "warnings": warnings,
+        "blockers": blockers,
+    }
+
+
+def command_policy_lint(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    policy = json.loads(path.read_text(encoding="utf-8"))
+    result = lint_openclaw_policy_bundle(policy, require_local_eval=args.require_local_eval)
+    result["file"] = str(path)
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True))
+    return 0 if result["status"] == "ok" else 1
+
+
 def load_run_summary(run: sqlite3.Row) -> dict[str, Any]:
     artifacts_dir = run["artifacts_dir"]
     if not artifacts_dir:
@@ -6129,6 +6441,16 @@ def build_parser() -> argparse.ArgumentParser:
     openclaw_policy_p.add_argument("--max-output-price", type=float, help="override max output price per million tokens")
     openclaw_policy_p.add_argument("--pretty", action="store_true")
     openclaw_policy_p.set_defaults(func=command_openclaw_policy)
+
+    policy_lint_p = sub.add_parser("policy-lint", help="lint an OpenClaw advisory policy bundle without provider calls or live writes")
+    policy_lint_p.add_argument("--file", required=True, help="OpenClaw advisory policy JSON bundle to lint")
+    policy_lint_p.add_argument(
+        "--require-local-eval",
+        action="store_true",
+        help="treat profiles without local eval scores as blockers instead of warnings",
+    )
+    policy_lint_p.add_argument("--pretty", action="store_true")
+    policy_lint_p.set_defaults(func=command_policy_lint)
 
     recommend_p = sub.add_parser("recommend", help="score model profiles against a task spec")
     recommend_p.add_argument("--task", help="task spec JSON path; defaults to <root>/task-specs/paper-classification-v1.json")

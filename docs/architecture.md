@@ -52,6 +52,16 @@ no recommendation runs, and sets explicit write flags to false for OpenClaw,
 LiteLLM, Gateway, provider routes, and schedulers unless the caller only writes
 the JSON policy file requested by `--output`.
 
+`policy-lint` validates one of those advisory bundles before another local
+surface consumes it. It checks the schema version, advisory/no-provider-call
+guardrails, explicit live-write flags, profile/task-policy consistency,
+local-eval evidence sections, and obvious private/provider payload fields. It
+does not read credentials, call providers, or write OpenClaw runtime state.
+Missing local eval metrics are warnings by default because an advisory bundle
+can still be useful for planning while showing exactly which profile gaps
+remain; `--require-local-eval` can make those gaps blocking for stricter import
+lanes.
+
 ## runtime Surfaces
 
 - `.speculoos/` is the repo-canonical workflow metadata.

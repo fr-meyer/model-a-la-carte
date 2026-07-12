@@ -170,6 +170,20 @@ gaps, local eval summaries when imported, and first-test order. It is still advi
 OpenClaw, LiteLLM, Gateway, provider routes, registry runs, schedulers, or
 credentials, and it performs no provider calls.
 
+Lint a generated policy bundle before handing it to another planning/import
+surface:
+
+```bash
+scripts/model-carte policy-lint \
+  --file docs/reports/openclaw-advisory-policy-2026-07-12.json \
+  --pretty
+```
+
+`policy-lint` validates the advisory schema, required guardrails, explicit
+no-live-write flags, profile/task-policy consistency, local-eval evidence
+sections, and obvious private/provider payload fields. Missing local eval
+scores are warnings by default, or blockers with `--require-local-eval`.
+
 The seeded embeddings/retrieval shortlist covers the current embedding baseline and the candidates the evaluation should compare before changing runtime retrieval defaults: Gemini Embedding 001, Mistral Embed, Codestral Embed, OpenAI `text-embedding-3-small` and `text-embedding-3-large`, Voyage 4 Lite / 4 / 4 Large, Qwen `text-embedding-v4`, Cohere Embed v4, and Jina Embeddings v4. Local/self-hosted embeddings are intentionally not in this shortlist because the current runtime does not have dedicated local embedding compute for that path.
 
 The seeded image cleanup/inpainting shortlist covers API-hosted routes only: OpenAI GPT Image, Google Gemini/Nano Banana image editing, FLUX Kontext, Stability, Qwen Image Edit, ByteDance SeedEdit, Tencent HunyuanImage, Kling/Kolors, Bria, Recraft, Photoroom, Clipdrop, and Ideogram. Local ComfyUI/Stable Diffusion/LaMa paths are intentionally out of scope unless a dedicated GPU host becomes available.
@@ -186,6 +200,7 @@ The seeded image cleanup/inpainting shortlist covers API-hosted routes only: Ope
 - Store normalized benchmark scores from OpenRouter benchmark aggregates, Artificial Analysis language-model snapshots, and structured image-editing benchmark snapshots.
 - Seed task-family profiles with benchmark selectors for coding, long-context research, tool use, OCR/docs, summarization, translation, embeddings/retrieval, image cleanup/inpainting, and adjudication.
 - Seed OpenClaw-specific task profiles for repository review, OCR/document extraction, paper classification, cheap subagents, risky-action verification, translation, and UI screenshot review.
+- Lint OpenClaw advisory policy bundles locally before downstream policy diff or importer surfaces consume them.
 - Match provider/source aliases for the tracked GPT, Claude, Gemini, Qwen, GLM, DeepSeek, Mistral, Kimi, MiniMax, FLUX, Stability, SeedEdit, Hunyuan, Kling/Kolors, Bria, Recraft, Photoroom, Clipdrop, and Ideogram families.
 - Seed embedding/retrieval candidates across Gemini, Mistral/Codestral, OpenAI, Voyage, Qwen/DashScope, Cohere, and Jina for sandbox memory retrieval evals.
 - Seed API-only image-editing candidates for cleanup/inpainting evals while keeping local image cases out of Git.
