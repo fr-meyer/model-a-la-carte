@@ -6,4 +6,4 @@
 - [x] Add smoke coverage.
 - [x] Update docs.
 - [x] Run validation.
-- [ ] Commit and publish PR if validation passes.
+- [x] Commit and publish PR if validation passes.
