@@ -47,5 +47,5 @@ notes:
   - Local task pr-033-openclaw-advisory-policy-export was created on 2026-07-11 on branch feature/pr-033-openclaw-advisory-policy-export without GitHub issue, pull-request, or Project writes.
   - PR #55 was opened for pr-033-openclaw-advisory-policy-export on 2026-07-11, added to Project #2 with item PVTI_lAHOAZY4Cs4BbK12zgyfYDY, and merged into dev as 65e2db31472f16cb52ff9122fac5e0115b1c8179.
   - PR #55 Project #2 item PVTI_lAHOAZY4Cs4BbK12zgyfYDY was moved to Done.
-current_task: null
-pull_request: null
+current_task: pr-035-openclaw-policy-lint
+pull_request: 59

@@ -1,0 +1,9 @@
+- [x] Create PR-035 branch from `dev`.
+- [x] Add local `policy-lint` command.
+- [x] Validate advisory schema, guardrails, live write flags, profile consistency, local eval evidence, and private payload fields.
+- [x] Add tiny committed policy fixture.
+- [x] Add regression tests.
+- [x] Add smoke coverage.
+- [x] Update docs.
+- [x] Run validation.
+- [x] Commit and publish PR if validation passes.

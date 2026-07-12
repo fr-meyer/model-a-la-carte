@@ -22,7 +22,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmpdir.cleanup()
 
-    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    def invoke_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         cmd = [
             sys.executable,
             "-m",
@@ -45,6 +45,20 @@ class ModelCarteCliTests(unittest.TestCase):
             env=merged_env,
             check=False,
         )
+        return completed
+
+    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        cmd = [
+            sys.executable,
+            "-m",
+            "model_carte.cli",
+            "--root",
+            str(self.root),
+            "--db",
+            str(self.db),
+            *args,
+        ]
+        completed = self.invoke_cli(*args, env=env)
         if completed.returncode != 0:
             self.fail(f"command failed: {cmd}\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}")
         return completed
@@ -794,6 +808,67 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertLessEqual(len(profile["recommendations"]), 3)
         self.assertFalse(data["writes"]["openclaw_config"])
         self.assertTrue(data["writes"]["policy_output"])
+
+    def test_policy_lint_accepts_minimal_openclaw_bundle(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        lint = json.loads(
+            self.run_cli(
+                "policy-lint",
+                "--file",
+                str(fixture),
+                "--require-local-eval",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(lint["schema_version"], "model-carte.openclaw-policy-lint.v1")
+        self.assertEqual(lint["status"], "ok")
+        self.assertTrue(lint["advisory_only"])
+        self.assertTrue(lint["secret_safe"])
+        self.assertTrue(lint["no_provider_calls"])
+        self.assertEqual(lint["writes"]["live_writes_present"], [])
+        self.assertEqual(lint["facts"]["profile_count"], 1)
+        self.assertEqual(lint["facts"]["recommendation_count"], 1)
+        self.assertEqual(lint["facts"]["profiles_with_local_eval"], ["openclaw-repo-review-v1"])
+        self.assertEqual(lint["blockers"], [])
+
+    def test_policy_lint_accepts_committed_openclaw_report_with_eval_gap_warnings(self) -> None:
+        report = REPO_ROOT / "docs" / "reports" / "openclaw-advisory-policy-2026-07-12.json"
+        lint = json.loads(self.run_cli("policy-lint", "--file", str(report), "--pretty").stdout)
+        self.assertEqual(lint["status"], "ok")
+        self.assertEqual(lint["blockers"], [])
+        self.assertEqual(lint["writes"]["live_writes_present"], [])
+        self.assertEqual(lint["facts"]["profile_count"], 7)
+        self.assertGreater(lint["facts"]["recommendation_count"], 0)
+        self.assertIn("openclaw-repo-review-v1", lint["facts"]["profiles_with_local_eval"])
+        self.assertIn("openclaw-risky-action-verifier-v1", lint["facts"]["profiles_with_local_eval"])
+        warning_ids = {item["id"] for item in lint["warnings"]}
+        self.assertIn("local_eval_missing", warning_ids)
+
+    def test_policy_lint_strict_mode_blocks_missing_local_eval(self) -> None:
+        report = REPO_ROOT / "docs" / "reports" / "openclaw-advisory-policy-2026-07-12.json"
+        completed = self.invoke_cli("policy-lint", "--file", str(report), "--require-local-eval", "--pretty")
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        lint = json.loads(completed.stdout)
+        blocker_ids = {item["id"] for item in lint["blockers"]}
+        self.assertIn("local_eval_required", blocker_ids)
+        self.assertIn("openclaw-ocr-doc-extraction-v1", lint["facts"]["profiles_missing_local_eval"])
+
+    def test_policy_lint_blocks_live_writes_and_raw_payload_fields(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        bad = json.loads(fixture.read_text(encoding="utf-8"))
+        bad["writes"]["openclaw_config"] = True
+        bad["profiles"][0]["recommendations"][0]["raw_output"] = "not allowed in policy bundles"
+        self.root.mkdir(parents=True, exist_ok=True)
+        bad_path = self.root / "bad-openclaw-policy.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+
+        completed = self.invoke_cli("policy-lint", "--file", str(bad_path), "--pretty")
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        lint = json.loads(completed.stdout)
+        blocker_ids = {item["id"] for item in lint["blockers"]}
+        self.assertIn("writes_live_flags", blocker_ids)
+        self.assertIn("sensitive_payload_fields", blocker_ids)
+        self.assertEqual(lint["writes"]["live_writes_present"], ["openclaw_config"])
 
     def test_eval_import_changes_openclaw_policy_recommendation_without_route_writes(self) -> None:
         self.run_cli("init")

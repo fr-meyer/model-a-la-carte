@@ -25,30 +25,30 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "PR #57 passed unit tests, smoke, diff check, and Speculoos validation locally on the reviewed head.",
-      "evidence_ref": ".speculoos/tasks/pr-034-openclaw-policy-eval-evidence.yaml",
-      "updated_at": "pr-034-openclaw-policy-eval-evidence"
+      "summary": "PR #59 passed py_compile, full unit tests, smoke, diff check, and Speculoos validation locally on the reviewed head.",
+      "evidence_ref": ".speculoos/tasks/pr-035-openclaw-policy-lint.yaml",
+      "updated_at": "pr-035-openclaw-policy-lint"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-034-openclaw-policy-eval-evidence"
+      "updated_at": "pr-035-openclaw-policy-lint"
     },
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
       "summary": "Hosted Pullfrog review is primary when it produces current-head evidence.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-034-openclaw-policy-eval-evidence"
+      "updated_at": "pr-035-openclaw-policy-lint"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact is the fallback because Pullfrog dispatch/comment did not produce a PR review for PR #57.",
-      "evidence_ref": ".model-carte/reviews/pr-57/self-review.json",
-      "updated_at": "pr-034-openclaw-policy-eval-evidence"
+      "summary": "Ignored local self-managed reviewer artifact is the fallback because hosted review evidence is unavailable for the bot-authored PR #59.",
+      "evidence_ref": ".model-carte/reviews/pr-59/self-review.json",
+      "updated_at": "pr-035-openclaw-policy-lint"
     }
   }
 }
