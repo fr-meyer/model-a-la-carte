@@ -54,5 +54,12 @@ links:
   tasks: specs/pr-035-openclaw-policy-lint/tasks.md
   fixture: tests/fixtures/openclaw_policy/minimal-openclaw-policy.json
   policy_artifact: docs/reports/openclaw-advisory-policy-2026-07-12.json
+post_merge_expected:
+  pull_request: 59
+  base_branch: dev
+  head_branch: feature/pr-035-openclaw-policy-lint
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
 notes:
   - This is a local bundle contract check before policy-diff or OpenClaw importer work.
