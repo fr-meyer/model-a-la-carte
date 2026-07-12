@@ -67,14 +67,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: merged
-    number: 55
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/55
+    status: open
+    number: 57
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/57
     base_branch: dev
-    head_branch: feature/pr-033-openclaw-advisory-policy-export
-    head_sha: d2242409fe4471e067f8c01eba98e05ee70fe513
-    merge_commit: 65e2db31472f16cb52ff9122fac5e0115b1c8179
-    project_status: Done
+    head_branch: feature/pr-034-openclaw-policy-eval-evidence
+    head_sha: null
+    merge_commit: null
+    project_status: In Progress
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

@@ -5,10 +5,11 @@ branch: feature/pr-034-openclaw-policy-eval-evidence
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 57
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
   project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
 scope:
   - define a tiny sanitized eval-result schema for OpenClaw task profiles
   - add offline eval-import for aggregate local metrics
@@ -46,6 +47,9 @@ evidence:
   - scripts/model-carte-smoke passed
   - git diff --check passed
   - speculoos validate --repo . --task pr-034-openclaw-policy-eval-evidence --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected dirty/no-upstream warnings
+  - 'PR #57 opened for pr-034-openclaw-policy-eval-evidence'
+  - 'PR #57 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyhuc0'
+  - 'PR #57 initial implementation head was afae7e4cab2956800ceb363078accd36539ca81e'
 links:
   spec: specs/pr-034-openclaw-policy-eval-evidence/spec.md
   plan: specs/pr-034-openclaw-policy-eval-evidence/plan.md
@@ -53,5 +57,12 @@ links:
   schema: docs/schemas/openclaw-eval-results.schema.json
   fixture: tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json
   policy_artifact: docs/reports/openclaw-advisory-policy-2026-07-12.json
+post_merge_expected:
+  pull_request: 57
+  base_branch: dev
+  head_branch: feature/pr-034-openclaw-policy-eval-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
 notes:
   - Eval evidence is advisory local aggregate evidence, not a runtime default change.
