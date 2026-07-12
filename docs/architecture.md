@@ -30,7 +30,7 @@ The first import layer is offline and file-based. Supported source families are 
 
 `route-health` is the non-writing route-readiness lane. It reads local route metadata, optional LiteLLM alias configuration, runtime model refs, and SecretRef path hints to group models into runnable, missing-key, missing-route, and route-discovery states. It reports route names, alias names, env-var names, and action hints only. LiteLLM/runtime wiring is diagnostic evidence and is not used as fit-score input.
 
-Pricing snapshots are reported but not yet used as fit-score input. That avoids letting partial source coverage distort rankings before enough models have comparable dated price evidence.
+Pricing snapshots and benchmark snapshots can be used as fit-score input when present. The recommendation output records the component source so seed priors, pricing evidence, benchmark priors, and local eval evidence remain distinguishable.
 
 Recommendation scoring starts with required-capability eligibility. A model that
 does not declare every required capability for the active task profile is
@@ -46,10 +46,11 @@ score policy for auditability.
 machine-readable advisory bundle. The bundle is intended for OpenClaw planning
 surfaces and future import experiments, not direct runtime mutation. It includes
 profile summaries, top candidates, route-readiness groups, hard-gate
-exclusions, pricing/benchmark gaps, and first-test order. The command performs
-no provider calls, writes no recommendation runs, and sets explicit write flags
-to false for OpenClaw, LiteLLM, Gateway, provider routes, and schedulers unless
-the caller only writes the JSON policy file requested by `--output`.
+exclusions, pricing/benchmark/local-eval gaps, local eval summaries when
+imported, and first-test order. The command performs no provider calls, writes
+no recommendation runs, and sets explicit write flags to false for OpenClaw,
+LiteLLM, Gateway, provider routes, and schedulers unless the caller only writes
+the JSON policy file requested by `--output`.
 
 ## runtime Surfaces
 
@@ -62,6 +63,17 @@ the caller only writes the JSON policy file requested by `--output`.
 Private model outputs, API keys, raw runtime state, and unsanitized evaluation corpora do not belong in this repo. Promote only sanitized fixtures or summaries deliberately.
 
 Eval harness artifacts live under `.model-carte/evals/` by default. `eval-plan` writes synthetic templates, `eval-validate` checks JSONL shape, and `eval-run` invokes a local evaluator command once per case with the case JSON on stdin. These commands do not call providers themselves. `eval-run` filters key-like environment variables by default and writes per-case stdout/stderr only to ignored local artifacts. Real task cases and outputs should be sanitized local artifacts unless a fixture is deliberately safe for Git.
+
+`eval-import` is the offline aggregate-evidence lane for OpenClaw task profiles.
+It accepts the `model-carte.openclaw-eval-results.v1` JSON shape: sanitized
+profile ids, eval ids, matched model ids, aggregate numeric metrics, case
+counts, and notes. The command rejects obvious raw prompt/message/output and
+credential fields, requires `sanitized`, `no_provider_calls`, and
+`advisory_only` to be true, and writes only local eval result tables. It never
+writes OpenClaw, LiteLLM, Gateway, provider routes, schedulers, or credentials.
+When present for a task profile, local eval metrics take precedence over public
+benchmark priors for the advisory quality score and are surfaced separately in
+recommendation JSON, Markdown reports, and OpenClaw policy bundles.
 
 Route-layer metadata is allowed to name execution surfaces such as `litellm/openkb-qwen`, `litellm/gemini-flash`, provider route IDs, env-var names, and SecretRef/profile hints. It must never store or print the underlying key values or local env-file paths.
 
@@ -92,7 +104,7 @@ Source adapters are secret-safe descriptors for external model metadata APIs:
 - OpenRouter benchmark aggregate snapshots feed `benchmark-import --source-type openrouter-benchmarks`.
 - Artificial Analysis language-model snapshots feed `benchmark-import --source-type artificial-analysis-language-models`.
 
-Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped. Recommendation runs attach the latest normalized benchmark rows per model as advisory evidence, and Markdown reports surface compact benchmark summaries next to route and pricing evidence. Reports also derive a compact action brief from existing rationale fields so first-test order, budget candidates, premium judges, open-weight candidates, and evidence gaps are visible before the detailed ranking table. Benchmark scores are still reported as priors rather than used as fit-score input.
+Benchmark imports are intentionally conservative. They only write scores for source rows that match a known local model profile through route/name aliases; unmatched provider-catalog rows are reported but skipped. Recommendation runs attach the latest normalized benchmark rows per model as advisory evidence, and Markdown reports surface compact benchmark summaries next to route and pricing evidence. Reports also derive a compact action brief from existing rationale fields so first-test order, budget candidates, premium judges, open-weight candidates, and evidence gaps are visible before the detailed ranking table. Benchmark scores can adjust fit-score components when local eval evidence is absent.
 
 `source-refresh` is the orchestration layer for local refresh runs. It can load the local `model-carte` credential profile into process-local env vars, fetch all ready adapters, and invoke the same pricing/benchmark import paths used by manual commands. Its output reports only profile presence, env-var names, request header names, row counts, paths, and import summaries. To protect the Artificial Analysis free tier, it skips a second same-day `artificial-analysis-language-models` fetch unless `--force` is supplied.
 

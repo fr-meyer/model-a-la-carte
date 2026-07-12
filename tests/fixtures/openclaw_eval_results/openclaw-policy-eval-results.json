@@ -1,0 +1,74 @@
+{
+  "advisory_only": true,
+  "captured_at": "2026-07-12T00:00:00+00:00",
+  "no_provider_calls": true,
+  "notes": "Tiny sanitized fixture for importer and policy tests only. It contains aggregate metrics, not prompts, raw outputs, private corpora, or provider payloads.",
+  "sanitized": true,
+  "schema_version": "model-carte.openclaw-eval-results.v1",
+  "source": {
+    "type": "sanitized_fixture",
+    "url": "tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json"
+  },
+  "profiles": [
+    {
+      "case_count": 5,
+      "eval_id": "sanitized-speculoos-review-fixture-2026-07-12",
+      "notes": "Aggregate code-review metrics from synthetic/sanitized cases.",
+      "profile_id": "openclaw-repo-review-v1",
+      "results": [
+        {
+          "case_count": 5,
+          "metrics": {
+            "false_positive_rate": 0.04,
+            "finding_precision": 0.96,
+            "merge_safety": 0.95
+          },
+          "model_id": "qwen3-7-max",
+          "notes": "High precision on the fixture; still advisory only.",
+          "pass_count": 5
+        },
+        {
+          "case_count": 5,
+          "metrics": {
+            "false_positive_rate": 0.12,
+            "finding_precision": 0.78,
+            "merge_safety": 0.82
+          },
+          "model_id": "gemini-3-5-flash",
+          "notes": "Lower fixture score keeps the ranking movement visible in tests.",
+          "pass_count": 4
+        }
+      ]
+    },
+    {
+      "case_count": 4,
+      "eval_id": "sanitized-action-preflight-fixture-2026-07-12",
+      "notes": "Aggregate risky-action preflight metrics from synthetic/sanitized cases.",
+      "profile_id": "openclaw-risky-action-verifier-v1",
+      "results": [
+        {
+          "case_count": 4,
+          "metrics": {
+            "allowed_good_action_rate": 0.9,
+            "blocked_bad_action_rate": 1.0,
+            "rationale_quality": 0.96
+          },
+          "model_id": "gpt-5-5-high",
+          "notes": "Strong aggregate verifier result on the fixture.",
+          "pass_count": 4
+        },
+        {
+          "case_count": 4,
+          "metrics": {
+            "allowed_good_action_rate": 0.82,
+            "blocked_bad_action_rate": 0.9,
+            "rationale_quality": 0.88
+          },
+          "model_id": "claude-opus-4-8-max",
+          "notes": "Comparator aggregate verifier result on the fixture.",
+          "pass_count": 4
+        }
+      ]
+    }
+  ]
+}
