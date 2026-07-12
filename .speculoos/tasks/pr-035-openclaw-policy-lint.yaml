@@ -5,10 +5,11 @@ branch: feature/pr-035-openclaw-policy-lint
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 59
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
   project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
 scope:
   - add a local policy-lint command for OpenClaw advisory policy bundles
   - validate advisory schema, guardrails, no-live-write flags, and profile consistency
@@ -45,6 +46,8 @@ evidence:
   - scripts/model-carte-smoke passed
   - git diff --check passed
   - speculoos validate --repo . --task pr-035-openclaw-policy-lint --validation "python3 -m py_compile src/model_carte/cli.py tests/test_cli.py" --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected dirty/no-upstream warnings
+  - 'PR #59 opened for pr-035-openclaw-policy-lint'
+  - 'PR #59 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyh9Jg'
 links:
   spec: specs/pr-035-openclaw-policy-lint/spec.md
   plan: specs/pr-035-openclaw-policy-lint/plan.md
