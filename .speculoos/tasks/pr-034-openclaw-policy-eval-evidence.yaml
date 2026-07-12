@@ -1,6 +1,6 @@
 id: pr-034-openclaw-policy-eval-evidence
 title: OpenClaw policy eval evidence
-status: in_progress
+status: merged
 branch: feature/pr-034-openclaw-policy-eval-evidence
 base_branch: dev
 github:
@@ -8,8 +8,9 @@ github:
   pull_request: 57
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
-  project_status: In Progress
+  project_status: Done
   project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
+  merge_commit: bb76ebfff9648a35563733b6293c0eea3fc295e4
 scope:
   - define a tiny sanitized eval-result schema for OpenClaw task profiles
   - add offline eval-import for aggregate local metrics
@@ -50,6 +51,9 @@ evidence:
   - 'PR #57 opened for pr-034-openclaw-policy-eval-evidence'
   - 'PR #57 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyhuc0'
   - 'PR #57 initial implementation head was afae7e4cab2956800ceb363078accd36539ca81e'
+  - 'PR #57 merged with merge commit bb76ebfff9648a35563733b6293c0eea3fc295e4'
+  - Project item PVTI_lAHOAZY4Cs4BbK12zgyhuc0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 links:
   spec: specs/pr-034-openclaw-policy-eval-evidence/spec.md
   plan: specs/pr-034-openclaw-policy-eval-evidence/plan.md
