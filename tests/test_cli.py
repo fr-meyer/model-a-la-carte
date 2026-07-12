@@ -795,6 +795,95 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertFalse(data["writes"]["openclaw_config"])
         self.assertTrue(data["writes"]["policy_output"])
 
+    def test_eval_import_changes_openclaw_policy_recommendation_without_route_writes(self) -> None:
+        self.run_cli("init")
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_eval_results" / "openclaw-policy-eval-results.json"
+        before = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "5",
+                "--no-record",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(before["recommendations"][0]["model_id"], "gemini-3-5-flash")
+        self.assertFalse(before["local_evals"]["used_as_fit_score_input"])
+
+        dry_run = json.loads(
+            self.run_cli(
+                "eval-import",
+                "--file",
+                str(fixture),
+                "--dry-run",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(dry_run["schema_version"], "model-carte.openclaw-eval-results.v1")
+        self.assertEqual(dry_run["imported_scores"], 12)
+        self.assertFalse(dry_run["writes"]["eval_result_tables"])
+        self.assertFalse(dry_run["writes"]["openclaw_config"])
+        self.assertFalse(dry_run["writes"]["provider_routes"])
+
+        imported = json.loads(
+            self.run_cli(
+                "eval-import",
+                "--file",
+                str(fixture),
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(imported["imported_scores"], 12)
+        self.assertTrue(imported["writes"]["eval_result_tables"])
+        self.assertFalse(imported["writes"]["litellm_config"])
+        self.assertFalse(imported["writes"]["gateway_config"])
+        self.assertTrue(imported["no_provider_calls"])
+        self.assertIn("qwen3-7-max", imported["matched_models"])
+        self.assertIn("openclaw-repo-review-v1", imported["profile_ids"])
+
+        after = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "5",
+                "--no-record",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(after["recommendations"][0]["model_id"], "qwen3-7-max")
+        self.assertTrue(after["local_evals"]["used_as_fit_score_input"])
+        qwen = after["recommendations"][0]
+        self.assertTrue(qwen["rationale"]["score_components"]["local_eval_used_in_score"])
+        self.assertIn("sanitized-speculoos-review-fixture", qwen["local_eval_summary"])
+        self.assertTrue(qwen["rationale"]["score_components"]["quality_source"].startswith("local_eval:"))
+
+        policy = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--profile",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "4",
+                "--pretty",
+            ).stdout
+        )
+        self.assertFalse(policy["writes"]["registry_runs"])
+        self.assertFalse(policy["writes"]["openclaw_config"])
+        self.assertFalse(policy["writes"]["provider_routes"])
+        profile = policy["profiles"][0]
+        self.assertEqual(profile["selection"]["primary_model_id"], "qwen3-7-max")
+        self.assertTrue(profile["local_eval_evidence"]["used_as_fit_score_input"])
+        self.assertIn("qwen3-7-max", profile["local_eval_evidence"]["scores_present_model_ids"])
+        self.assertIn("local_eval_summary", profile["recommendations"][0])
+        self.assertIn("local_eval_metrics", profile["recommendations"][0])
+        encoded = json.dumps(policy)
+        self.assertIn("sanitized-speculoos-review-fixture", encoded)
+        self.assertNotIn("raw_output", encoded)
+
     def test_recommend_accepts_score_policy_overrides(self) -> None:
         self.run_cli("init")
         data = json.loads(

@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-034-openclaw-policy-eval-evidence
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: null
+  working_branch: feature/pr-034-openclaw-policy-eval-evidence
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: in_progress
+  pret_a_coder: active
   blocker_summary: []
 release_policy:
   file: docs/release-policy.md
@@ -26,7 +26,7 @@ validation:
   no_secret_tests:
     status: passed
     command: python3 -m unittest discover -s tests
-    result: 43 passed, 0 failed
+    result: 44 passed, 0 failed
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -35,7 +35,7 @@ validation:
     command: git diff --check
   speculoos_validate:
     status: passed
-    command: speculoos validate --repo . --task pr-033-openclaw-advisory-policy-export --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
+    command: speculoos validate --repo . --task pr-034-openclaw-policy-eval-evidence --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
     warnings:
       - current branch has no upstream
       - worktree is dirty
@@ -67,14 +67,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: merged
-    number: 55
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/55
+    status: open
+    number: 57
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/57
     base_branch: dev
-    head_branch: feature/pr-033-openclaw-advisory-policy-export
-    head_sha: d2242409fe4471e067f8c01eba98e05ee70fe513
-    merge_commit: 65e2db31472f16cb52ff9122fac5e0115b1c8179
-    project_status: Done
+    head_branch: feature/pr-034-openclaw-policy-eval-evidence
+    head_sha: null
+    merge_commit: null
+    project_status: In Progress
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

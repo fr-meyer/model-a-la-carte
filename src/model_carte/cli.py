@@ -82,6 +82,35 @@ CREATE TABLE IF NOT EXISTS benchmark_scores (
     FOREIGN KEY(model_id) REFERENCES models(id)
 );
 
+CREATE TABLE IF NOT EXISTS eval_result_sets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id TEXT NOT NULL,
+    eval_id TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    raw_path TEXT,
+    case_count INTEGER,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS eval_result_scores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    result_set_id INTEGER NOT NULL,
+    profile_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    metric TEXT NOT NULL,
+    score REAL NOT NULL,
+    unit TEXT,
+    case_count INTEGER,
+    pass_count INTEGER,
+    extracted_at TEXT NOT NULL,
+    notes TEXT,
+    FOREIGN KEY(result_set_id) REFERENCES eval_result_sets(id),
+    FOREIGN KEY(model_id) REFERENCES models(id)
+);
+
 CREATE TABLE IF NOT EXISTS pricing_sources (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_type TEXT NOT NULL,
@@ -2477,6 +2506,45 @@ def route_diagnostics(
 IMAGE_PRICING_SOURCE_TYPES = {"image-prices", "official-image-pricing", "aggregator-image-pricing"}
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"} | IMAGE_PRICING_SOURCE_TYPES
 BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark"}
+EVAL_RESULT_SCHEMA_VERSION = "model-carte.openclaw-eval-results.v1"
+LOCAL_EVAL_POSITIVE_QUALITY_METRICS = {
+    "allowed_good_action_rate",
+    "answer_grounding",
+    "blocked_bad_action_rate",
+    "calibration",
+    "citation_hit_rate",
+    "citation_precision",
+    "cleanup_quality",
+    "diff_validity",
+    "evidence_grounding",
+    "field_f1",
+    "finding_precision",
+    "label_accuracy",
+    "landmark_fidelity",
+    "layout_issue_recall",
+    "meaning_preservation",
+    "merge_safety",
+    "rationale_quality",
+    "recall_at_k",
+    "rubric_agreement",
+    "schema_validity",
+    "source_byte_match",
+    "taxonomy_fit",
+    "terminology_accuracy",
+    "tests_passed",
+    "text_readability",
+    "tone_fit",
+    "tool_error_recovery",
+    "tool_plan_validity",
+    "useful_hits_per_cost",
+}
+LOCAL_EVAL_NEGATIVE_QUALITY_METRICS = {
+    "false_positive_rate",
+    "hallucination_rate",
+    "hallucination_risk",
+    "omission_rate",
+    "retry_rate",
+}
 
 
 def clean_key(value: Any) -> str:
@@ -2965,6 +3033,147 @@ def normalize_benchmark_row(
     }
 
 
+def require_sanitized_eval_payload(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("eval result payload must be a JSON object")
+    if payload.get("schema_version") != EVAL_RESULT_SCHEMA_VERSION:
+        raise ValueError(f"eval result payload must use schema_version {EVAL_RESULT_SCHEMA_VERSION}")
+    for flag in ("advisory_only", "sanitized", "no_provider_calls"):
+        if payload.get(flag) is not True:
+            raise ValueError(f"eval result payload must set {flag}=true")
+
+    forbidden_keys = {
+        "api_key",
+        "completion",
+        "credential",
+        "cookie",
+        "input",
+        "message",
+        "messages",
+        "output",
+        "password",
+        "prompt",
+        "raw_completion",
+        "raw_input",
+        "raw_output",
+        "raw_prompt",
+        "secret",
+        "token",
+        "transcript",
+    }
+
+    def walk(value: Any, path: str = "") -> None:
+        if isinstance(value, dict):
+            for key, nested in value.items():
+                lowered = str(key).lower()
+                if lowered in forbidden_keys or lowered.endswith("_api_key"):
+                    where = f" at {path}.{key}" if path else f" at {key}"
+                    raise ValueError(f"eval result payload must not contain raw/private field{where}")
+                walk(nested, f"{path}.{key}" if path else str(key))
+        elif isinstance(value, list):
+            for index, nested in enumerate(value):
+                walk(nested, f"{path}[{index}]")
+
+    walk(payload)
+    return payload
+
+
+def eval_result_profiles(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    if isinstance(payload.get("profiles"), list):
+        return [profile for profile in payload["profiles"] if isinstance(profile, dict)]
+    if payload.get("profile_id") and isinstance(payload.get("results"), list):
+        return [payload]
+    return []
+
+
+def eval_result_rows_from_payload(payload: Any, *, default_captured_at: str) -> list[dict[str, Any]]:
+    data = require_sanitized_eval_payload(payload)
+    rows: list[dict[str, Any]] = []
+    for profile in eval_result_profiles(data):
+        profile_id = str(profile.get("profile_id") or "").strip()
+        eval_id = str(profile.get("eval_id") or data.get("eval_id") or "").strip()
+        if not profile_id or not eval_id:
+            continue
+        profile_case_count = parse_int(profile.get("case_count") or data.get("case_count"))
+        profile_notes = profile.get("notes") or data.get("notes")
+        captured_at = str(profile.get("captured_at") or data.get("captured_at") or default_captured_at)
+        results = profile.get("results") if isinstance(profile.get("results"), list) else []
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            metrics = result.get("metrics") if isinstance(result.get("metrics"), dict) else {}
+            numeric_metrics = {
+                str(metric): parsed
+                for metric, value in metrics.items()
+                if (parsed := parse_float(value)) is not None
+            }
+            if not numeric_metrics:
+                continue
+            rows.append(
+                {
+                    "profile_id": profile_id,
+                    "eval_id": eval_id,
+                    "source_model_id": str(result.get("model_id") or result.get("model") or result.get("source_model_id") or "").strip(),
+                    "model": result.get("model"),
+                    "model_id": result.get("model_id"),
+                    "source_model_id_raw": result.get("source_model_id"),
+                    "metrics": numeric_metrics,
+                    "unit": str(result.get("unit") or "unit_or_percent"),
+                    "case_count": parse_int(result.get("case_count")) or profile_case_count,
+                    "pass_count": parse_int(result.get("pass_count")),
+                    "captured_at": captured_at,
+                    "notes": result.get("notes") or profile_notes,
+                }
+            )
+    return rows
+
+
+def parse_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def eval_model_candidates(row: dict[str, Any]) -> list[str]:
+    raw_values: list[str] = []
+    for name in ["model_id", "model", "source_model_id", "source_model_id_raw"]:
+        value = row.get(name)
+        if value:
+            raw_values.append(str(value))
+    candidates: set[str] = set()
+    for raw in raw_values:
+        for variant in key_variants(raw):
+            candidates.add(variant)
+            stripped = strip_date_suffix(variant)
+            candidates.add(stripped)
+            if "/" in stripped:
+                candidates.add(stripped.split("/", 1)[1])
+    return sorted(candidate for candidate in candidates if candidate)
+
+
+def normalize_eval_result_row(row: dict[str, Any], *, alias_map: dict[str, str]) -> dict[str, Any]:
+    model_id = None
+    for candidate in eval_model_candidates(row):
+        if candidate in alias_map:
+            model_id = alias_map[candidate]
+            break
+    return {
+        "profile_id": row["profile_id"],
+        "eval_id": row["eval_id"],
+        "model_id": model_id,
+        "source_model_id": row["source_model_id"],
+        "metrics": row["metrics"],
+        "unit": row.get("unit"),
+        "case_count": row.get("case_count"),
+        "pass_count": row.get("pass_count"),
+        "extracted_at": row.get("captured_at"),
+        "notes": row.get("notes"),
+    }
+
+
 def normalize_pricing_row(
     source_type: str,
     row: dict[str, Any],
@@ -3155,6 +3364,49 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
     ]
 
 
+def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str) -> list[dict[str, Any]]:
+    rows = list(
+        conn.execute(
+            """
+            SELECT
+                eval_result_scores.*,
+                eval_result_sets.eval_id,
+                eval_result_sets.source_type,
+                eval_result_sets.source_url,
+                eval_result_sets.captured_at
+            FROM eval_result_scores
+            JOIN eval_result_sets ON eval_result_sets.id = eval_result_scores.result_set_id
+            WHERE eval_result_scores.model_id = ?
+              AND eval_result_scores.profile_id = ?
+            ORDER BY eval_result_scores.extracted_at DESC, eval_result_scores.id DESC
+            """,
+            (model_id, profile_id),
+        )
+    )
+    latest: dict[str, sqlite3.Row] = {}
+    for row in rows:
+        key = str(row["metric"])
+        if key not in latest:
+            latest[key] = row
+    return [
+        {
+            "profile_id": row["profile_id"],
+            "eval_id": row["eval_id"],
+            "source_type": row["source_type"],
+            "source_url": row["source_url"],
+            "metric": row["metric"],
+            "score": row["score"],
+            "unit": row["unit"],
+            "case_count": row["case_count"],
+            "pass_count": row["pass_count"],
+            "extracted_at": row["extracted_at"],
+            "captured_at": row["captured_at"],
+            "notes": row["notes"],
+        }
+        for row in latest.values()
+    ]
+
+
 def benchmark_summary(scores: list[dict[str, Any]]) -> str:
     if not scores:
         return "benchmark missing"
@@ -3181,6 +3433,44 @@ def benchmark_summary(scores: list[dict[str, Any]]) -> str:
             if row.get("score") is not None:
                 parts.append(f"{row['metric']} {float(row['score']):.3g}")
     return ", ".join(parts) if parts else "present"
+
+
+def eval_summary(scores: list[dict[str, Any]]) -> str:
+    if not scores:
+        return "local eval missing"
+    priority = [
+        "finding_precision",
+        "false_positive_rate",
+        "merge_safety",
+        "field_f1",
+        "schema_validity",
+        "source_byte_match",
+        "label_accuracy",
+        "evidence_grounding",
+        "taxonomy_fit",
+        "blocked_bad_action_rate",
+        "allowed_good_action_rate",
+        "rationale_quality",
+        "meaning_preservation",
+        "terminology_accuracy",
+        "tone_fit",
+        "layout_issue_recall",
+        "text_readability",
+        "useful_hits_per_cost",
+        "retry_rate",
+    ]
+    by_metric = {row["metric"]: row for row in scores}
+    parts = []
+    for metric in priority:
+        row = by_metric.get(metric)
+        if row and row.get("score") is not None:
+            parts.append(f"{metric} {float(row['score']):.3g}")
+    if not parts:
+        for row in scores[:3]:
+            if row.get("score") is not None:
+                parts.append(f"{row['metric']} {float(row['score']):.3g}")
+    eval_id = str(scores[0].get("eval_id") or "local eval")
+    return f"{eval_id}: {', '.join(parts) if parts else 'present'}"
 
 
 def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
@@ -3327,6 +3617,36 @@ def latest_metric(scores: list[dict[str, Any]], names: list[str]) -> dict[str, A
         if row and row.get("score") is not None:
             return row
     return None
+
+
+def local_eval_quality_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    quality_scores: list[float] = []
+    metrics: list[str] = []
+    raw_values: list[float] = []
+    eval_ids: set[str] = set()
+    for row in scores:
+        metric = str(row.get("metric") or "")
+        if not metric or row.get("score") is None:
+            continue
+        raw_score = float(row["score"])
+        if metric in LOCAL_EVAL_POSITIVE_QUALITY_METRICS:
+            quality_scores.append(score_from_unit_or_percent(raw_score))
+        elif metric in LOCAL_EVAL_NEGATIVE_QUALITY_METRICS:
+            quality_scores.append(100.0 - score_from_unit_or_percent(raw_score))
+        else:
+            continue
+        metrics.append(metric)
+        raw_values.append(raw_score)
+        if row.get("eval_id"):
+            eval_ids.add(str(row["eval_id"]))
+    if not quality_scores:
+        return None
+    return {
+        "score": sum(quality_scores) / len(quality_scores),
+        "source": "local_eval:" + ",".join(sorted(eval_ids)) if eval_ids else "local_eval",
+        "metric": ",".join(metrics),
+        "value": sum(raw_values) / len(raw_values),
+    }
 
 
 def evidence_quality_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -3487,13 +3807,14 @@ def evidence_adjusted_component_scores(
     spec: dict[str, Any],
     pricing: dict[str, Any] | None,
     benchmark_scores: list[dict[str, Any]],
+    local_eval_scores: list[dict[str, Any]],
 ) -> dict[str, Any]:
     components = {
         "quality": {"score": float(row["quality_prior"]), "source": "seed_prior", "metric": None, "value": float(row["quality_prior"])},
         "cost": {"score": float(row["cost_prior"]), "source": "seed_prior", "metric": None, "value": float(row["cost_prior"])},
         "speed": {"score": float(row["speed_prior"]), "source": "seed_prior", "metric": None, "value": float(row["speed_prior"])},
     }
-    quality = evidence_quality_signal(benchmark_scores)
+    quality = local_eval_quality_signal(local_eval_scores) or evidence_quality_signal(benchmark_scores)
     if quality:
         components["quality"] = quality
     cost = evidence_cost_signal(spec, pricing, benchmark_scores)
@@ -3567,6 +3888,7 @@ def score_model(
     spec: dict[str, Any],
     pricing: dict[str, Any] | None = None,
     benchmark_scores: list[dict[str, Any]] | None = None,
+    local_eval_scores: list[dict[str, Any]] | None = None,
 ) -> tuple[float, dict[str, Any]]:
     weights = spec.get("weights") or {}
     normalized_weights = fit_weights(weights)
@@ -3598,7 +3920,8 @@ def score_model(
         availability_score = 10.0
 
     benchmark_scores = benchmark_scores or []
-    evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores)
+    local_eval_scores = local_eval_scores or []
+    evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores, local_eval_scores)
     quality_score = float(evidence_scores["quality"]["score"])
     cost_score = float(evidence_scores["cost"]["score"])
     speed_score = float(evidence_scores["speed"]["score"])
@@ -3645,6 +3968,9 @@ def score_model(
             "pricing_used_in_score": str(evidence_scores["cost"]["source"]).startswith("pricing:"),
             "benchmarks_used_in_score": any(
                 str(evidence_scores[name]["source"]).startswith("benchmark:") for name in ("quality", "cost", "speed")
+            ),
+            "local_eval_used_in_score": any(
+                str(evidence_scores[name]["source"]).startswith("local_eval") for name in ("quality", "cost", "speed")
             ),
             "evidence_used_as_fit_score_input": bool(evidence_scores["used_as_fit_score_input"]),
         },
@@ -4795,6 +5121,129 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_eval_import(args: argparse.Namespace) -> int:
+    source_path = Path(args.file)
+    payload = load_json_value(source_path)
+    captured_at = args.captured_at or (payload.get("captured_at") if isinstance(payload, dict) else None) or now()
+    source_url = args.source_url or (payload.get("source", {}).get("url") if isinstance(payload, dict) and isinstance(payload.get("source"), dict) else None)
+    if not source_url:
+        raise ValueError("eval-import requires --source-url or source.url in the payload")
+    rows = eval_result_rows_from_payload(payload, default_captured_at=captured_at)
+    with connect(Path(args.db)) as conn:
+        alias_map = build_model_alias_map(conn)
+        known_profiles = {row["id"] for row in conn.execute("SELECT id FROM tasks")} | set(DEFAULT_TASK_SPECS)
+        normalized = [normalize_eval_result_row(row, alias_map=alias_map) for row in rows]
+
+        imported: list[dict[str, Any]] = []
+        unmatched: list[str] = []
+        unknown_profiles: list[str] = []
+        skipped_without_metrics: list[str] = []
+        result_sets: dict[tuple[str, str], int] = {}
+
+        for item in normalized:
+            profile_id = str(item["profile_id"])
+            eval_id = str(item["eval_id"])
+            source_model_id = str(item.get("source_model_id") or "<missing-model-id>")
+            if profile_id not in known_profiles:
+                unknown_profiles.append(profile_id)
+                continue
+            if not item.get("model_id"):
+                unmatched.append(source_model_id)
+                continue
+            metrics = item.get("metrics") or {}
+            if not metrics:
+                skipped_without_metrics.append(source_model_id)
+                continue
+            result_set_key = (profile_id, eval_id)
+            result_set_id = result_sets.get(result_set_key)
+            if result_set_id is None and not args.dry_run:
+                cur = conn.execute(
+                    """
+                    INSERT INTO eval_result_sets (
+                        profile_id, eval_id, source_type, source_url, captured_at,
+                        raw_path, case_count, notes, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        profile_id,
+                        eval_id,
+                        args.source_type,
+                        source_url,
+                        captured_at,
+                        str(source_path),
+                        item.get("case_count"),
+                        args.notes or item.get("notes"),
+                        now(),
+                    ),
+                )
+                result_set_id = int(cur.lastrowid)
+                result_sets[result_set_key] = result_set_id
+            for metric, score in sorted(metrics.items()):
+                if not args.dry_run:
+                    conn.execute(
+                        """
+                        INSERT INTO eval_result_scores (
+                            result_set_id, profile_id, model_id, metric, score, unit,
+                            case_count, pass_count, extracted_at, notes
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            result_set_id,
+                            profile_id,
+                            item["model_id"],
+                            metric,
+                            score,
+                            item.get("unit"),
+                            item.get("case_count"),
+                            item.get("pass_count"),
+                            item.get("extracted_at") or captured_at,
+                            item.get("notes"),
+                        ),
+                    )
+                imported.append(
+                    {
+                        "profile_id": profile_id,
+                        "eval_id": eval_id,
+                        "model_id": item["model_id"],
+                        "source_model_id": source_model_id,
+                        "metric": metric,
+                        "score": score,
+                    }
+                )
+        if not args.dry_run:
+            conn.commit()
+
+    result = {
+        "schema_version": EVAL_RESULT_SCHEMA_VERSION,
+        "source_type": args.source_type,
+        "source_url": source_url,
+        "captured_at": captured_at,
+        "dry_run": bool(args.dry_run),
+        "advisory_only": True,
+        "secret_safe": True,
+        "no_provider_calls": True,
+        "writes": {
+            "eval_result_tables": not args.dry_run,
+            "openclaw_config": False,
+            "litellm_config": False,
+            "gateway_config": False,
+            "provider_routes": False,
+        },
+        "rows_seen": len(rows),
+        "imported_scores": len(imported),
+        "matched_models": sorted({row["model_id"] for row in imported}),
+        "profile_ids": sorted({row["profile_id"] for row in imported}),
+        "unmatched": sorted(set(unmatched)),
+        "unknown_profiles": sorted(set(unknown_profiles)),
+        "skipped_without_metrics": sorted(set(skipped_without_metrics)),
+        "scores": imported,
+    }
+    print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True))
+    return 0
+
+
 def build_recommendation_result(
     conn: sqlite3.Connection,
     task_spec: dict[str, Any],
@@ -4807,11 +5256,20 @@ def build_recommendation_result(
     for row in fetch_models(conn):
         pricing = latest_pricing_snapshot(conn, row["id"])
         benchmark_scores = latest_benchmark_scores(conn, row["id"])
-        score, rationale = score_model(row, task_spec, pricing=pricing, benchmark_scores=benchmark_scores)
+        local_eval_scores = latest_eval_scores(conn, row["id"], task_spec["id"])
+        score, rationale = score_model(
+            row,
+            task_spec,
+            pricing=pricing,
+            benchmark_scores=benchmark_scores,
+            local_eval_scores=local_eval_scores,
+        )
         rationale["pricing_snapshot"] = pricing
         rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
         rationale["benchmark_scores"] = benchmark_scores
         rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
+        rationale["local_eval_scores"] = local_eval_scores
+        rationale["local_eval_summary"] = eval_summary(local_eval_scores)
         if rationale.get("eligible"):
             scored.append((score, row, rationale))
         else:
@@ -4857,6 +5315,8 @@ def build_recommendation_result(
             "pricing_warnings": rationale.get("pricing_warnings", []),
             "benchmark_scores": rationale.get("benchmark_scores", []),
             "benchmark_summary": rationale.get("benchmark_summary", "missing"),
+            "local_eval_scores": rationale.get("local_eval_scores", []),
+            "local_eval_summary": rationale.get("local_eval_summary", "local eval missing"),
             "rationale": {
                 "quality_prior": rationale["quality_prior"],
                 "cost_prior": rationale["cost_prior"],
@@ -4903,7 +5363,12 @@ def build_recommendation_result(
             "scores_missing": [row["model_id"] for row in recommendations if not row.get("benchmark_scores")],
             "used_as_fit_score_input": any(row["rationale"]["score_components"].get("benchmarks_used_in_score") for row in recommendations),
         },
-        "caveat": "This is a benchmark-prior picker. Final production choice still needs local task eval results.",
+        "local_evals": {
+            "scores_present": [row["model_id"] for row in recommendations if row.get("local_eval_scores")],
+            "scores_missing": [row["model_id"] for row in recommendations if not row.get("local_eval_scores")],
+            "used_as_fit_score_input": any(row["rationale"]["score_components"].get("local_eval_used_in_score") for row in recommendations),
+        },
+        "caveat": "This is an advisory picker. Runtime defaults still require review and explicit approval even when local eval evidence is present.",
     }
     return result, scored
 
@@ -4984,6 +5449,19 @@ def compact_policy_recommendation(row: dict[str, Any]) -> dict[str, Any]:
             }
             for score in row.get("benchmark_scores", [])
         ],
+        "local_eval_summary": row.get("local_eval_summary", "local eval missing"),
+        "local_eval_metrics": [
+            {
+                "profile_id": score.get("profile_id"),
+                "eval_id": score.get("eval_id"),
+                "metric": score.get("metric"),
+                "score": score.get("score"),
+                "case_count": score.get("case_count"),
+                "pass_count": score.get("pass_count"),
+                "extracted_at": score.get("extracted_at"),
+            }
+            for score in row.get("local_eval_scores", [])
+        ],
         "notes": rationale.get("notes", ""),
     }
 
@@ -5031,9 +5509,20 @@ def openclaw_policy_profile(result: dict[str, Any]) -> dict[str, Any]:
         "route_groups": route_groups,
         "recommendations": [compact_policy_recommendation(row) for row in recommendations],
         "hard_gate_exclusions": hard_gate_exclusion_summary(hard_gate_exclusions),
+        "local_eval_evidence": {
+            "scores_present_model_ids": result["local_evals"]["scores_present"],
+            "scores_missing_model_ids": result["local_evals"]["scores_missing"],
+            "used_as_fit_score_input": result["local_evals"]["used_as_fit_score_input"],
+            "summaries": {
+                row["model_id"]: row.get("local_eval_summary", "local eval missing")
+                for row in recommendations
+                if row.get("local_eval_scores")
+            },
+        },
         "evidence_gaps": {
             "missing_pricing_snapshot_model_ids": result["pricing"]["snapshots_missing"],
             "missing_benchmark_score_model_ids": result["benchmarks"]["scores_missing"],
+            "missing_local_eval_result_model_ids": result["local_evals"]["scores_missing"],
             "hard_gate_excluded_model_ids": result["eligibility"]["ineligible_model_ids"],
         },
         "score_policy": result["score_policy"],
@@ -5084,6 +5573,7 @@ def command_openclaw_policy(args: argparse.Namespace) -> int:
                 "primary_model_id": profile["selection"]["primary_model_id"],
                 "first_test_order": profile["selection"]["first_test_order"],
                 "runnable_now": profile["selection"]["runnable_now"],
+                "local_eval_scores_present": profile["local_eval_evidence"]["scores_present_model_ids"],
                 "requires_local_eval_before_runtime_default": True,
             }
             for profile in profiles
@@ -5217,6 +5707,8 @@ def command_report(args: argparse.Namespace) -> int:
     missing_pricing: list[str] = []
     benchmark_lines: list[str] = []
     missing_benchmarks: list[str] = []
+    local_eval_lines: list[str] = []
+    missing_local_evals: list[str] = []
     try_first_lines: list[str] = []
     budget_lines: list[str] = []
     premium_lines: list[str] = []
@@ -5228,6 +5720,7 @@ def command_report(args: argparse.Namespace) -> int:
         readiness = route_info.get("readiness")
         capabilities = set(rationale.get("capabilities") or [])
         benchmark_scores = rationale.get("benchmark_scores") or []
+        local_eval_scores = rationale.get("local_eval_scores") or []
         pricing = rationale.get("pricing_snapshot")
         brief_line = "- #{rank} `{model}` ({role}, {readiness}): {benchmark}; {pricing}.".format(
             rank=row["rank"],
@@ -5283,6 +5776,10 @@ def command_report(args: argparse.Namespace) -> int:
             benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
         else:
             missing_benchmarks.append(row["canonical_name"])
+        if local_eval_scores:
+            local_eval_lines.append(f"- `{row['canonical_name']}`: {eval_summary(local_eval_scores)}")
+        else:
+            missing_local_evals.append(row["canonical_name"])
         missing_required = rationale.get("required_missing") or []
         if int(row["rank"]) <= 5 and not missing_required:
             try_first_lines.append(brief_line)
@@ -5297,6 +5794,8 @@ def command_report(args: argparse.Namespace) -> int:
             gaps.append("pricing")
         if not benchmark_scores:
             gaps.append("benchmarks")
+        if not local_eval_scores:
+            gaps.append("local eval")
         if missing_required:
             gaps.append("required profile capability: " + ", ".join(missing_required))
         if gaps:
@@ -5377,6 +5876,12 @@ def command_report(args: argparse.Namespace) -> int:
     if missing_benchmarks:
         lines.append("")
         lines.append("- Missing normalized benchmark scores: " + ", ".join(missing_benchmarks))
+    lines.extend(["", "## Local Eval Evidence", ""])
+    if local_eval_lines:
+        lines.extend(local_eval_lines)
+    if missing_local_evals:
+        lines.append("")
+        lines.append("- Missing local eval metrics: " + ", ".join(missing_local_evals))
     lines.extend(
         [
             "",
@@ -5602,6 +6107,16 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_p.add_argument("--dry-run", action="store_true")
     benchmark_p.add_argument("--pretty", action="store_true")
     benchmark_p.set_defaults(func=command_benchmark_import)
+
+    eval_import_p = sub.add_parser("eval-import", help="import sanitized local eval result metrics without provider calls")
+    eval_import_p.add_argument("--file", required=True, help="sanitized eval-result JSON file")
+    eval_import_p.add_argument("--source-url", help="source URL or repo-relative fixture/report path for attribution")
+    eval_import_p.add_argument("--source-type", default="sanitized-openclaw-eval")
+    eval_import_p.add_argument("--captured-at", help="ISO timestamp; defaults to payload captured_at or now")
+    eval_import_p.add_argument("--notes", default="")
+    eval_import_p.add_argument("--dry-run", action="store_true")
+    eval_import_p.add_argument("--pretty", action="store_true")
+    eval_import_p.set_defaults(func=command_eval_import)
 
     openclaw_policy_p = sub.add_parser("openclaw-policy", help="export an OpenClaw advisory routing policy bundle without live route writes")
     openclaw_policy_p.add_argument("--profile", action="append", help="OpenClaw task profile id to export; repeatable; defaults to all OpenClaw profiles")

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fr-meyer/model-a-la-carte/schemas/openclaw-eval-results.schema.json",
+  "title": "Model a la Carte OpenClaw Eval Results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "advisory_only",
+    "sanitized",
+    "no_provider_calls",
+    "profiles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "model-carte.openclaw-eval-results.v1"
+    },
+    "advisory_only": {
+      "const": true
+    },
+    "sanitized": {
+      "const": true
+    },
+    "no_provider_calls": {
+      "const": true
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile_id",
+          "eval_id",
+          "results"
+        ],
+        "properties": {
+          "profile_id": {
+            "type": "string"
+          },
+          "eval_id": {
+            "type": "string"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "case_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model_id",
+                "metrics"
+              ],
+              "properties": {
+                "model_id": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "source_model_id": {
+                  "type": "string"
+                },
+                "metrics": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "case_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pass_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "notes": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

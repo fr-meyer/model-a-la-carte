@@ -125,6 +125,17 @@ scripts/model-carte eval-run \
 
 The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. For image cleanup/inpainting, keep real image inputs, masks, expected edits, and score sheets in ignored local artifacts; committed task metadata should use generic local-evaluation wording. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
 
+Import sanitized aggregate eval-result metrics into the local advisory registry:
+
+```bash
+scripts/model-carte eval-import \
+  --file tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json \
+  --source-url tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json \
+  --pretty
+```
+
+The eval-result schema is intentionally small: profile id, eval id, matched model id, aggregate numeric metrics, case counts, and notes. The committed contract lives at `docs/schemas/openclaw-eval-results.schema.json`. Import files must declare `schema_version: model-carte.openclaw-eval-results.v1`, `sanitized: true`, `no_provider_calls: true`, and `advisory_only: true`. Raw prompts, messages, outputs, provider payloads, credentials, and private corpora are rejected and must stay outside Git. Imported local eval metrics are used as the highest-priority fit-score evidence for the matching task profile; they do not change OpenClaw, LiteLLM, Gateway, provider routes, schedulers, or credentials.
+
 Use score controls when you want a different advisory ranking emphasis without editing the task spec file:
 
 ```bash
@@ -155,7 +166,7 @@ scripts/model-carte openclaw-policy \
 
 The policy export is machine-readable JSON for OpenClaw-side planning. It
 includes top candidates, route-readiness groups, hard-gate exclusions, evidence
-gaps, and first-test order. It is still advisory-only: it does not write
+gaps, local eval summaries when imported, and first-test order. It is still advisory-only: it does not write
 OpenClaw, LiteLLM, Gateway, provider routes, registry runs, schedulers, or
 credentials, and it performs no provider calls.
 
@@ -191,6 +202,7 @@ The seeded image cleanup/inpainting shortlist covers API-hosted routes only: Ope
 - Prune old ignored source snapshots only when explicitly applying retention.
 - Generate and validate a synthetic offline eval-plan template without provider calls.
 - Execute local eval commands against sanitized JSONL cases without provider calls from the runner.
+- Import sanitized aggregate local eval results for task profiles and use them as advisory fit-score evidence.
 - Override advisory score profile, weights, and price constraints per recommendation run.
 - Hard-gate required task capabilities before ranking so missing required capabilities make a model ineligible rather than merely lower-scored.
 
