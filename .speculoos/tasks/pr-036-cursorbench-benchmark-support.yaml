@@ -1,6 +1,6 @@
 id: pr-036-cursorbench-benchmark-support
 title: CursorBench benchmark support
-status: implementation
+status: review
 branch: feat/cursorbench-evidence
 base_branch: dev
 github:
@@ -14,7 +14,7 @@ scope:
 non_goals:
   - gated scraping or source-fetch adapters
   - cross-version scoring or live routing changes
-  - publication, deployment or release changes
+  - deployment, release or production routing changes
 acceptance:
   - distinct versions survive latest-evidence selection independently
   - malformed provenance and scores fail before score writes
@@ -29,11 +29,18 @@ validation:
   implementation_unchanged: Source, tests and README match the independently tested tree; this follow-up updates validation metadata only.
   network: disabled for local validation
 delivery_policy:
-  mode: stop_after_review
-  reason: Publish and verify the exact PR head and required review gates; parent routes the next stage.
+  mode: inherit_branch_policy
+  reason: Parent routed contract preparation before named review; retain the guarded user_api merge lane with automatic merge and branch deletion disabled.
 documentation_impact:
   status: none
-  rationale: This compatibility repair preserves the documented timestamp interface and UTC microsecond semantics; README already documents the unchanged behavior.
+  rationale: This metadata-only follow-up declares PR identity, manual delivery and post-merge expectations; source, tests and the documented interface remain unchanged.
+post_merge_expected:
+  pull_request: 61
+  base_branch: dev
+  head_branch: feat/cursorbench-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
 links:
   pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/61
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
