@@ -6,6 +6,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import math
 import os
 import re
 import shlex
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -1126,6 +1128,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
         benchmark_selectors=[
             {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
             {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/repo workflow prior"},
+            {"id": "cursorbench", "benchmark": "CursorBench", "metrics": ["success_rate"], "use": "vendor-controlled advisory evidence; compare only within the same version", "version_required": True, "source_date_required": True, "advisory_only": True},
             {"id": "local-speculoos-review", "benchmark": "local eval", "metrics": ["finding_precision", "false_positive_rate", "merge_safety"], "use": "highest-weight OpenClaw review evidence"},
         ],
     ),
@@ -1241,6 +1244,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
         benchmark_selectors=[
             {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
             {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/tool coding prior"},
+            {"id": "cursorbench", "benchmark": "CursorBench", "metrics": ["success_rate"], "use": "vendor-controlled advisory evidence; compare only within the same version", "version_required": True, "source_date_required": True, "advisory_only": True},
             {"id": "aa-coding", "benchmark": "Artificial Analysis coding index", "metrics": ["artificial_analysis_coding_index"], "use": "broad coding prior"},
             {"id": "local-repo-smoke", "benchmark": "local eval", "metrics": ["tests_passed", "diff_validity"], "use": "highest-weight evidence before trusting a coding route"},
         ],
@@ -2548,7 +2552,7 @@ def route_diagnostics(
 
 IMAGE_PRICING_SOURCE_TYPES = {"image-prices", "official-image-pricing", "aggregator-image-pricing"}
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"} | IMAGE_PRICING_SOURCE_TYPES
-BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark"}
+BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark", "cursorbench"}
 EVAL_RESULT_SCHEMA_VERSION = "model-carte.openclaw-eval-results.v1"
 LOCAL_EVAL_POSITIVE_QUALITY_METRICS = {
     "allowed_good_action_rate",
@@ -2876,7 +2880,60 @@ def strip_date_suffix(value: str) -> str:
     return re.sub(r"-(?:19|20)\d{6}$", "", value)
 
 
+def validate_cursorbench_source_url(value: str) -> None:
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        host = parsed.hostname
+        parsed.port  # Validate port syntax and range as well as the host.
+    except ValueError as exc:
+        raise ValueError("CursorBench requires an absolute HTTP(S) source URL with a host") from exc
+    if (parsed.scheme not in {"http", "https"} or not host or parsed.username is not None
+            or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value)
+            or "\\" in value or re.search(r"%(?![0-9a-fA-F]{2})", value)):
+        raise ValueError("CursorBench requires an absolute HTTP(S) source URL with a host and no credentials")
+
+
+def cursorbench_capture_timestamp(value: str) -> str:
+    pattern = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+    if not re.fullmatch(pattern, value):
+        raise ValueError("CursorBench captured_at requires an ISO timestamp with an explicit timezone")
+    try:
+        captured = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return captured.astimezone(dt.timezone.utc).isoformat(timespec="microseconds")
+    except (ValueError, OverflowError) as exc:
+        raise ValueError("CursorBench captured_at must be a valid timestamp representable in UTC") from exc
+
+
+def cursorbench_rows_from_payload(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        raise ValueError("CursorBench snapshot must be a JSON object")
+    version = payload.get("benchmark_version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+        raise ValueError("CursorBench requires benchmark_version as a dotted numeric string, such as '3.1'")
+    source_date = payload.get("source_date")
+    if not isinstance(source_date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", source_date):
+        raise ValueError("CursorBench requires source_date in YYYY-MM-DD format")
+    dt.date.fromisoformat(source_date)
+    rows = payload.get("data")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("CursorBench snapshot requires a nonempty data list")
+    normalized = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("model_id"), str) or not row["model_id"].strip():
+            raise ValueError("CursorBench rows require a model_id string")
+        for field, expected in (("benchmark_version", version), ("source_date", source_date)):
+            if field in row and row[field] != expected:
+                raise ValueError(f"CursorBench row {field} must match the snapshot")
+        score = row.get("success_rate")
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 1 or not math.isfinite(score):
+            raise ValueError("CursorBench success_rate must be a finite number between 0 and 1")
+        normalized.append({"model_id": row["model_id"], "success_rate": float(score), "benchmark_version": version, "source_date": source_date})
+    return normalized
+
+
 def benchmark_rows_from_payload(source_type: str, payload: Any) -> list[dict[str, Any]]:
+    if source_type == "cursorbench":
+        return cursorbench_rows_from_payload(payload)
     if source_type == "openrouter-benchmarks" and isinstance(payload, dict):
         rows = payload.get("data")
         if isinstance(rows, list):
@@ -2973,6 +3030,8 @@ def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[st
 
 def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, float]:
     metrics: dict[str, float] = {}
+    if source_type == "cursorbench":
+        return {"success_rate": float(row["success_rate"])}
     if source_type == "openrouter-benchmarks":
         metric_names = ["intelligence_index", "coding_index", "agentic_index"]
         for name in metric_names:
@@ -3057,6 +3116,8 @@ def normalize_benchmark_row(
         "image-editing-benchmark": "image-editing:external",
     }
     benchmark_name = benchmark_names.get(source_type, source_type)
+    if source_type == "cursorbench":
+        benchmark_name = f"cursorbench:{row['benchmark_version']}"
     creator = row.get("model_creator")
     creator_name = creator.get("name") if isinstance(creator, dict) else None
     notes = {
@@ -3065,6 +3126,8 @@ def normalize_benchmark_row(
         "source_creator": creator_name,
         "source_url": source_url,
     }
+    if source_type == "cursorbench":
+        notes.update(benchmark_family="CursorBench", benchmark_version=row["benchmark_version"], source_date=row["source_date"], advisory_only=True, vendor_controlled=True)
     return {
         "model_id": model_id,
         "source_model_id": source_model_id,
@@ -3393,7 +3456,7 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
         key = (row["benchmark"], row["metric"])
         if key not in latest:
             latest[key] = row
-    return [
+    scores = [
         {
             "benchmark": row["benchmark"],
             "metric": row["metric"],
@@ -3405,6 +3468,12 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
         }
         for row in latest.values()
     ]
+
+    for score in scores:
+        if score["benchmark"].startswith("cursorbench:"):
+            metadata = json.loads(score["notes"])
+            score.update({key: metadata[key] for key in ("benchmark_family", "benchmark_version", "source_date", "advisory_only", "vendor_controlled")})
+    return scores
 
 
 def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str) -> list[dict[str, Any]]:
@@ -3453,6 +3522,8 @@ def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str)
 def benchmark_summary(scores: list[dict[str, Any]]) -> str:
     if not scores:
         return "benchmark missing"
+    cursorbench = [row for row in scores if str(row.get("benchmark", "")).startswith("cursorbench:")]
+    scores = [row for row in scores if row not in cursorbench]
     priority = [
         "image_editing_elo",
         "price_per_image",
@@ -3475,6 +3546,11 @@ def benchmark_summary(scores: list[dict[str, Any]]) -> str:
         for row in scores[:3]:
             if row.get("score") is not None:
                 parts.append(f"{row['metric']} {float(row['score']):.3g}")
+    for row in cursorbench:
+        parts.append(
+            f"CursorBench {row['benchmark_version']} {row['metric']} {float(row['score']):.3g} "
+            f"(source {row['source_date']}; vendor-controlled advisory; same-version comparisons only)"
+        )
     return ", ".join(parts) if parts else "present"
 
 
@@ -5089,9 +5165,13 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
     if source_type not in BENCHMARK_SOURCE_TYPES:
         raise ValueError(f"unsupported benchmark source type: {source_type}")
+    if source_type == "cursorbench":
+        validate_cursorbench_source_url(args.source_url)
     source_path = Path(args.file)
     payload = load_json_value(source_path)
     captured_at = args.captured_at or now()
+    if source_type == "cursorbench":
+        captured_at = cursorbench_capture_timestamp(args.captured_at if args.captured_at is not None else captured_at)
     with connect(Path(args.db)) as conn:
         alias_map = build_model_alias_map(conn)
         rows = benchmark_rows_from_payload(source_type, payload)
@@ -5105,6 +5185,17 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
             )
             for row in rows
         ]
+        if source_type == "cursorbench":
+            seen: dict[tuple[str, str, str], float] = {}
+            for item in normalized:
+                if not item["model_id"]:
+                    continue
+                for metric, score in item["metrics"].items():
+                    key = (item["model_id"], item["benchmark"], metric)
+                    if key in seen:
+                        kind = "conflicting" if seen[key] != score else "duplicate"
+                        raise ValueError(f"CursorBench snapshot has {kind} scores for {key[0]} ({key[1]}, {metric})")
+                    seen[key] = score
 
         imported: list[dict[str, Any]] = []
         unmatched: list[str] = []
@@ -5143,6 +5234,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
                         "benchmark": item["benchmark"],
                         "metric": metric,
                         "score": score,
+                        **({key: json.loads(item["notes"])[key] for key in ("benchmark_family", "benchmark_version", "source_date", "advisory_only", "vendor_controlled")} if source_type == "cursorbench" else {}),
                     }
                 )
         if not args.dry_run:
@@ -6086,6 +6178,9 @@ def command_report(args: argparse.Namespace) -> int:
             promo_warnings.append(str(warning))
         if benchmark_scores:
             benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
+            for score in benchmark_scores:
+                if score["benchmark"].startswith("cursorbench:"):
+                    benchmark_lines.append(f"  - CursorBench {score['benchmark_version']} source: {score['url']} (source date {score['source_date']}; captured {score['extracted_at']})")
         else:
             missing_benchmarks.append(row["canonical_name"])
         if local_eval_scores:

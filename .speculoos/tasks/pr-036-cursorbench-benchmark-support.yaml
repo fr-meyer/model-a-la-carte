@@ -1,0 +1,41 @@
+id: pr-036-cursorbench-benchmark-support
+title: CursorBench benchmark support
+status: implementation
+branch: feat/cursorbench-evidence
+base_branch: dev
+github:
+  issue: 60
+  pull_request: null
+scope:
+  - offline curated CursorBench snapshot import with mandatory version and source date
+  - version-separated stored evidence and visible JSON/Markdown provenance
+  - advisory coding and repo-review selectors
+  - fixture-based validation with no provider calls
+non_goals:
+  - gated scraping or source-fetch adapters
+  - cross-version scoring or live routing changes
+  - publication, deployment or release changes
+acceptance:
+  - distinct versions survive latest-evidence selection independently
+  - malformed provenance and scores fail before score writes
+  - dry-run and unmatched model behavior remain explicit
+  - reports expose version/date/source and vendor-controlled comparison caveats
+  - CursorBench evidence does not change fit scores
+validation:
+  status: passed
+  command: PYTHONPATH=src python3 -m unittest discover -s tests -v
+  result: Independent reviewer passed 58 repository tests and 7 integrity checks with zero failures or errors.
+  reviewed_tree: b8f482088c15d4820665ee9a01d4ba248253b04a
+  implementation_unchanged: Only validation and workflow metadata changed after the reviewed tree.
+  network: disabled for validation
+delivery_policy:
+  mode: stop_after_review
+  reason: Publish and verify the exact PR head and required review gates; parent routes the next stage.
+documentation_impact:
+  status: updated
+  rationale: README documents offline snapshot syntax, provenance validation, duplicate handling and UTC capture ordering.
+links:
+  issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
+notes:
+  - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.
+  - Independent revised implementation review is clean; metadata and hosted PR gates are completed separately.

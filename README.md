@@ -48,7 +48,35 @@ scripts/model-carte benchmark-import \
   --source-url https://artificialanalysis.ai/api/v2/language/models/free
 ```
 
-Supported benchmark source families are `openrouter-benchmarks`, `artificial-analysis-language-models`, `artificial-analysis-image-models`, and `image-editing-benchmark`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
+Supported benchmark source families are `openrouter-benchmarks`, `artificial-analysis-language-models`, `artificial-analysis-image-models`, `image-editing-benchmark`, and `cursorbench`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
+
+### Curated CursorBench snapshots
+
+CursorBench imports read a local curated JSON snapshot. There is no fetch adapter and no scraping of private or gated Cursor sessions. Keep actual snapshots in ignored `.model-carte/sources/`; include aggregate scores and public attribution only.
+
+The snapshot requires one explicit `benchmark_version` string, a `source_date` in `YYYY-MM-DD` format, and a nonempty `data` list. Each row has a registry model ID or known alias and a finite `success_rate` fraction between 0 and 1. The following values are synthetic format examples, not reported benchmark results:
+
+```json
+{
+  "benchmark_version": "3.1",
+  "source_date": "2026-07-13",
+  "data": [{"model_id": "minimax-m3", "success_rate": 0.42}]
+}
+```
+
+```bash
+scripts/model-carte benchmark-import \
+  --source-type cursorbench \
+  --file .model-carte/sources/cursorbench-curated.json \
+  --source-url "$CURSORBENCH_PUBLIC_SOURCE_URL" \
+  --captured-at 2026-07-14T00:00:00+00:00
+```
+
+Set `CURSORBENCH_PUBLIC_SOURCE_URL` to the public source of the aggregate results, using an absolute HTTP(S) URL with a host and no embedded credentials. Public-source curation remains a manual step; the importer validates URL syntax offline. `source_date` records the evidence's publication date; `--captured-at` records when the snapshot was captured, defaulting to import time. Capture timestamps require an explicit timezone and are stored in UTC with fixed microsecond precision so latest-evidence selection orders actual instants. Imports reject missing metadata, invalid scores, row metadata that conflicts with the snapshot, and repeated rows resolving to the same canonical model even when their scores agree; unmatched models are reported and skipped. Every row is checked before any score is written. `--dry-run` previews normalized evidence without inserting scores.
+
+Scores are stored under `cursorbench:<version>`, so latest-evidence selection keeps each version separate. Coding and OpenClaw repo-review profiles include a CursorBench selector. Recommendation JSON and Markdown reports show the exact version, source date and public source URL when evidence exists. Existing saved task-spec files are preserved by `init`; update their selectors explicitly if needed.
+
+CursorBench is vendor-controlled advisory coding-agent evidence. Compare scores only within the same version; do not combine or rank different versions as if they used the same tasks or scoring. The imported `success_rate` is displayed as evidence and does not change fit-score inputs or live routing defaults. Local task evaluation remains necessary.
 
 Check route and source readiness without printing key values:
 

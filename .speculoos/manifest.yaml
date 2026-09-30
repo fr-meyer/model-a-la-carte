@@ -1,17 +1,18 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-035-openclaw-policy-lint
+canonical_task: pr-036-cursorbench-benchmark-support
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-035-openclaw-policy-lint
+  working_branch: feat/cursorbench-evidence
 status:
-  phase: implementation
+  phase: review
   pret_a_coder: in_progress
-  blocker_summary: []
+  blocker_summary:
+    - Exact published-head hosted CI and required review-group evidence remain pending.
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -26,7 +27,11 @@ validation:
   no_secret_tests:
     status: passed
     command: python3 -m unittest discover -s tests
-    result: 48 passed, 0 failed
+    result: Independent revised review passed all 58 repository tests and 7 independent integrity checks on the reviewed implementation; no provider calls.
+  cursorbench_focused_tests:
+    status: passed
+    command: python3 -m unittest discover -s tests -p test_cursorbench.py -v
+    result: All 10 CursorBench tests passed within the independently executed 58-test suite; network disabled.
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke
@@ -35,10 +40,8 @@ validation:
     command: git diff --check
   speculoos_validate:
     status: passed
-    command: speculoos validate --repo . --task pr-035-openclaw-policy-lint --validation "python3 -m py_compile src/model_carte/cli.py tests/test_cli.py" --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
-    warnings:
-      - current branch has no upstream
-      - worktree is dirty
+    command: speculoos validate --repo . --base dev --task pr-036-cursorbench-benchmark-support --validation "git diff --check" --json
+    note: Existing deployed CLI passed task, delivery-policy, documentation, private-data, diff and identity gates; no previous task success is reused.
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -56,8 +59,10 @@ surfaces:
     enabled: true
     authority: canonical
   github_issue:
-    enabled: planned
-    status: not-yet-used
+    enabled: true
+    status: open
+    number: 60
+    url: https://github.com/fr-meyer/model-a-la-carte/issues/60
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -67,14 +72,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
-    number: 59
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/59
+    status: not-created
+    number: null
+    url: null
     base_branch: dev
-    head_branch: feature/pr-035-openclaw-policy-lint
+    head_branch: feat/cursorbench-evidence
     head_sha: null
     merge_commit: null
-    project_status: In Progress
+    project_status: pending-live-read
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

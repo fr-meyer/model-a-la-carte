@@ -1,8 +1,14 @@
 {
   "schema_version": "0.1",
   "requirements": {
-    "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog", "self_managed"],
+    "required_sources": [
+      "local_validation",
+      "github_checks"
+    ],
+    "optional_sources": [
+      "pullfrog",
+      "self_managed"
+    ],
     "reviewers": {
       "pullfrog": {
         "policy": "optional"
@@ -14,8 +20,12 @@
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
-        "primary": ["pullfrog"],
-        "fallback_any_of": ["self_managed"],
+        "primary": [
+          "pullfrog"
+        ],
+        "fallback_any_of": [
+          "self_managed"
+        ],
         "summary": "Pullfrog review evidence is the primary required PR-review source.",
         "fallback_summary": "Self-managed evidence is accepted only when hosted Pullfrog review is unavailable."
       }
@@ -25,30 +35,30 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "PR #59 passed py_compile, full unit tests, smoke, diff check, and Speculoos validation locally on the reviewed head.",
-      "evidence_ref": ".speculoos/tasks/pr-035-openclaw-policy-lint.yaml",
-      "updated_at": "pr-035-openclaw-policy-lint"
+      "summary": "Independent revised review passed 58 repository tests and seven integrity checks. Offline no-key smoke and deployed Speculoos metadata, documentation, private-data, diff and identity gates passed; reviewed code, tests and README are unchanged.",
+      "evidence_ref": ".speculoos/tasks/pr-036-cursorbench-benchmark-support.yaml",
+      "updated_at": "pr-036-cursorbench-benchmark-support"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
-      "summary": "Live GitHub checks must be read through the broker before merge execution.",
-      "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-035-openclaw-policy-lint"
+      "summary": "After PR creation, read checks for the exact published head. Required integration checks are Python 3.10 and Python 3.12.",
+      "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
+      "updated_at": "pr-036-cursorbench-benchmark-support"
     },
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
-      "summary": "Hosted Pullfrog review is primary when it produces current-head evidence.",
-      "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-035-openclaw-policy-lint"
+      "summary": "Primary source for required_pr_review. Read current-head hosted evidence after PR creation and record availability before selecting any fallback.",
+      "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
+      "updated_at": "pr-036-cursorbench-benchmark-support"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact is the fallback because hosted review evidence is unavailable for the bot-authored PR #59.",
-      "evidence_ref": ".model-carte/reviews/pr-59/self-review.json",
-      "updated_at": "pr-035-openclaw-policy-lint"
+      "summary": "Independent review of the frozen four-file patch is pending. It can satisfy required_pr_review only when Pullfrog is unavailable and the review artifact is bound to the final published head; metadata companion also requires validation.",
+      "evidence_ref": null,
+      "updated_at": "pr-036-cursorbench-benchmark-support"
     }
   }
 }
