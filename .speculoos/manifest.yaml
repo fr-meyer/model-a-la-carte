@@ -27,11 +27,11 @@ validation:
   no_secret_tests:
     status: passed
     command: python3 -m unittest discover -s tests
-    result: Independent revised review passed all 58 repository tests and 7 independent integrity checks on the reviewed implementation; no provider calls.
+    result: Independent offline rerun passed 59 repository tests and nine integrity/precision checks with zero failures or errors; actual Python 3.10/3.12 hosted CI remains required.
   cursorbench_focused_tests:
     status: passed
     command: python3 -m unittest discover -s tests -p test_cursorbench.py -v
-    result: All 10 CursorBench tests passed within the independently executed 58-test suite; network disabled.
+    result: All eleven focused tests passed within the independently executed 59-test suite, including 18 fractional precision and timezone subcases; network disabled.
   no_key_smoke:
     status: passed
     command: scripts/model-carte-smoke

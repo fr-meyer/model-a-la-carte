@@ -117,6 +117,18 @@ class CursorBenchTests(unittest.TestCase):
             self.assertEqual(latest["score"], 0.51 if score == 0.19 else score)
         self.assertEqual(latest["extracted_at"], "2026-07-14T00:30:00.500000+00:00")
 
+    def test_fractional_capture_precision_is_preserved_with_utc_and_offsets(self) -> None:
+        for fraction, micros in [("1", "100000"), ("12", "120000"), ("123", "123000"), ("1234", "123400"), ("12345", "123450"), ("123456", "123456")]:
+            for offset, utc_prefix in [("Z", "2026-07-14T00:30:00"), ("+01:00", "2026-07-13T23:30:00"), ("-02:30", "2026-07-14T03:00:00")]:
+                with self.subTest(fraction=fraction, offset=offset):
+                    captured = f"2026-07-14T00:30:00.{fraction}{offset}"
+                    expected = f"{utc_prefix}.{micros}+00:00"
+                    result = self.import_snapshot(self.snapshot(), "--captured-at", captured)
+                    self.assertEqual(result["captured_at"], expected)
+                    with cli.connect(self.db) as conn:
+                        stored = conn.execute("SELECT extracted_at FROM benchmark_scores ORDER BY id DESC LIMIT 1").fetchone()[0]
+                    self.assertEqual(stored, expected)
+
     def test_invalid_capture_timestamps_fail_before_score_writes(self) -> None:
         for captured in ["", "zulu", "2026-07-14", "2026-07-14T00:00:00", "2026-02-30T00:00:00Z", "2026-07-14T25:00:00Z", "2026-07-14T00:00:00+24:00", "2026-07-14T00:00:00+00:99", "2026-07-14T00:00:00.1234567Z", "0001-01-01T00:00:00+01:00"]:
             with self.subTest(captured=captured):

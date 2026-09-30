@@ -2898,7 +2898,9 @@ def cursorbench_capture_timestamp(value: str) -> str:
     if not re.fullmatch(pattern, value):
         raise ValueError("CursorBench captured_at requires an ISO timestamp with an explicit timezone")
     try:
-        captured = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        # Python 3.10 accepts only three or six fractional digits in fromisoformat.
+        parse_value = re.sub(r"\.([0-9]{1,6})(?=Z|[+-])", lambda match: "." + match[1].ljust(6, "0"), value)
+        captured = dt.datetime.fromisoformat(parse_value.replace("Z", "+00:00"))
         return captured.astimezone(dt.timezone.utc).isoformat(timespec="microseconds")
     except (ValueError, OverflowError) as exc:
         raise ValueError("CursorBench captured_at must be a valid timestamp representable in UTC") from exc

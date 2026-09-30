@@ -24,19 +24,19 @@ acceptance:
 validation:
   status: passed
   command: PYTHONPATH=src python3 -m unittest discover -s tests -v
-  result: Independent reviewer passed 58 repository tests and 7 integrity checks with zero failures or errors.
-  reviewed_tree: b8f482088c15d4820665ee9a01d4ba248253b04a
-  implementation_unchanged: Only validation and workflow metadata changed after the reviewed tree.
-  network: disabled for validation
+  result: Independent offline rerun passed 59 repository tests, 7 integrity checks and 2 fractional compatibility checks with zero failures or errors. Actual supported-version GitHub CI remains required.
+  reviewed_tree: 6c634be1411ed4f82242cd97a0e6856e7b70b696
+  implementation_unchanged: Source, tests and README match the independently tested tree; this follow-up updates validation metadata only.
+  network: disabled for local validation
 delivery_policy:
   mode: stop_after_review
   reason: Publish and verify the exact PR head and required review gates; parent routes the next stage.
 documentation_impact:
   status: none
-  rationale: This follow-up records verified PR identity only; the preceding implementation commit already updates README for the unchanged CursorBench behavior.
+  rationale: This compatibility repair preserves the documented timestamp interface and UTC microsecond semantics; README already documents the unchanged behavior.
 links:
   pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/61
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
 notes:
   - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.
-  - Independent revised implementation review is clean; metadata and hosted PR gates are completed separately.
+  - Compatibility rerun passed; final exact-head review and hosted integration checks are verified separately.
