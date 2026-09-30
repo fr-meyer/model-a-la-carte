@@ -5,7 +5,7 @@ branch: feat/cursorbench-evidence
 base_branch: dev
 github:
   issue: 60
-  pull_request: null
+  pull_request: 61
 scope:
   - offline curated CursorBench snapshot import with mandatory version and source date
   - version-separated stored evidence and visible JSON/Markdown provenance
@@ -32,9 +32,10 @@ delivery_policy:
   mode: stop_after_review
   reason: Publish and verify the exact PR head and required review gates; parent routes the next stage.
 documentation_impact:
-  status: updated
-  rationale: README documents offline snapshot syntax, provenance validation, duplicate handling and UTC capture ordering.
+  status: none
+  rationale: This follow-up records verified PR identity only; the preceding implementation commit already updates README for the unchanged CursorBench behavior.
 links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/61
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
 notes:
   - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.

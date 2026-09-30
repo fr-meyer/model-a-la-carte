@@ -54,6 +54,7 @@ base_branch: dev
 base_sha: 60feadfb4ad3aa2b45ec8269e41011423b133d34
 head_branch: feat/cursorbench-evidence
 head_sha: null
-pull_request: null
-pull_request_status: not-created
+pull_request: 61
+pull_request_url: https://github.com/fr-meyer/model-a-la-carte/pull/61
+pull_request_status: open
 project_item_status: pending-live-read
