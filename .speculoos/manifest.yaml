@@ -12,7 +12,20 @@ status:
   phase: review
   pret_a_coder: in_progress
   blocker_summary:
-    - Exact published-head hosted CI and required review-group evidence remain pending.
+    - Exact published-head CI and required Mergeguez review evidence must pass the guarded merge gate.
+review_policy:
+  file: docs/review-policy.md
+  required_pr_review:
+    policy: required
+    primary: [mergeguez_review]
+  mergeguez_review:
+    policy: primary
+    route: existing_host_broker
+    model_policy: retain_configured_production_gpt_5_6_until_release
+    exact_head_required: true
+    complete_diff_coverage_required: true
+    unresolved_blocking_findings_allowed: false
+    native_self_approval_allowed: false
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev

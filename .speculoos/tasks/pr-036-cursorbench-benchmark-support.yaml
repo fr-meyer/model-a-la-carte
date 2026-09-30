@@ -11,29 +11,33 @@ scope:
   - version-separated stored evidence and visible JSON/Markdown provenance
   - advisory coding and repo-review selectors
   - fixture-based validation with no provider calls
+  - replace obsolete active review configuration with required Mergeguez review
 non_goals:
   - gated scraping or source-fetch adapters
   - cross-version scoring or live routing changes
   - deployment, release or production routing changes
+  - shared broker, review allowlist, credential or security changes
 acceptance:
   - distinct versions survive latest-evidence selection independently
   - malformed provenance and scores fail before score writes
   - dry-run and unmatched model behavior remain explicit
   - reports expose version/date/source and vendor-controlled comparison caveats
   - CursorBench evidence does not change fit scores
+  - required review uses only named exact-head Mergeguez evidence with complete coverage
+  - missing review, stale head, blocking findings or ineligible actors keep delivery blocked
 validation:
   status: passed
   command: PYTHONPATH=src python3 -m unittest discover -s tests -v
   result: Independent offline rerun passed 59 repository tests, 7 integrity checks and 2 fractional compatibility checks with zero failures or errors. Actual supported-version GitHub CI remains required.
   reviewed_tree: 6c634be1411ed4f82242cd97a0e6856e7b70b696
-  implementation_unchanged: Source, tests and README match the independently tested tree; this follow-up updates validation metadata only.
+  implementation_unchanged: Source, tests and README match the independently tested tree; this follow-up updates review configuration and documentation only.
   network: disabled for local validation
 delivery_policy:
   mode: inherit_branch_policy
   reason: Parent routed contract preparation before named review; retain the guarded user_api merge lane with automatic merge and branch deletion disabled.
 documentation_impact:
   status: none
-  rationale: This metadata-only follow-up declares PR identity, manual delivery and post-merge expectations; source, tests and the documented interface remain unchanged.
+  rationale: Review workflow and actor gates are documented in docs/review-policy.md; the CLI interface and existing README remain unchanged.
 post_merge_expected:
   pull_request: 61
   base_branch: dev
@@ -47,3 +51,4 @@ links:
 notes:
   - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.
   - Compatibility rerun passed; final exact-head review and hosted integration checks are verified separately.
+  - Historical review reports remain archived; local advisory evidence is not a required-review source.

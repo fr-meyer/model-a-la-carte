@@ -15,6 +15,10 @@ project:
     linked_at: 2026-06-22
     command: mergeguez project-link-repo model-a-la-carte 2 --with-project-token --json
     evidence: GitHub returned already_linked true and linked true.
+review_policy:
+  required_source: mergeguez_review
+  file: docs/review-policy.md
+  evidence_file: .speculoos/review-evidence.json
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Public repo bootstrap used an existing authenticated GitHub client; ongoing branch and PR writes go through Mergeguez.

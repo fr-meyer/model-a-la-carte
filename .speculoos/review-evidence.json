@@ -3,31 +3,23 @@
   "requirements": {
     "required_sources": [
       "local_validation",
-      "github_checks"
+      "github_checks",
+      "mergeguez_review"
     ],
-    "optional_sources": [
-      "pullfrog",
-      "self_managed"
-    ],
+    "optional_sources": [],
     "reviewers": {
-      "pullfrog": {
-        "policy": "optional"
-      },
-      "self_managed": {
-        "policy": "optional"
+      "mergeguez_review": {
+        "policy": "required",
+        "allow_skipped": false
       }
     },
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
         "primary": [
-          "pullfrog"
+          "mergeguez_review"
         ],
-        "fallback_any_of": [
-          "self_managed"
-        ],
-        "summary": "Pullfrog review evidence is the primary required PR-review source.",
-        "fallback_summary": "Self-managed evidence is accepted only when hosted Pullfrog review is unavailable."
+        "summary": "Current-head Mergeguez review with complete diff coverage is required."
       }
     }
   },
@@ -42,22 +34,15 @@
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
-      "summary": "Prior published head failed Python 3.10. Read Python 3.10 and Python 3.12 checks for the repaired exact published head.",
+      "summary": "Read Python 3.10 and Python 3.12 checks for the exact published candidate head; prior-head results are historical.",
       "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
       "updated_at": "pr-036-cursorbench-benchmark-support"
     },
-    "pullfrog": {
-      "kind": "pullfrog",
+    "mergeguez_review": {
+      "kind": "mergeguez_review",
       "status": "pending-live-read",
-      "summary": "Primary source for required_pr_review. Read current-head hosted evidence after PR creation and record availability before selecting any fallback.",
+      "summary": "Require named current-head Mergeguez review, complete changed-file coverage, eligible reviewer actor and zero unresolved blocking findings. Local advisory evidence does not satisfy this gate.",
       "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
-      "updated_at": "pr-036-cursorbench-benchmark-support"
-    },
-    "self_managed": {
-      "kind": "self_managed",
-      "status": "pending",
-      "summary": "Independent review and rerun of the compatibility repair are pending. Required review fallback remains conditional on verified hosted Pullfrog unavailability and exact final-head binding.",
-      "evidence_ref": null,
       "updated_at": "pr-036-cursorbench-benchmark-support"
     }
   }
