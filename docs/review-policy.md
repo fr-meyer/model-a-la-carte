@@ -23,6 +23,14 @@ submit native approval on a PR authored by `mergeguez[bot]`. Keep review blocked
 until the shared reviewer owner confirms an eligible supported evidence route;
 do not reinterpret a comment or local advisory report as approval.
 
+The scoped successor branch `feat/cursorbench-evidence-human-review` keeps
+App-authenticated pushes and creates its PR through the existing explicit
+`create-pr --as-user --expected-user-login fr-meyer` broker lane. Verify the
+created PR author as `fr-meyer`. Preserve PR61 and its branch, and bind the
+actual successor PR number in the manifest, task, GitHub surface and
+post-merge contract before review. Unbound identity keeps review and merge
+blocked; it does not authorize native self-approval or an advisory fallback.
+
 After any code, configuration or documentation change, publish the complete
 candidate and verify fresh Python 3.10 and Python 3.12 CI plus named review for
 that exact head. Validate task identity, the post-merge contract and actor policy

@@ -1,22 +1,24 @@
 id: pr-036-cursorbench-benchmark-support
 title: CursorBench benchmark support
 status: review
-branch: feat/cursorbench-evidence
+branch: feat/cursorbench-evidence-human-review
 base_branch: dev
 github:
   issue: 60
-  pull_request: 61
+  pull_request: null
 scope:
   - offline curated CursorBench snapshot import with mandatory version and source date
   - version-separated stored evidence and visible JSON/Markdown provenance
   - advisory coding and repo-review selectors
   - fixture-based validation with no provider calls
   - replace obsolete active review configuration with required Mergeguez review
+  - prepare a human-authored successor through the existing explicit broker user lane
 non_goals:
   - gated scraping or source-fetch adapters
   - cross-version scoring or live routing changes
   - deployment, release or production routing changes
   - shared broker, review allowlist, credential or security changes
+  - close, delete or rewrite the preserved predecessor PR61
 acceptance:
   - distinct versions survive latest-evidence selection independently
   - malformed provenance and scores fail before score writes
@@ -25,6 +27,8 @@ acceptance:
   - CursorBench evidence does not change fit scores
   - required review uses only named exact-head Mergeguez evidence with complete coverage
   - missing review, stale head, blocking findings or ineligible actors keep delivery blocked
+  - successor PR author is verified as fr-meyer before requesting native Mergeguez review
+  - actual successor PR identity is bound in task, manifest, surface and post-merge contract before review
 validation:
   status: passed
   command: PYTHONPATH=src python3 -m unittest discover -s tests -v
@@ -34,21 +38,30 @@ validation:
   network: disabled for local validation
 delivery_policy:
   mode: inherit_branch_policy
-  reason: Parent routed contract preparation before named review; retain the guarded user_api merge lane with automatic merge and branch deletion disabled.
+  reason: Parent chose a human-authored successor for native reviewer eligibility; retain the guarded user_api manual merge gate with automatic merge and branch deletion disabled.
 documentation_impact:
   status: none
   rationale: Review workflow and actor gates are documented in docs/review-policy.md; the CLI interface and existing README remain unchanged.
 post_merge_expected:
-  pull_request: 61
+  pull_request: null
   base_branch: dev
-  head_branch: feat/cursorbench-evidence
+  head_branch: feat/cursorbench-evidence-human-review
   head_sha: merge-plan-exact-head
   merge_actor: user_api
   delete_branch_after_merge: false
+publication_successor:
+  state: pending-publication
+  predecessor_pull_request: 61
+  predecessor_url: https://github.com/fr-meyer/model-a-la-carte/pull/61
+  predecessor_head_sha: abb30d854deccec0d3bc5a050084568bddcec260
+  expected_pr_author: fr-meyer
+  pr_actor: human_user_pr
 links:
-  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/61
+  pull_request: null
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
 notes:
   - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.
   - Compatibility rerun passed; final exact-head review and hosted integration checks are verified separately.
   - Historical review reports remain archived; local advisory evidence is not a required-review source.
+  - PR61 remains open and unchanged; its published history is the parent of this successor branch.
+  - Successor PR number and URL are intentionally unbound until supported creation and exact actor readback; review and merge fail closed meanwhile.

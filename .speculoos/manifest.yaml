@@ -7,12 +7,13 @@ repository:
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/cursorbench-evidence
+  working_branch: feat/cursorbench-evidence-human-review
 status:
   phase: review
   pret_a_coder: in_progress
   blocker_summary:
-    - Exact published-head CI and required Mergeguez review evidence must pass the guarded merge gate.
+    - Bind the human-authored successor PR and verify its exact-head CI before required Mergeguez review.
+    - Shared review registration remains unactivated until its separate security confirmation.
 review_policy:
   file: docs/review-policy.md
   required_pr_review:
@@ -54,7 +55,7 @@ validation:
   speculoos_validate:
     status: passed
     command: speculoos validate --repo . --base dev --task pr-036-cursorbench-benchmark-support --validation "git diff --check" --json
-    note: Existing deployed CLI passed task, delivery-policy, documentation, private-data, diff and identity gates; no previous task success is reused.
+    note: The preceding published candidate passed metadata validation; successor actor, task and delivery checks require their own retained receipt.
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -85,11 +86,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
-    number: 61
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/61
+    status: pending-publication
+    number: null
+    url: null
     base_branch: dev
-    head_branch: feat/cursorbench-evidence
+    head_branch: feat/cursorbench-evidence-human-review
     head_sha: null
     merge_commit: null
     project_status: pending-live-read

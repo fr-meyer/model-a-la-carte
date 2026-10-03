@@ -34,14 +34,14 @@
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
-      "summary": "Read Python 3.10 and Python 3.12 checks for the exact published candidate head; prior-head results are historical.",
+      "summary": "Read Python 3.10 and Python 3.12 checks for the exact published human-authored successor head; PR61 checks are historical for this successor.",
       "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
       "updated_at": "pr-036-cursorbench-benchmark-support"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
-      "summary": "Require named current-head Mergeguez review, complete changed-file coverage, eligible reviewer actor and zero unresolved blocking findings. Local advisory evidence does not satisfy this gate.",
+      "summary": "After binding the actual successor PR and verifying its fr-meyer author, require named exact-head Mergeguez review with complete coverage and zero unresolved blocking findings. Registration and runtime security confirmation remain separate gates.",
       "evidence_ref": "broker:mergeguez pr-state --expected-sha <published-head-sha> --json",
       "updated_at": "pr-036-cursorbench-benchmark-support"
     }

@@ -78,6 +78,24 @@
         "reviewer_actor_eligibility",
         "published_evidence_readback"
       ]
+    },
+    "human_user_pr": {
+      "kind": "github_app_user_access_token",
+      "roles": [
+        "pr_actor"
+      ],
+      "status": "requires_live_preflight",
+      "credential_location": "private_host_config",
+      "requires_explicit_approval": true,
+      "secrets_in_repo": false,
+      "attribution": "Explicit approved same-repository PR creation as fr-meyer through the existing broker user lane",
+      "required_live_checks": [
+        "authorized_user_login_fr_meyer",
+        "explicit_user_create_pr",
+        "exact_base_branch",
+        "exact_head_branch_and_sha",
+        "created_pr_author_readback"
+      ]
     }
   },
   "branch_policies": [
@@ -92,6 +110,25 @@
       "commit_actor": "human_approved_agent_assisted",
       "push_actor": "mergeguez_explicit_override",
       "pr_actor": "mergeguez_explicit_override",
+      "review_actor": "mergeguez_review",
+      "merge_actor": "user_api",
+      "auto_merge": {
+        "enabled": false,
+        "delete_branch_after_merge": false,
+        "actor": "user_api"
+      }
+    },
+    {
+      "name": "cursorbench_evidence_human_review_to_dev",
+      "base_refs": [
+        "dev"
+      ],
+      "head_refs": [
+        "feat/cursorbench-evidence-human-review"
+      ],
+      "commit_actor": "human_approved_agent_assisted",
+      "push_actor": "mergeguez_explicit_override",
+      "pr_actor": "human_user_pr",
       "review_actor": "mergeguez_review",
       "merge_actor": "user_api",
       "auto_merge": {
