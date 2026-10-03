@@ -51,7 +51,7 @@ notes:
   - Local task pr-033-openclaw-advisory-policy-export was created on 2026-07-11 on branch feature/pr-033-openclaw-advisory-policy-export without GitHub issue, pull-request, or Project writes.
   - PR #55 was opened for pr-033-openclaw-advisory-policy-export on 2026-07-11, added to Project #2 with item PVTI_lAHOAZY4Cs4BbK12zgyfYDY, and merged into dev as 65e2db31472f16cb52ff9122fac5e0115b1c8179.
   - PR #55 Project #2 item PVTI_lAHOAZY4Cs4BbK12zgyfYDY was moved to Done.
-  - PR61 remains open at abb30d854deccec0d3bc5a050084568bddcec260; the active task prepares a human-authored successor without changing that PR.
+  - PR62 was opened as fr-meyer from initial head f018624d7b64a248574d357648a7ca66f5045dd0; PR61 remains open at abb30d854deccec0d3bc5a050084568bddcec260.
 current_task: pr-036-cursorbench-benchmark-support
 issue: 60
 issue_url: https://github.com/fr-meyer/model-a-la-carte/issues/60
@@ -59,7 +59,7 @@ base_branch: dev
 base_sha: 60feadfb4ad3aa2b45ec8269e41011423b133d34
 head_branch: feat/cursorbench-evidence-human-review
 head_sha: null
-pull_request: null
-pull_request_url: null
-pull_request_status: pending-publication
+pull_request: 62
+pull_request_url: https://github.com/fr-meyer/model-a-la-carte/pull/62
+pull_request_status: open
 project_item_status: pending-live-read

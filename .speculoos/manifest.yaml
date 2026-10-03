@@ -12,7 +12,7 @@ status:
   phase: review
   pret_a_coder: in_progress
   blocker_summary:
-    - Bind the human-authored successor PR and verify its exact-head CI before required Mergeguez review.
+    - Verify PR62 fresh final published-head CI before required Mergeguez review.
     - Shared review registration remains unactivated until its separate security confirmation.
 review_policy:
   file: docs/review-policy.md
@@ -86,9 +86,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending-publication
-    number: null
-    url: null
+    status: open
+    number: 62
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/62
     base_branch: dev
     head_branch: feat/cursorbench-evidence-human-review
     head_sha: null

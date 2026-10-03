@@ -5,7 +5,7 @@ branch: feat/cursorbench-evidence-human-review
 base_branch: dev
 github:
   issue: 60
-  pull_request: null
+  pull_request: 62
 scope:
   - offline curated CursorBench snapshot import with mandatory version and source date
   - version-separated stored evidence and visible JSON/Markdown provenance
@@ -43,25 +43,26 @@ documentation_impact:
   status: none
   rationale: Review workflow and actor gates are documented in docs/review-policy.md; the CLI interface and existing README remain unchanged.
 post_merge_expected:
-  pull_request: null
+  pull_request: 62
   base_branch: dev
   head_branch: feat/cursorbench-evidence-human-review
   head_sha: merge-plan-exact-head
   merge_actor: user_api
   delete_branch_after_merge: false
 publication_successor:
-  state: pending-publication
+  state: published
+  initial_published_head_sha: f018624d7b64a248574d357648a7ca66f5045dd0
   predecessor_pull_request: 61
   predecessor_url: https://github.com/fr-meyer/model-a-la-carte/pull/61
   predecessor_head_sha: abb30d854deccec0d3bc5a050084568bddcec260
   expected_pr_author: fr-meyer
   pr_actor: human_user_pr
 links:
-  pull_request: null
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/62
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
 notes:
   - Existing pr-036 planning branch is preserved; this task implements its local snapshot path.
   - Compatibility rerun passed; final exact-head review and hosted integration checks are verified separately.
   - Historical review reports remain archived; local advisory evidence is not a required-review source.
-  - PR61 remains open and unchanged; its published history is the parent of this successor branch.
-  - Successor PR number and URL are intentionally unbound until supported creation and exact actor readback; review and merge fail closed meanwhile.
+  - PR61 remains open and unchanged; PR62 was created as fr-meyer from the preserved successor history.
+  - PR62 number, URL, author, initial head and base were verified after supported creation; fresh final-head CI and named Mergeguez review remain required.
