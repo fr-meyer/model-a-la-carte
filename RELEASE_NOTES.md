@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Respect price validity windows and avoid scoring expired promotional prices.
+- Validate local evaluation imports, preserve source labels and require relevant
+  scored evidence in strict policy checks.
+- Compare the configured and recommended routes, enforce provider exclusions,
+  and keep operational counters separate from task quality and billed spend.
+
 - Use hard capability gates, task-specific local evals, image evidence and
   LiteLLM route diagnostics in recommendations. Export and validate a
   read-only OpenClaw advisory policy.

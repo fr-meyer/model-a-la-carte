@@ -1,0 +1,35 @@
+id: pr-037-operational-evidence
+title: Qualify cost, evaluation and operational evidence
+status: implemented
+branch: feat/operational-evidence
+base_branch: dev
+github:
+  pull_request: null
+scope:
+  - Select valid prices, disclose expired offers and explain stale or missing evidence.
+  - Validate task-specific evaluation measurements and preserve their source type.
+  - Separate session activity and execution health from measured outcomes and cost.
+  - Show the configured chain independently and enforce provider exclusions.
+non_goals:
+  - Runtime routing changes, service or scheduler changes and paid provider calls.
+  - Stable publication, release promotion or branch deletion.
+acceptance:
+  - Do not reward expired or invalid price offers or apply conflicting seed penalties.
+  - Reject conflicting imports and irrelevant strict-mode evidence.
+  - Keep session estimates and process completion out of spend and quality calculations.
+  - Pass offline tests, package install, smoke and independent review plus CI on the final revision.
+validation:
+  command: PYTHONPATH=src python3 -m unittest discover -s tests -v
+  smoke: scripts/model-carte-smoke
+  diff: git diff --check origin/dev...HEAD
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: feat/operational-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+links:
+  advisory: docs/advisory.md
+  pricing: docs/pricing-validity.md
+  evaluations: docs/evaluation-evidence.md

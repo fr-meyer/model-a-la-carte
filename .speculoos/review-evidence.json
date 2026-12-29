@@ -34,31 +34,31 @@
   "sources": {
     "local_validation": {
       "kind": "local_validation",
-      "status": "passed",
-      "summary": "116 offline tests passed on Python 3.10 and 3.12. The no-key smoke check and clean diff were verified locally.",
-      "evidence_ref": ".speculoos/tasks/pr-036-model-selection-evidence.yaml",
-      "updated_at": "pr-036-model-selection-evidence"
+      "status": "pending",
+      "summary": "Validate both supported CI runtimes, smoke tests and installation before publication.",
+      "evidence_ref": ".speculoos/tasks/pr-037-operational-evidence.yaml",
+      "updated_at": "pr-037-operational-evidence"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-036-model-selection-evidence"
+      "updated_at": "pr-037-operational-evidence"
     },
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
       "summary": "Hosted review is not configured for development targets.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-036-model-selection-evidence"
+      "updated_at": "pr-037-operational-evidence"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Independent review of the complete head for dev. Hosted review is unavailable for this target.",
-      "evidence_ref": ".model-carte/reviews/pr-036/self-review.json",
-      "updated_at": "pr-036-model-selection-evidence"
+      "evidence_ref": ".model-carte/reviews/pr-037/self-review.json",
+      "updated_at": "pr-037-operational-evidence"
     }
   }
 }

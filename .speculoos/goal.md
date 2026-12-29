@@ -7,9 +7,9 @@ Build a self-managed model-selection workbench that recommends task-fit models u
 The advisory CLI supports task-specific recommendations, dated production
 observations, cost per successful task, capability and privacy gates, local
 evaluation, and versioned benchmark evidence. The current development work
-follows PR #59. GitHub is authoritative for the integration result.
+follows PR #63. GitHub is authoritative for the integration result.
 
-The latest published release is v0.2.0. Development builds use 0.3.0.dev0.
+The latest published release is v0.2.0. Development builds use 0.3.0.dev1.
 The release branch, tags and runtime routing remain separate decisions.
 
 ## Guardrails

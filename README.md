@@ -5,6 +5,8 @@ Model a la Carte is a local, self-managed workbench for choosing models by task 
 The current package is an advisory CLI. It does not change live runtime defaults, does not route production traffic, and does not require provider API keys for its baseline registry/report workflow.
 
 [Compare observed route costs and availability](docs/advisory.md) for five operational roles.
+Check [price validity](docs/pricing-validity.md) and
+[local evaluation requirements](docs/evaluation-evidence.md) before relying on a ranking.
 The comparison uses your dated, sanitized observations. It excludes unknown privacy clearances
 and reports incomplete costs as unknown. [Browse task profiles and model coverage](docs/task-catalog.md).
 

@@ -1182,7 +1182,8 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertAlmostEqual(row[4], 0.20)
         self.assertAlmostEqual(row[5], 0.60)
 
-        self.run_cli("recommend", "--limit", "8")
+        # The expired free route can fall below the first eight results.
+        self.run_cli("recommend", "--limit", "100")
         report = Path(json.loads(self.run_cli("report").stdout)["report"])
         text = report.read_text(encoding="utf-8")
         self.assertIn("openrouter-prices", text)
@@ -1333,8 +1334,6 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
                 str(source),
                 "--source-url",
                 "https://www.alibabacloud.com/help/en/model-studio/models",
-                "--captured-at",
-                "2026-06-23T00:00:00+00:00",
                 "--pretty",
             ).stdout
         )
@@ -1342,6 +1341,7 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertIn("qwen-image-edit", result["unmatched"])
         snapshot = result["snapshots"][0]
         self.assertEqual(snapshot["model_id"], "qwen-image-edit-plus")
+        self.assertEqual(snapshot["price_validity"], "current")
         self.assertEqual(snapshot["unit"], "image")
         self.assertAlmostEqual(snapshot["image_pricing"]["price_per_image"], 0.03)
         with sqlite3.connect(self.db) as conn:
@@ -1391,8 +1391,6 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
             str(price_source),
             "--source-url",
             "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
-            "--captured-at",
-            "2026-06-24T00:00:00+00:00",
         )
 
         benchmark_source = self.root / "qwen-aa-image.json"

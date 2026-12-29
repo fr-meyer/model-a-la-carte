@@ -55,7 +55,7 @@
               "case_count": 2,
               "eval_id": "minimal-fixture",
               "extracted_at": "2026-07-12T00:00:00+00:00",
-              "metric": "pass_rate",
+              "metric": "merge_safety",
               "pass_count": 2,
               "profile_id": "openclaw-repo-review-v1",
               "score": 1.0

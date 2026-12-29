@@ -76,3 +76,35 @@ Unknown costs cannot qualify under a cap. The fallback list contains only
 other qualifying runnable routes. Routes with fewer shared provider, failure
 and budget domains come first. Task files in the selected root override
 built-in profiles, just as they do for `recommend`.
+
+## Compare the configured chain with the qualifying choices
+
+Set `configured_order` to the one-based position in the observed chain. The
+report shows that order separately from its proposed fallback order. It warns
+when the entire configured chain shares one provider, even when all candidates
+are excluded. Use repeated `--exclude-provider` options for deployment policy.
+An exclusion applies to both the serving provider and the registry model
+provider, including a model served through an intermediary. It takes priority
+over `--allow-provider`. These filters apply to `route-advisory` only.
+A configuration hint in `recommend` cannot establish policy clearance.
+
+A role-specific row may contain the following additional observations.
+
+| Field | Interpretation |
+| --- | --- |
+| `input_tokens`, `output_tokens` | Integer totals covering all attempts for the measured tasks. Both are required for tokens per success. |
+| `fallbacks` | Number of fallback attempts in the same task window. |
+| `activity` | Aggregate snapshot of sessions updated since `window_start`, with a positive `sessions` count. Optional totals include `input_tokens`, `output_tokens`, `runtime_ms`, `last_run_aborts` and `estimated_usd`. |
+| `execution` | Process outcomes since `window_start`, with positive `runs`, a `completed` count and optional `mean_runtime_ms`. |
+
+Both nested objects use a timestamp with UTC offset earlier than capture.
+Session snapshots may contain cumulative counters. Avoid summing overlapping
+snapshots. An estimate stays separate from observed spend. Process completion
+does not establish task success, model readiness or local quality. Neither
+nested object enters the score, the success rate or a budget decision.
+Omit fields with incomplete coverage.
+
+The JSON report marks a route `blocked` when a gate fails, `measured` when
+ready with local evaluation and task outcomes, and `limited` otherwise.
+Check `gates`, `missing` and `local_eval_sources` for the basis of that label.
+Measured outcomes alone cannot establish correction cost or price validity.

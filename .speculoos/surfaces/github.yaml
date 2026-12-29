@@ -50,5 +50,6 @@ notes:
   - PR #57 merged the local evaluation importer on dev as bb76ebfff9648a35563733b6293c0eea3fc295e4.
   - PR #59 merged the policy linter on dev as 60feadfb4ad3aa2b45ec8269e41011423b133d34.
   - PRs 61 and 62 closed without merging. Issue 60 is included in the evidence work.
-current_task: pr-036-model-selection-evidence
-pull_request: 63
+  - PR 63 merged into dev as dc1b88dbbd6d1cde2f61778aa0223547825d4436 and closed issue 60.
+current_task: pr-037-operational-evidence
+pull_request: null

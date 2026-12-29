@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from model_carte import cli
+
+
+AS_OF = dt.datetime(2026, 7, 1, tzinfo=dt.timezone.utc)
+SPEC = {"constraints": {"max_input_price_per_million": 0.1, "max_output_price_per_million": 0.1},
+        "weights": {"quality": 0, "speed": 0, "capability": 0, "cost": 1}}
+
+
+def snapshot(**overrides: object) -> dict:
+    values = {"captured_at": "2026-06-30T12:00:00Z", "currency": "USD", "source_type": "official-provider",
+              "input_price_per_million": 0, "output_price_per_million": 0, **overrides}
+    return {**values, **cli.pricing_validity(values, AS_OF)}
+
+
+class PricingValidityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.db = self.root / "registry.sqlite"
+        self.invoke("init")
+
+    def invoke(self, *args: str) -> dict:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cli.main(["--root", str(self.root), "--db", str(self.db), *args]), 0)
+        return json.loads(output.getvalue())
+
+    def import_rows(self, *rows: dict) -> list[dict]:
+        path = self.root / "prices.json"
+        path.write_text(json.dumps([{"id": "mistral-medium-3-5", "output_price_per_million": 0.1, **row}
+                                   for row in rows]), encoding="utf-8")
+        return self.invoke("pricing-import", "--source-type", "official-provider", "--file", str(path),
+                           "--source-url", "https://example.org/prices")["snapshots"]
+
+    def test_latest_uses_instants_and_breaks_ties_by_import_order(self) -> None:
+        self.import_rows({"captured_at": "2026-07-01T01:00:00+03:00"},
+                         {"captured_at": "2026-06-30T23:00:00.1Z"},
+                         {"captured_at": "2026-06-30T19:00:00.100000-04:00"},
+                         {"captured_at": "2026-07-01T00:00:00.001Z"},
+                         {"captured_at": "malformed"})
+        with cli.connect(self.db) as conn:
+            price = cli.latest_pricing_snapshot(conn, "mistral-medium-3-5", as_of=AS_OF)
+        self.assertEqual(price["price_checked_at"], "2026-06-30T19:00:00.100000-04:00")
+        self.assertEqual(price["price_validity"], "current")
+
+    def test_invalid_or_future_only_retained_without_cost_credit(self) -> None:
+        self.import_rows({"captured_at": "2026-06-30T12:00:00"}, {"captured_at": "2026-07-01T00:00:01Z"})
+        with cli.connect(self.db) as conn:
+            price = cli.latest_pricing_snapshot(conn, "mistral-medium-3-5", as_of=AS_OF)
+        self.assertEqual(price["price_validity"], "unknown")
+        self.assertIsNone(cli.evidence_cost_signal(SPEC, price, []))
+
+    def test_stale_and_unknown_prices_cannot_score(self) -> None:
+        for fields, expected in [
+            ({"captured_at": "2026-06-01T00:00:00Z"}, "stale"),
+            ({"captured_at": "2026-07-01T00:00:01+01:60"}, "unknown"),
+            ({"captured_at": "2026-06-30"}, "unknown"),
+            ({"currency": "JPY"}, "unknown"),
+            ({"output_price_per_million": -1}, "unknown"),
+            ({"promo": True}, "unknown"),
+            ({"promo": True, "promo_end": "2026-02-30"}, "unknown"),
+            ({"promo": True, "promo_end": "2026-06-30", "regular_input_price_per_million": 0.2}, "stale"),
+        ]:
+            with self.subTest(fields=fields):
+                price = snapshot(**fields)
+                self.assertEqual(price["price_validity"], expected)
+                self.assertIn("rerun", price["rerun_trigger"])
+                self.assertIsNone(cli.evidence_cost_signal(SPEC, price, []))
+
+    def test_promo_boundary_switches_from_free_to_fresh_regular_pair(self) -> None:
+        for end, status, basis, expected in [
+            ("2026-07-08", "promo_active", "snapshot", 100),
+            ("2026-07-07", "promo_expiring", "snapshot", 100),
+            ("2026-07-01", "promo_expiring", "snapshot", 100),
+            ("2026-07-01T02:00:00+02:00", "current", "regular", 50),
+            ("2026-06-30", "current", "regular", 50),
+        ]:
+            with self.subTest(end=end):
+                price = snapshot(promo=True, promo_end=end, regular_input_price_per_million=0.1,
+                                 regular_output_price_per_million=0.1)
+                self.assertEqual(price["price_validity"], status)
+                self.assertEqual(price["price_basis"], basis)
+                self.assertEqual(cli.evidence_cost_signal(SPEC, price, [])["score"], expected)
+                if basis == "regular":
+                    self.assertIn("in 0.1, out 0.1, promo expired", cli.report_pricing_summary(price))
+
+    def test_zero_price_image_promo_is_retained_but_expires(self) -> None:
+        path = self.root / "images.json"
+        path.write_text(json.dumps([{"id": "qwen-image-edit-plus", "price_per_image": 0, "promo_end": "2000-01-07"}]))
+        imported = self.invoke("pricing-import", "--source-type", "official-image-pricing", "--file", str(path),
+                               "--source-url", "https://example.org/images")
+        self.assertEqual(imported["imported"], 1)
+        self.assertEqual(imported["snapshots"][0]["input_price_per_million"], 0)
+        self.assertEqual(imported["snapshots"][0]["price_basis"], "unavailable")
+
+    def test_stale_image_snapshot_does_not_unlock_benchmark_or_token_prices(self) -> None:
+        price = snapshot(image_pricing={"price_per_image": 0.01}, captured_at="2025-12-01T00:00:00Z")
+        spec = {"constraints": {"max_price_per_image": 0.05}}
+        self.assertIsNone(cli.evidence_cost_signal(spec, price, [{"metric": "price_per_image", "score": 0.01}]))
+        self.assertIsNone(cli.evidence_cost_signal(SPEC, snapshot(image_pricing={"price_per_image": 0.01}), []))
+
+    def test_seed_penalty_only_applies_to_seed_cost_and_expired_free_seed_is_excluded(self) -> None:
+        with cli.connect(self.db) as conn:
+            rows = {row["id"]: row for row in cli.fetch_models(conn)}
+        row = rows["mistral-medium-3-5"]
+        _, before = cli.score_model(row, SPEC, offline=True, price_as_of=AS_OF)
+        self.assertEqual(before["score_components"]["price_penalty"], 50)
+        score, after = cli.score_model(row, SPEC, snapshot(), offline=True, price_as_of=AS_OF)
+        self.assertEqual(score, 100)
+        self.assertEqual(after["score_components"]["price_penalty"], 0)
+        _, disabled = cli.score_model(row, {**SPEC, "weights": {"quality": 1, "cost": 0}}, offline=True)
+        self.assertEqual(disabled["score_components"]["price_penalty"], 0)
+        for price in (None, snapshot(promo=True, promo_end="2026-06-22")):
+            score, result = cli.score_model(rows["nex-n2-pro-openrouter"], SPEC, price, offline=True, price_as_of=AS_OF)
+            self.assertEqual(score, 0)
+            self.assertFalse(result["score_components"]["pricing_used_in_score"])
+            self.assertEqual(result["score_components"]["cost_source"], "expired_promo_seed")
+
+    def test_report_keeps_original_price_guidance_after_new_import(self) -> None:
+        row = self.import_rows({"captured_at": "2000-01-01T00:00:00Z", "promo_end": "2000-01-07",
+                                "regular_output_price_per_million": 0.5})[0]
+        self.assertEqual(row["price_validity"], "stale")
+        result = self.invoke("recommend", "--task", "coding-v1", "--limit", "100")
+        self.assertIn("mistral-medium-3-5", result["pricing"]["snapshots_unusable"])
+        recommendation = next(r for r in result["recommendations"] if r["model_id"] == "mistral-medium-3-5")
+        policy_price = cli.compact_policy_recommendation(recommendation)["pricing"]
+        self.assertEqual(policy_price["price_basis"], "unavailable")
+        self.assertEqual(policy_price["price_as_of"], result["pricing"]["as_of"])
+        self.import_rows({"input_price_per_million": 0.1})
+        text = Path(self.invoke("report", "coding-v1")["report"]).read_text(encoding="utf-8")
+        for expected in ("Price/quality ranking as of", result["pricing"]["as_of"], "promo expired",
+                         "regular output 0.5", "Price validity `stale`", policy_price["rerun_trigger"],
+                         "https://example.org/prices"):
+            self.assertIn(expected, text)
