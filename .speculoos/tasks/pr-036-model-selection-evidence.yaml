@@ -25,9 +25,6 @@ validation:
   command: PYTHONPATH=src python3 -m unittest discover -s tests -v
   smoke: scripts/model-carte-smoke
   diff: git diff --check origin/dev...HEAD
-delivery_policy:
-  mode: inherit_branch_policy
-  reason: Manual dev integration after independent review and successful hosted checks.
 post_merge_expected:
   pull_request: null
   base_branch: dev
