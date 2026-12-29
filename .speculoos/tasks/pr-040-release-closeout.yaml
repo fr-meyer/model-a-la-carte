@@ -14,6 +14,11 @@ evidence:
   release: .speculoos/releases/v0.3.0.yaml
   promotion: https://github.com/fr-meyer/model-a-la-carte/pull/67
   verification: All three release assets matched the locally verified files.
+validation:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests -v
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
 post_merge_expected:
   pull_request: 68
   base_branch: dev
