@@ -26,11 +26,12 @@ from typing import Any
 if __package__:
     from .snapshots import publish_json
     from .catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
-    from . import curated
+    from . import curated, evaluation
 else:
     from snapshots import publish_json
     from catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
     import curated
+    import evaluation
 
 
 DEFAULT_ROOT = Path(".model-carte")
@@ -1938,7 +1939,7 @@ def source_status_item(adapter: SourceAdapter) -> dict[str, Any]:
 def source_fetch_headers(adapter: SourceAdapter) -> dict[str, str]:
     headers = {
         "Accept": "application/json",
-        "User-Agent": "model-a-la-carte/0.3.0.dev0 (+https://github.com/fr-meyer/model-a-la-carte)",
+        "User-Agent": "model-a-la-carte/0.3.0.dev1 (+https://github.com/fr-meyer/model-a-la-carte)",
     }
     env_names = adapter.required_env or adapter.optional_env
     credential = next((os.environ.get(name) for name in env_names if os.environ.get(name)), None)
@@ -2079,10 +2080,13 @@ def parse_utc_timestamp(value: str | None) -> dt.datetime | None:
         return None
 
 
+ZONED_TIMESTAMP = re.compile(
+    r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)"
+)
+
+
 def _aa_instant(value: str) -> dt.datetime:
-    if not isinstance(value, str) or not re.fullmatch(
-        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value
-    ):
+    if not isinstance(value, str) or not ZONED_TIMESTAMP.fullmatch(value):
         raise ValueError("AA capture needs a timestamp with an explicit timezone")
     instant = parse_utc_timestamp(value)
     if instant is None:
@@ -2684,46 +2688,7 @@ def route_diagnostics(
 IMAGE_PRICING_SOURCE_TYPES = {"image-prices", "official-image-pricing", "aggregator-image-pricing"}
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"} | IMAGE_PRICING_SOURCE_TYPES
 BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark", "cursorbench"}
-EVAL_RESULT_SCHEMA_VERSION = "model-carte.openclaw-eval-results.v1"
 BENCHMARK_SOURCE_TYPES.update(curated.FAMILIES)
-LOCAL_EVAL_POSITIVE_QUALITY_METRICS = {
-    "allowed_good_action_rate",
-    "answer_grounding",
-    "blocked_bad_action_rate",
-    "calibration",
-    "citation_hit_rate",
-    "citation_precision",
-    "cleanup_quality",
-    "diff_validity",
-    "evidence_grounding",
-    "field_f1",
-    "finding_precision",
-    "label_accuracy",
-    "landmark_fidelity",
-    "layout_issue_recall",
-    "meaning_preservation",
-    "merge_safety",
-    "rationale_quality",
-    "recall_at_k",
-    "rubric_agreement",
-    "schema_validity",
-    "source_byte_match",
-    "taxonomy_fit",
-    "terminology_accuracy",
-    "tests_passed",
-    "text_readability",
-    "tone_fit",
-    "tool_error_recovery",
-    "tool_plan_validity",
-    "useful_hits_per_cost",
-}
-LOCAL_EVAL_NEGATIVE_QUALITY_METRICS = {
-    "false_positive_rate",
-    "hallucination_rate",
-    "hallucination_risk",
-    "omission_rate",
-    "retry_rate",
-}
 
 
 def clean_key(value: Any) -> str:
@@ -2845,8 +2810,34 @@ def parse_float(value: Any) -> float | None:
         return None
 
 
+PRICE_LITERAL = re.compile(
+    r"\$?[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+)
+
+
+def valid_price_number(value: Any) -> bool:
+    return type(value) in (int, float) and 0 <= value <= sys.float_info.max
+
+
+def price_amount(value: Any, field_name: str, *, openrouter: bool = False) -> float | None:
+    """Validate a supplied price before SQLite can coerce booleans or NaN."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, dict) and ("base" in value or "price" in value):
+        return price_amount(value.get("base", value.get("price")), field_name, openrouter=openrouter)
+    if isinstance(value, str):
+        value = value.strip()
+        if PRICE_LITERAL.fullmatch(value):
+            value = float(value.removeprefix("$").replace(",", ""))
+    if openrouter and value == -1:  # Variable pricing, no quoted rate.
+        return None
+    if valid_price_number(value):
+        return float(value)
+    raise ValueError(f"Invalid price for {field_name}: expected a finite non-negative amount")
+
+
 def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: dict[str, Any]) -> float | None:
-    parsed = parse_float(value)
+    parsed = price_amount(value, field_name, openrouter=source_type == "openrouter")
     if parsed is None:
         return None
     field = field_name.lower()
@@ -2860,7 +2851,7 @@ def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: 
         or "token" in unit and "million" not in unit and "1m" not in unit
     )
     if source_price_is_single_unit:
-        return parsed * 1_000_000
+        return price_amount(parsed * 1_000_000, field_name)
     return parsed
 
 
@@ -2980,12 +2971,12 @@ def image_pricing_from_row(row: dict[str, Any]) -> dict[str, Any]:
     price_per_credit_field = next((name for name in price_per_credit_field_names if first_present(row, [name]) is not None), "")
     credits_field = next((name for name in credits_field_names if first_present(row, [name]) is not None), "")
 
-    price_per_image = parse_float(first_present(row, [price_per_image_field])) if price_per_image_field else None
-    price_per_megapixel = parse_float(first_present(row, [price_per_megapixel_field])) if price_per_megapixel_field else None
-    price_per_credit = parse_float(first_present(row, [price_per_credit_field])) if price_per_credit_field else None
-    credits_per_image = parse_float(first_present(row, [credits_field])) if credits_field else None
+    price_per_image = price_amount(first_present(row, [price_per_image_field]), price_per_image_field)
+    price_per_megapixel = price_amount(first_present(row, [price_per_megapixel_field]), price_per_megapixel_field)
+    price_per_credit = price_amount(first_present(row, [price_per_credit_field]), price_per_credit_field)
+    credits_per_image = price_amount(first_present(row, [credits_field]), credits_field)
     if price_per_image is None and price_per_credit is not None and credits_per_image is not None:
-        price_per_image = price_per_credit * credits_per_image
+        price_per_image = price_amount(price_per_credit * credits_per_image, "price_per_image")
     if price_per_image is None and price_per_megapixel is None and price_per_credit is None and credits_per_image is None:
         return {}
 
@@ -3346,145 +3337,23 @@ def normalize_benchmark_row(
     }
 
 
-def require_sanitized_eval_payload(payload: Any) -> dict[str, Any]:
-    if not isinstance(payload, dict):
-        raise ValueError("eval result payload must be a JSON object")
-    if payload.get("schema_version") != EVAL_RESULT_SCHEMA_VERSION:
-        raise ValueError(f"eval result payload must use schema_version {EVAL_RESULT_SCHEMA_VERSION}")
-    for flag in ("advisory_only", "sanitized", "no_provider_calls"):
-        if payload.get(flag) is not True:
-            raise ValueError(f"eval result payload must set {flag}=true")
+def eval_model_id(row: dict[str, Any], aliases: dict[str, str], registered: set[str]) -> str | None:
+    def resolve(name: str) -> str | None:
+        if name in registered:
+            return name
+        # Never discard an unknown provider prefix or model version on input.
+        matches = {aliases[key] for key in key_variants(name) if key in aliases}
+        if "" in matches or len(matches) > 1:
+            raise ValueError("ambiguous eval model alias, use the exact registry ID")
+        return next(iter(matches), None)
 
-    forbidden_keys = {
-        "api_key",
-        "completion",
-        "credential",
-        "cookie",
-        "input",
-        "message",
-        "messages",
-        "output",
-        "password",
-        "prompt",
-        "raw_completion",
-        "raw_input",
-        "raw_output",
-        "raw_prompt",
-        "secret",
-        "token",
-        "transcript",
-    }
-
-    def walk(value: Any, path: str = "") -> None:
-        if isinstance(value, dict):
-            for key, nested in value.items():
-                lowered = str(key).lower()
-                if lowered in forbidden_keys or lowered.endswith("_api_key"):
-                    where = f" at {path}.{key}" if path else f" at {key}"
-                    raise ValueError(f"eval result payload must not contain raw/private field{where}")
-                walk(nested, f"{path}.{key}" if path else str(key))
-        elif isinstance(value, list):
-            for index, nested in enumerate(value):
-                walk(nested, f"{path}[{index}]")
-
-    walk(payload)
-    return payload
-
-
-def eval_result_profiles(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    if isinstance(payload.get("profiles"), list):
-        return [profile for profile in payload["profiles"] if isinstance(profile, dict)]
-    if payload.get("profile_id") and isinstance(payload.get("results"), list):
-        return [payload]
-    return []
-
-
-def eval_result_rows_from_payload(payload: Any, *, default_captured_at: str) -> list[dict[str, Any]]:
-    data = require_sanitized_eval_payload(payload)
-    rows: list[dict[str, Any]] = []
-    for profile in eval_result_profiles(data):
-        profile_id = str(profile.get("profile_id") or "").strip()
-        eval_id = str(profile.get("eval_id") or data.get("eval_id") or "").strip()
-        if not profile_id or not eval_id:
-            continue
-        profile_case_count = parse_int(profile.get("case_count") or data.get("case_count"))
-        profile_notes = profile.get("notes") or data.get("notes")
-        captured_at = str(profile.get("captured_at") or data.get("captured_at") or default_captured_at)
-        results = profile.get("results") if isinstance(profile.get("results"), list) else []
-        for result in results:
-            if not isinstance(result, dict):
-                continue
-            metrics = result.get("metrics") if isinstance(result.get("metrics"), dict) else {}
-            numeric_metrics = {
-                str(metric): parsed
-                for metric, value in metrics.items()
-                if (parsed := parse_float(value)) is not None
-            }
-            if not numeric_metrics:
-                continue
-            rows.append(
-                {
-                    "profile_id": profile_id,
-                    "eval_id": eval_id,
-                    "source_model_id": str(result.get("model_id") or result.get("model") or result.get("source_model_id") or "").strip(),
-                    "model": result.get("model"),
-                    "model_id": result.get("model_id"),
-                    "source_model_id_raw": result.get("source_model_id"),
-                    "metrics": numeric_metrics,
-                    "unit": str(result.get("unit") or "unit_or_percent"),
-                    "case_count": parse_int(result.get("case_count")) or profile_case_count,
-                    "pass_count": parse_int(result.get("pass_count")),
-                    "captured_at": captured_at,
-                    "notes": result.get("notes") or profile_notes,
-                }
-            )
-    return rows
-
-
-def parse_int(value: Any) -> int | None:
-    if value is None or value == "":
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def eval_model_candidates(row: dict[str, Any]) -> list[str]:
-    raw_values: list[str] = []
-    for name in ["model_id", "model", "source_model_id", "source_model_id_raw"]:
-        value = row.get(name)
-        if value:
-            raw_values.append(str(value))
-    candidates: set[str] = set()
-    for raw in raw_values:
-        for variant in key_variants(raw):
-            candidates.add(variant)
-            stripped = strip_date_suffix(variant)
-            candidates.add(stripped)
-            if "/" in stripped:
-                candidates.add(stripped.split("/", 1)[1])
-    return sorted(candidate for candidate in candidates if candidate)
-
-
-def normalize_eval_result_row(row: dict[str, Any], *, alias_map: dict[str, str]) -> dict[str, Any]:
-    model_id = None
-    for candidate in eval_model_candidates(row):
-        if candidate in alias_map:
-            model_id = alias_map[candidate]
-            break
-    return {
-        "profile_id": row["profile_id"],
-        "eval_id": row["eval_id"],
-        "model_id": model_id,
-        "source_model_id": row["source_model_id"],
-        "metrics": row["metrics"],
-        "unit": row.get("unit"),
-        "case_count": row.get("case_count"),
-        "pass_count": row.get("pass_count"),
-        "extracted_at": row.get("captured_at"),
-        "notes": row.get("notes"),
-    }
+    model_id = resolve(row["model_id"].strip())
+    for key in ("model", "source_model_id"):
+        if key in row:
+            other = resolve(row[key].strip())
+            if other and other != model_id:
+                raise ValueError("conflicting eval model identifiers")
+    return model_id
 
 
 def normalize_pricing_row(
@@ -3571,7 +3440,7 @@ def normalize_pricing_row(
     regular_input = price_to_per_million(first_present(row, [regular_input_field]), field_name=regular_input_field, source_type=source_type, row=row) if regular_input_field else None
     regular_output = price_to_per_million(first_present(row, [regular_output_field]), field_name=regular_output_field, source_type=source_type, row=row) if regular_output_field else None
     image_pricing = image_pricing_from_row(row) if source_type in IMAGE_PRICING_SOURCE_TYPES else {}
-    image_price_for_snapshot = image_pricing.get("price_per_image") or image_pricing.get("price_per_megapixel") or image_pricing.get("price_per_credit")
+    image_price_for_snapshot = first_present(image_pricing, ["price_per_image", "price_per_megapixel", "price_per_credit"])
     if source_type in IMAGE_PRICING_SOURCE_TYPES and input_price is None:
         input_price = float(image_price_for_snapshot) if image_price_for_snapshot is not None else None
 
@@ -3586,7 +3455,7 @@ def normalize_pricing_row(
         "source_model_id": source_model_id,
         "route": row.get("route") or row.get("id") or row.get("model"),
         "provider": row.get("provider") or row.get("litellm_provider") or row.get("owned_by"),
-        "captured_at": str(row.get("captured_at") or captured_at),
+        "captured_at": str(row.get("captured_at", captured_at) or ""),
         "source_url": str(row.get("source_url") or source_url),
         "currency": str(row.get("currency") or default_currency),
         "unit": str(row.get("unit") or row.get("billing_unit") or ("1 image" if source_type in IMAGE_PRICING_SOURCE_TYPES else default_unit)),
@@ -3603,8 +3472,79 @@ def normalize_pricing_row(
     }
 
 
-def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str, Any] | None:
-    row = conn.execute(
+def _zoned_instant(value: str | None) -> dt.datetime | None:
+    return parse_utc_timestamp(value) if isinstance(value, str) and ZONED_TIMESTAMP.fullmatch(value) else None
+
+
+def promo_deadline(value: str | None) -> dt.datetime | None:
+    # A calendar date includes its last UTC day. Explicit instants are exclusive.
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+        try:
+            return dt.datetime.fromisoformat(value).replace(tzinfo=dt.timezone.utc) + dt.timedelta(days=1)
+        except (ValueError, OverflowError):
+            return None
+    return _zoned_instant(value)
+
+
+def pricing_validity(snapshot: dict[str, Any], as_of: dt.datetime) -> dict[str, Any]:
+    checked = _zoned_instant(snapshot.get("captured_at"))
+    deadline = promo_deadline(snapshot.get("promo_end")) if snapshot.get("promo") else None
+    promo = "none"
+    if snapshot.get("promo"):
+        if not deadline:
+            promo = "unknown"
+        elif deadline <= as_of:
+            promo = "expired"
+        else:
+            promo = "expiring" if deadline - as_of <= dt.timedelta(days=7) else "active"
+
+    validity, basis = "unknown", "unavailable"
+    if not checked or checked > as_of:
+        trigger = "Verify the capture timestamp and rerun now."
+    elif as_of - checked >= dt.timedelta(days=30):
+        validity = "stale"
+        trigger = "Refresh prices and rerun now. The snapshot is at least 30 days old."
+    elif str(snapshot.get("currency") or "").upper() != "USD":
+        trigger = "Import comparable USD prices and rerun."
+    elif any(
+        value is not None and not valid_price_number(value)
+        for value in (snapshot.get("input_price_per_million"), snapshot.get("output_price_per_million"),
+                      snapshot.get("regular_input_price_per_million"), snapshot.get("regular_output_price_per_million"),
+                      *((snapshot.get("image_pricing") or {}).get(key) for key in (
+                          "price_per_image", "price_per_megapixel", "price_per_credit", "credits_per_image"
+                      )))
+    ):
+        trigger = "Verify invalid price amounts and rerun."
+    elif promo == "unknown":
+        trigger = "Verify the promotion end and rerun before relying on this price."
+    elif promo == "expired":
+        trigger = "Recheck regular prices and rerun now. The promotion expired."
+        if not snapshot.get("image_pricing") and all(
+            snapshot.get(f"regular_{side}_price_per_million") is not None for side in ("input", "output")
+        ):
+            validity, basis = "current", "regular"
+        else:
+            validity = "stale"
+    else:
+        validity = "current" if promo == "none" else f"promo_{promo}"
+        basis = "snapshot"
+        refresh = checked + dt.timedelta(days=30)
+        trigger = f"Refresh prices and rerun by {min(refresh, deadline or refresh).isoformat()}."
+    return {
+        "price_checked_at": snapshot.get("captured_at"),
+        "price_as_of": as_of.isoformat(),
+        "price_validity": validity,
+        "price_basis": basis,
+        "promo_status": promo,
+        "rerun_trigger": trigger,
+    }
+
+
+def latest_pricing_snapshot(
+    conn: sqlite3.Connection, model_id: str, *, as_of: dt.datetime | None = None
+) -> dict[str, Any] | None:
+    as_of = as_of or dt.datetime.now(dt.timezone.utc)
+    rows = conn.execute(
         """
         SELECT
             pricing_snapshots.*,
@@ -3613,11 +3553,18 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
         FROM pricing_snapshots
         JOIN pricing_sources ON pricing_sources.id = pricing_snapshots.source_id
         WHERE pricing_snapshots.model_id = ?
-        ORDER BY pricing_snapshots.captured_at DESC, pricing_snapshots.id DESC
-        LIMIT 1
         """,
         (model_id,),
-    ).fetchone()
+    )
+    # Order by instant, breaking ties by import order. Retain a diagnostic
+    # snapshot when every timestamp is missing, malformed or in the future.
+    def order(item: sqlite3.Row) -> tuple[bool, dt.datetime | None, int]:
+        checked = _zoned_instant(item["captured_at"])
+        if not checked or checked > as_of:
+            return False, None, item["id"]
+        return True, checked, item["id"]
+
+    row = max(rows, key=order, default=None)
     if row is None:
         return None
     try:
@@ -3625,7 +3572,7 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
     except Exception:
         raw_json = {}
     image_pricing = raw_json.get("image_pricing") if isinstance(raw_json, dict) and isinstance(raw_json.get("image_pricing"), dict) else {}
-    return {
+    snapshot = {
         "source_type": row["source_type"],
         "source_name": row["source_name"],
         "source_model_id": row["source_model_id"],
@@ -3644,6 +3591,7 @@ def latest_pricing_snapshot(conn: sqlite3.Connection, model_id: str) -> dict[str
         "notes": row["notes"],
         "image_pricing": image_pricing,
     }
+    return {**snapshot, **pricing_validity(snapshot, as_of)}
 
 
 def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dict[str, Any]]:
@@ -3698,29 +3646,10 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
 
 
 def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str) -> list[dict[str, Any]]:
-    rows = list(
-        conn.execute(
-            """
-            SELECT
-                eval_result_scores.*,
-                eval_result_sets.eval_id,
-                eval_result_sets.source_type,
-                eval_result_sets.source_url,
-                eval_result_sets.captured_at
-            FROM eval_result_scores
-            JOIN eval_result_sets ON eval_result_sets.id = eval_result_scores.result_set_id
-            WHERE eval_result_scores.model_id = ?
-              AND eval_result_scores.profile_id = ?
-            ORDER BY eval_result_scores.extracted_at DESC, eval_result_scores.id DESC
-            """,
-            (model_id, profile_id),
-        )
-    )
-    latest: dict[str, sqlite3.Row] = {}
-    for row in rows:
-        key = str(row["metric"])
-        if key not in latest:
-            latest[key] = row
+    latest: dict[str, dict[str, Any]] = {}
+    rows = evaluation.history(conn, model_id, profile_id)
+    for row in sorted(rows, key=lambda item: (item["extracted_at"], item["id"]), reverse=True):
+        latest.setdefault(row["metric"], row)
     return [
         {
             "profile_id": row["profile_id"],
@@ -3823,6 +3752,7 @@ def eval_summary(scores: list[dict[str, Any]]) -> str:
 def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
     if not pricing:
         return "pricing missing"
+    status = f" ({pricing['price_validity']}, basis {pricing['price_basis']})" if "price_validity" in pricing else ""
     image_pricing = pricing.get("image_pricing") if isinstance(pricing.get("image_pricing"), dict) else {}
     if image_pricing:
         parts = []
@@ -3833,16 +3763,17 @@ def report_pricing_summary(pricing: dict[str, Any] | None) -> str:
         if image_pricing.get("price_per_credit") is not None:
             parts.append(f"credit {float(image_pricing['price_per_credit']):.3g}")
         source = pricing.get("source_type") or pricing.get("source_name") or "snapshot"
-        return f"{', '.join(parts) if parts else 'image price present'} from {source}"
+        return f"{', '.join(parts) if parts else 'image price present'} from {source}{status}"
     parts = []
-    if pricing.get("input_price_per_million") is not None:
-        parts.append(f"in {pricing['input_price_per_million']:.3g}")
-    if pricing.get("output_price_per_million") is not None:
-        parts.append(f"out {pricing['output_price_per_million']:.3g}")
+    prefix = "regular_" if pricing.get("price_basis") == "regular" else ""
+    for side, label in (("input", "in"), ("output", "out")):
+        value = pricing.get(f"{prefix}{side}_price_per_million")
+        if value is not None:
+            parts.append(f"{label} {value:.3g}")
     if pricing.get("promo"):
-        parts.append("promo")
+        parts.append(f"promo {pricing.get('promo_status', 'unknown')}")
     source = pricing.get("source_type") or pricing.get("source_name") or "snapshot"
-    return f"{', '.join(parts) if parts else 'price unknown'} from {source}"
+    return f"{', '.join(parts) if parts else 'price unknown'} from {source}{status}"
 
 
 def append_report_section(lines: list[str], title: str, items: list[str], empty: str) -> None:
@@ -3855,18 +3786,23 @@ def append_report_section(lines: list[str], title: str, items: list[str], empty:
 
 def pricing_warning_lines(model_name: str, snapshot: dict[str, Any] | None) -> list[str]:
     if not snapshot:
-        return [f"- `{model_name}` has no dated pricing snapshot yet; registry seed prices are only advisory priors."]
+        return [f"- `{model_name}` has no dated pricing snapshot yet. Import a verified price and rerun. Registry prices are advisory."]
     warnings = []
     if snapshot.get("promo"):
         promo_end = snapshot.get("promo_end") or "unknown"
-        warnings.append(f"- `{model_name}` pricing from `{snapshot.get('source_name')}` is marked promotional/temporary; recheck after `{promo_end}`.")
+        warnings.append(f"- `{model_name}` pricing from `{snapshot.get('source_name')}` is promotional/temporary "
+                        f"({snapshot.get('promo_status')}, end `{promo_end}`).")
         if snapshot.get("regular_input_price_per_million") is None or snapshot.get("regular_output_price_per_million") is None:
             warnings.append(f"- `{model_name}` promotional snapshot does not include complete regular/post-promo prices.")
+    if snapshot.get("promo") or snapshot.get("price_basis") == "unavailable":
+        warnings.append(f"- `{model_name}` price validity is `{snapshot['price_validity']}`. {snapshot['rerun_trigger']}")
+    if snapshot.get("source_type") in {"litellm", "openrouter", "aggregator-image-pricing", "genai-prices", "llm-prices"}:
+        warnings.append(f"- `{model_name}` has an aggregator estimate. Confirm the billed route price before use.")
     return warnings
 
 
 def report_profile_issues(profile_issues: list[str], pricing: dict[str, Any] | None) -> list[str]:
-    if pricing:
+    if pricing and pricing.get("price_basis") != "unavailable":
         return [issue for issue in profile_issues if issue != "missing_price"]
     return profile_issues
 
@@ -3979,31 +3915,42 @@ def latest_metric(scores: list[dict[str, Any]], names: list[str]) -> dict[str, A
     return None
 
 
-def local_eval_quality_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+def local_eval_quality_signal(scores: list[dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any] | None:
+    selectors = spec.get("benchmark_selectors")
+    if not isinstance(selectors, list):
+        return None
+    selected = {
+        name for selector in selectors
+        if isinstance(selector, dict) and selector.get("benchmark") == "local eval"
+        and isinstance(selector.get("metrics"), list)
+        for name in selector["metrics"] if isinstance(name, str)
+    }
     quality_scores: list[float] = []
     metrics: list[str] = []
     raw_values: list[float] = []
     eval_ids: set[str] = set()
+    source_types: set[str] = set()
     for row in scores:
-        metric = str(row.get("metric") or "")
-        if not metric or row.get("score") is None:
+        metric = row["metric"]
+        if metric not in selected or row.get("case_count") == 0:
             continue
-        raw_score = float(row["score"])
-        if metric in LOCAL_EVAL_POSITIVE_QUALITY_METRICS:
-            quality_scores.append(score_from_unit_or_percent(raw_score))
-        elif metric in LOCAL_EVAL_NEGATIVE_QUALITY_METRICS:
-            quality_scores.append(100.0 - score_from_unit_or_percent(raw_score))
-        else:
+        try:
+            value = evaluation.validate_metric(row)
+        except ValueError:
+            continue  # Invalid measurements in a legacy registry cannot drive fit.
+        if value is None:
             continue
+        quality_scores.append(value)
         metrics.append(metric)
-        raw_values.append(raw_score)
-        if row.get("eval_id"):
-            eval_ids.add(str(row["eval_id"]))
+        raw_values.append(row["score"])
+        eval_ids.add(row["eval_id"])
+        source_types.add(evaluation.public_label(row.get("source_type")))
     if not quality_scores:
         return None
     return {
         "score": sum(quality_scores) / len(quality_scores),
-        "source": "local_eval:" + ",".join(sorted(eval_ids)) if eval_ids else "local_eval",
+        "source": "local_eval:" + ",".join(sorted(eval_ids)),
+        "source_types": sorted(source_types),
         "metric": ",".join(metrics),
         "value": sum(raw_values) / len(raw_values),
     }
@@ -4083,18 +4030,6 @@ def evidence_speed_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None
     }
 
 
-def benchmark_price_per_image(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
-    row = latest_metric(scores, ["price_per_image"])
-    if not row:
-        return None
-    return {
-        "price": float(row["score"]),
-        "source": f"benchmark:{row['metric']}",
-        "metric": row["metric"],
-        "value": float(row["score"]),
-    }
-
-
 def pricing_price_per_image(pricing: dict[str, Any] | None) -> dict[str, Any] | None:
     if not pricing:
         return None
@@ -4111,12 +4046,16 @@ def pricing_price_per_image(pricing: dict[str, Any] | None) -> dict[str, Any] | 
 
 
 def evidence_cost_signal(spec: dict[str, Any], pricing: dict[str, Any] | None, scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not pricing:
+        return None
+    basis = pricing.get("price_basis") or pricing_validity(pricing, dt.datetime.now(dt.timezone.utc))["price_basis"]
+    if basis == "unavailable":
+        return None
     constraints = spec.get("constraints") or {}
     max_price_per_image = constraints.get("max_price_per_image")
     if max_price_per_image is not None:
+        # A fresh megapixel or credit quote cannot validate a benchmark's image price.
         price_signal = pricing_price_per_image(pricing)
-        if not price_signal and pricing:
-            price_signal = benchmark_price_per_image(scores)
         if price_signal:
             max_price = float(max_price_per_image)
             price = float(price_signal["price"])
@@ -4128,18 +4067,15 @@ def evidence_cost_signal(spec: dict[str, Any], pricing: dict[str, Any] | None, s
                 "max_value": max_price,
             }
 
-    if pricing:
+    if not pricing.get("image_pricing"):
+        prefix = "regular_" if basis == "regular" else ""
         parts = []
         max_in = constraints.get("max_input_price_per_million")
-        input_price = pricing.get("input_price_per_million")
-        if pricing.get("promo") and pricing.get("regular_input_price_per_million") is not None:
-            input_price = pricing.get("regular_input_price_per_million")
+        input_price = pricing.get(f"{prefix}input_price_per_million")
         if max_in is not None and input_price is not None:
             parts.append(score_price_against_max(float(input_price), float(max_in)))
         max_out = constraints.get("max_output_price_per_million")
-        output_price = pricing.get("output_price_per_million")
-        if pricing.get("promo") and pricing.get("regular_output_price_per_million") is not None:
-            output_price = pricing.get("regular_output_price_per_million")
+        output_price = pricing.get(f"{prefix}output_price_per_million")
         if max_out is not None and output_price is not None:
             parts.append(score_price_against_max(float(output_price), float(max_out)))
         if parts:
@@ -4159,6 +4095,7 @@ def evidence_adjusted_component_scores(
     pricing: dict[str, Any] | None,
     benchmark_scores: list[dict[str, Any]],
     local_eval_scores: list[dict[str, Any]],
+    price_as_of: dt.datetime | None = None,
 ) -> dict[str, Any]:
     components = {
         "quality": {"score": float(row["quality_prior"]), "source": "seed_prior", "metric": None, "value": float(row["quality_prior"])},
@@ -4167,12 +4104,21 @@ def evidence_adjusted_component_scores(
     }
     # Keep display-only evidence out of the score even if a future scorer supports its metric.
     benchmark_scores = [score for score in benchmark_scores if not score.get("advisory_only")]
-    quality = local_eval_quality_signal(local_eval_scores) or evidence_quality_signal(benchmark_scores)
+    quality = local_eval_quality_signal(local_eval_scores, spec) or evidence_quality_signal(benchmark_scores)
     if quality:
         components["quality"] = quality
     cost = evidence_cost_signal(spec, pricing, benchmark_scores)
     if cost:
         components["cost"] = cost
+    else:
+        # Never resurrect a temporary free seed after its promotion ended.
+        as_of = price_as_of or dt.datetime.now(dt.timezone.utc)
+        for route in safe_routes_from_row(row):
+            if route.get("route") == row["route"] and route.get("promo_end"):
+                deadline = promo_deadline(route["promo_end"])
+                if not deadline or deadline <= as_of:
+                    components["cost"] = {"score": 0.0, "source": "expired_promo_seed", "metric": None, "value": None}
+                    break
     speed = evidence_speed_signal(benchmark_scores)
     if speed:
         components["speed"] = speed
@@ -4180,7 +4126,7 @@ def evidence_adjusted_component_scores(
         components["speed"]["measurement"] = "unknown"
     weights = fit_weights(spec.get("weights") or {})
     for name, evidence in components.items():
-        evidence["used_as_fit_score_input"] = weights[name] > 0
+        evidence["used_as_fit_score_input"] = weights[name] > 0 and evidence["source"] != "expired_promo_seed"
     components["used_as_fit_score_input"] = any(
         evidence["used_as_fit_score_input"] and evidence["source"] != "seed_prior"
         for evidence in components.values()
@@ -4249,6 +4195,7 @@ def score_model(
     local_eval_scores: list[dict[str, Any]] | None = None,
     *,
     offline: bool = False,
+    price_as_of: dt.datetime | None = None,
 ) -> tuple[float | None, dict[str, Any]]:
     weights = spec.get("weights") or {}
     normalized_weights = fit_weights(weights)
@@ -4292,7 +4239,7 @@ def score_model(
 
     benchmark_scores = [score for score in benchmark_scores or [] if not curated.is_curated(score)]
     local_eval_scores = local_eval_scores or []
-    evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores, local_eval_scores)
+    evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores, local_eval_scores, price_as_of)
     quality_score = float(evidence_scores["quality"]["score"])
     cost_score = float(evidence_scores["cost"]["score"])
     speed_score = float(evidence_scores["speed"]["score"])
@@ -4301,12 +4248,12 @@ def score_model(
     max_in = constraints.get("max_input_price_per_million")
     max_out = constraints.get("max_output_price_per_million")
     price_penalty = 0.0
-    if max_in is not None and row["input_price_per_million"] is not None:
-        if row["input_price_per_million"] > float(max_in):
-            price_penalty += 25.0
-    if max_out is not None and row["output_price_per_million"] is not None:
-        if row["output_price_per_million"] > float(max_out):
-            price_penalty += 25.0
+    # Evidence already measures price against the task cap. Seed penalties
+    # apply only when the seed itself supplies the cost score.
+    if normalized_weights["cost"] > 0 and evidence_scores["cost"]["source"] == "seed_prior":
+        for cap, price in ((max_in, row["input_price_per_million"]), (max_out, row["output_price_per_million"])):
+            if cap is not None and price is not None and price > float(cap):
+                price_penalty += 25.0
 
     score = (
         normalized_weights["quality"] * quality_score
@@ -5349,6 +5296,7 @@ def command_pricing_import(args: argparse.Namespace) -> int:
     source_path = Path(args.file)
     payload = load_json_value(source_path)
     captured_at = args.captured_at or now()
+    price_as_of = dt.datetime.now(dt.timezone.utc)
     source_name = args.name or source_path.stem or source_type
     with connect(Path(args.db)) as conn:
         alias_map = build_model_alias_map(conn)
@@ -5426,6 +5374,11 @@ def command_pricing_import(args: argparse.Namespace) -> int:
                 {
                     "model_id": item["model_id"],
                     "source_model_id": item["source_model_id"],
+                    **pricing_validity(item, price_as_of),
+                    "source_url": item["source_url"],
+                    "currency": item["currency"],
+                    "regular_input_price_per_million": item.get("regular_input_price_per_million"),
+                    "regular_output_price_per_million": item.get("regular_output_price_per_million"),
                     "input_price_per_million": item.get("input_price_per_million"),
                     "output_price_per_million": item.get("output_price_per_million"),
                     "unit": item.get("unit"),
@@ -5602,38 +5555,49 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
 
 def command_eval_import(args: argparse.Namespace) -> int:
     source_path = Path(args.file)
-    payload = load_json_value(source_path)
-    captured_at = args.captured_at or (payload.get("captured_at") if isinstance(payload, dict) else None) or now()
-    source_url = args.source_url or (payload.get("source", {}).get("url") if isinstance(payload, dict) and isinstance(payload.get("source"), dict) else None)
-    if not source_url:
-        raise ValueError("eval-import requires --source-url or source.url in the payload")
-    rows = eval_result_rows_from_payload(payload, default_captured_at=captured_at)
-    with connect(Path(args.db)) as conn:
-        alias_map = build_model_alias_map(conn)
+    rows, source_type, source_url, captured_at = evaluation.read(args)
+    if collect_openclaw_policy_sensitive_paths([rows, source_type, source_url, args.notes]):
+        raise ValueError("sensitive data is not allowed in eval aggregates")
+    # Use the initialized registry directly. The shared connect() also performs
+    # migrations and route pruning, which are outside an eval import.
+    mode = "ro" if args.dry_run else "rw"
+    uri = Path(args.db).resolve().as_uri() + "?mode=" + mode
+    with contextlib.closing(sqlite3.connect(uri, uri=True)) as conn, conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("BEGIN" if args.dry_run else "BEGIN IMMEDIATE")
+        if captured_at is None:
+            captured_at = evaluation.fill_capture_times(conn, rows, source_type, source_url, now())
+        alias_map = build_model_alias_map(conn, unique=True)
+        registered = {row["id"] for row in conn.execute("SELECT id FROM models")}
         known_profiles = {row["id"] for row in conn.execute("SELECT id FROM tasks")} | set(DEFAULT_TASK_SPECS)
-        normalized = [normalize_eval_result_row(row, alias_map=alias_map) for row in rows]
-
         imported: list[dict[str, Any]] = []
         unmatched: list[str] = []
         unknown_profiles: list[str] = []
-        skipped_without_metrics: list[str] = []
-        result_sets: dict[tuple[str, str], int] = {}
+        unchanged = 0
+        indexes = {}
+        result_sets: dict[tuple[str, str, str], int] = {}
 
-        for item in normalized:
-            profile_id = str(item["profile_id"])
-            eval_id = str(item["eval_id"])
-            source_model_id = str(item.get("source_model_id") or "<missing-model-id>")
+        for item in rows:
+            profile_id = item["profile_id"]
+            eval_id = item["eval_id"]
+            source_model_id = item["model_id"]
+            model_id = eval_model_id(item, alias_map, registered)
             if profile_id not in known_profiles:
                 unknown_profiles.append(profile_id)
                 continue
-            if not item.get("model_id"):
+            if not model_id:
                 unmatched.append(source_model_id)
                 continue
-            metrics = item.get("metrics") or {}
+            item["model_id"] = model_id
+            scope = (model_id, profile_id)
+            if scope not in indexes:
+                indexes[scope] = evaluation.replay_index(conn, *scope)
+            metrics = evaluation.new_metrics(item, indexes[scope], source_type, source_url)
+            unchanged += len(item["metrics"]) - len(metrics)
             if not metrics:
-                skipped_without_metrics.append(source_model_id)
                 continue
-            result_set_key = (profile_id, eval_id)
+            result_set_key = (profile_id, eval_id, item["extracted_at"])
             result_set_id = result_sets.get(result_set_key)
             if result_set_id is None and not args.dry_run:
                 cur = conn.execute(
@@ -5647,11 +5611,11 @@ def command_eval_import(args: argparse.Namespace) -> int:
                     (
                         profile_id,
                         eval_id,
-                        args.source_type,
+                        source_type,
                         source_url,
-                        captured_at,
+                        item["extracted_at"],
                         str(source_path),
-                        item.get("case_count"),
+                        item["profile_case_count"],
                         args.notes or item.get("notes"),
                         now(),
                     ),
@@ -5677,7 +5641,7 @@ def command_eval_import(args: argparse.Namespace) -> int:
                             item.get("unit"),
                             item.get("case_count"),
                             item.get("pass_count"),
-                            item.get("extracted_at") or captured_at,
+                            item["extracted_at"],
                             item.get("notes"),
                         ),
                     )
@@ -5691,12 +5655,10 @@ def command_eval_import(args: argparse.Namespace) -> int:
                         "score": score,
                     }
                 )
-        if not args.dry_run:
-            conn.commit()
 
     result = {
-        "schema_version": EVAL_RESULT_SCHEMA_VERSION,
-        "source_type": args.source_type,
+        "schema_version": evaluation.SCHEMA,
+        "source_type": source_type,
         "source_url": source_url,
         "captured_at": captured_at,
         "dry_run": bool(args.dry_run),
@@ -5704,7 +5666,7 @@ def command_eval_import(args: argparse.Namespace) -> int:
         "secret_safe": True,
         "no_provider_calls": True,
         "writes": {
-            "eval_result_tables": not args.dry_run,
+            "eval_result_tables": bool(imported) and not args.dry_run,
             "openclaw_config": False,
             "litellm_config": False,
             "gateway_config": False,
@@ -5712,11 +5674,12 @@ def command_eval_import(args: argparse.Namespace) -> int:
         },
         "rows_seen": len(rows),
         "imported_scores": len(imported),
+        "unchanged_scores": unchanged,
         "matched_models": sorted({row["model_id"] for row in imported}),
         "profile_ids": sorted({row["profile_id"] for row in imported}),
         "unmatched": sorted(set(unmatched)),
         "unknown_profiles": sorted(set(unknown_profiles)),
-        "skipped_without_metrics": sorted(set(skipped_without_metrics)),
+        "skipped_without_metrics": [],
         "scores": imported,
     }
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True, sort_keys=True))
@@ -5732,8 +5695,9 @@ def build_recommendation_result(
 ) -> tuple[dict[str, Any], list[tuple[float, sqlite3.Row, dict[str, Any]]]]:
     scored = []
     ineligible = []
+    price_as_of = dt.datetime.now(dt.timezone.utc)
     for row in fetch_models(conn):
-        pricing = latest_pricing_snapshot(conn, row["id"])
+        pricing = latest_pricing_snapshot(conn, row["id"], as_of=price_as_of)
         benchmark_scores = curated.for_task(latest_benchmark_scores(conn, row["id"]), task_spec)
         local_eval_scores = latest_eval_scores(conn, row["id"], task_spec["id"])
         score, rationale = score_model(
@@ -5742,9 +5706,14 @@ def build_recommendation_result(
             pricing=pricing,
             benchmark_scores=benchmark_scores,
             local_eval_scores=local_eval_scores,
+            price_as_of=price_as_of,
         )
         rationale["pricing_snapshot"] = pricing
         rationale["pricing_warnings"] = pricing_warning_lines(row["canonical_name"], pricing)
+        if rationale["score_components"].get("cost_source") == "expired_promo_seed":
+            rationale["pricing_warnings"].append(
+                f"- `{row['canonical_name']}` gets no cost credit for its expired promotional seed. Refresh pricing and rerun."
+            )
         rationale["benchmark_scores"] = benchmark_scores
         rationale["benchmark_summary"] = benchmark_summary(benchmark_scores)
         rationale["local_eval_scores"] = local_eval_scores
@@ -5834,8 +5803,11 @@ def build_recommendation_result(
             "needs_route_discovery": [row["model_id"] for row in recommendations if row["route_readiness"] == "needs_route_discovery"],
         },
         "pricing": {
+            "as_of": price_as_of.isoformat(),
             "snapshots_present": [row["model_id"] for row in recommendations if row.get("pricing_snapshot")],
             "snapshots_missing": [row["model_id"] for row in recommendations if not row.get("pricing_snapshot")],
+            "snapshots_unusable": [row["model_id"] for row in recommendations
+                                   if (row.get("pricing_snapshot") or {}).get("price_basis") == "unavailable"],
             "used_as_fit_score_input": any(row["rationale"]["score_components"].get("pricing_used_in_score") for row in recommendations),
         },
         "benchmarks": {
@@ -5883,6 +5855,7 @@ def command_recommend(args: argparse.Namespace) -> int:
                 "run_id": run_id,
                 "task_id": task_spec["id"],
                 "generated_at": now(),
+                "price_as_of": result["pricing"]["as_of"],
                 "eligibility": result["eligibility"],
             }
             conn.execute(
@@ -5907,6 +5880,11 @@ def compact_policy_recommendation(row: dict[str, Any]) -> dict[str, Any]:
     if pricing:
         pricing_summary = {
             "source": pricing.get("source_type") or pricing.get("source_name"),
+            **{key: pricing[key] for key in (
+                "price_checked_at", "price_as_of", "price_validity", "price_basis", "rerun_trigger",
+                "currency", "unit", "promo_end", "promo_status",
+                "regular_input_price_per_million", "regular_output_price_per_million",
+            ) if key in pricing},
             "captured_at": pricing.get("captured_at"),
             "input_price_per_million": pricing.get("input_price_per_million"),
             "output_price_per_million": pricing.get("output_price_per_million"),
@@ -5951,6 +5929,8 @@ def compact_policy_recommendation(row: dict[str, Any]) -> dict[str, Any]:
                 "eval_id": score.get("eval_id"),
                 "metric": score.get("metric"),
                 "score": score.get("score"),
+                "source_type": evaluation.public_label(score.get("source_type")),
+                "unit": score.get("unit"),
                 "case_count": score.get("case_count"),
                 "pass_count": score.get("pass_count"),
                 "extracted_at": score.get("extracted_at"),
@@ -6016,6 +5996,7 @@ def openclaw_policy_profile(result: dict[str, Any]) -> dict[str, Any]:
         },
         "evidence_gaps": {
             "missing_pricing_snapshot_model_ids": result["pricing"]["snapshots_missing"],
+            "unusable_pricing_snapshot_model_ids": result["pricing"]["snapshots_unusable"],
             "missing_benchmark_score_model_ids": result["benchmarks"]["scores_missing"],
             "missing_local_eval_result_model_ids": result["local_evals"]["scores_missing"],
             "hard_gate_excluded_model_ids": result["eligibility"]["ineligible_model_ids"],
@@ -6147,8 +6128,43 @@ def valid_policy_eval_metric(metric: Any, profile_id: str) -> bool:
         return False
     if not all(isinstance(metric.get(key), str) and metric[key].strip() for key in ("eval_id", "metric")):
         return False
-    score = metric.get("score")
-    return type(score) is int or (isinstance(score, float) and math.isfinite(score))
+    if "score" not in metric:
+        return False
+    try:
+        evaluation.validate_metric(metric)
+        if "source_type" in metric:
+            evaluation.source_label(metric["source_type"])
+        if "extracted_at" in metric:
+            evaluation.timestamp(metric["extracted_at"])
+    except ValueError:
+        return False
+    return True
+
+
+def valid_policy_selectors(selectors: Any) -> bool:
+    return isinstance(selectors, list) and all(
+        isinstance(selector, dict)
+        and isinstance(selector.get("benchmark"), str) and selector["benchmark"].strip()
+        and isinstance(selector.get("metrics"), list)
+        and all(isinstance(metric, str) and metric.strip() for metric in selector["metrics"])
+        for selector in selectors
+    )
+
+
+def policy_quality_enabled(profile: dict[str, Any]) -> bool:
+    policy = profile.get("score_policy")
+    if not isinstance(policy, dict):
+        return False
+    task = profile.get("task_profile")
+    weights = policy.get("normalized_weights", task.get("weights") if isinstance(task, dict) else None)
+    if "normalized_weights" not in policy and not weights:
+        return True  # Minimal v1 bundles omitted the default weights.
+    if not isinstance(weights, dict):
+        return False
+    quality = weights.get("quality")
+    if type(quality) not in (int, float) or not quality > 0:
+        return False
+    return quality <= 1 if "normalized_weights" in policy else quality < math.inf
 
 
 def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False) -> dict[str, Any]:
@@ -6281,6 +6297,15 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
         groups = {key: [] for key in ("runnable_now", "needs_key", "needs_route", "needs_route_discovery")}
         previous_score = 100.0
         missing_eval_ids: list[str] = []
+        # A local task may reuse a built-in ID with different or empty selectors.
+        # Only older bundles that omit selectors inherit the registered defaults.
+        spec = profile.get("task_profile", {})
+        if isinstance(spec, dict) and "benchmark_selectors" not in spec:
+            spec = DEFAULT_TASK_SPECS.get(profile_id, {})
+        elif not isinstance(spec, dict) or not valid_policy_selectors(spec["benchmark_selectors"]):
+            block("profile_benchmark_selectors", f"{profile_id} must declare a list of benchmark selectors with metric names")
+            spec = {}
+        has_quality = False
         eval_summaries: dict[str, str] = {}
         for rec_index, recommendation in enumerate(recommendations):
             rec_path = f"{profile_path}.recommendations[{rec_index}]"
@@ -6333,6 +6358,8 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
                 if not isinstance(summary, str) or not summary.strip():
                     block("recommendation_local_eval_summary", f"{rec_path}.local_eval_summary must describe the metrics")
                     continue
+                if local_eval_quality_signal(metrics, spec) is not None:
+                    has_quality = True
                 eval_summaries[model_id] = summary
             else:
                 missing_eval_ids.append(model_id)
@@ -6383,11 +6410,12 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
                 or (used and not present_eval_ids)
             ):
                 block("local_eval_consistency", f"{profile_id} local eval evidence must match recommendation metrics")
-        if present_eval_ids:
+        if (has_quality and policy_quality_enabled(profile) and isinstance(evidence, dict)
+                and evidence.get("used_as_fit_score_input") is True):
             facts["profiles_with_local_eval"].append(profile_id)
         else:
             facts["profiles_missing_local_eval"].append(profile_id)
-            message = f"{profile_id} has no local eval scores in this bundle"
+            message = f"{profile_id} has no local quality metric contributing to this task"
             if require_local_eval:
                 block("local_eval_required", message)
             else:
@@ -6526,6 +6554,7 @@ def command_report(args: argparse.Namespace) -> int:
         f"- Task: {task_spec.get('name', run['task_id'])}",
         f"- Task ID: `{run['task_id']}`",
         f"- Created: {run['created_at']}",
+        f"- Price/quality ranking as of `{run_summary.get('price_as_of', run['created_at'])}`.",
         f"- Status: {run['status']}",
     ]
     if any(_AA_BENCHMARK in row["rationale_json"] for row in rows):
@@ -6602,7 +6631,11 @@ def command_report(args: argparse.Namespace) -> int:
             if not image_pricing and pricing.get("output_price_per_million") is not None:
                 price_bits.append(f"output {pricing['output_price_per_million']:.6g}")
             if pricing.get("promo"):
-                price_bits.append("promo")
+                price_bits.append(f"promo {pricing.get('promo_status', 'unknown')} ending {pricing.get('promo_end') or 'unknown'}")
+                for side in ("input", "output"):
+                    regular = pricing.get(f"regular_{side}_price_per_million")
+                    if regular is not None:
+                        price_bits.append(f"regular {side} {regular:.6g}")
             pricing_lines.append(
                 "- `{model}`: {prices} {currency}/{unit}, source `{source}` captured `{captured}` ({url})".format(
                     model=row["canonical_name"],
@@ -6614,6 +6647,9 @@ def command_report(args: argparse.Namespace) -> int:
                     url=pricing.get("source_url") or "unknown",
                 )
             )
+            if "price_validity" in pricing:
+                pricing_lines.append(f"  - Price validity `{pricing['price_validity']}`, basis `{pricing['price_basis']}`. "
+                                     f"{pricing['rerun_trigger']}")
         else:
             missing_pricing.append(row["canonical_name"])
         for warning in rationale.get("pricing_warnings") or []:
@@ -6641,7 +6677,8 @@ def command_report(args: argparse.Namespace) -> int:
         missing_required = rationale.get("required_missing") or []
         if int(row["rank"]) <= 5 and not missing_required:
             try_first_lines.append(brief_line)
-        if "low_cost" in capabilities or "cheap_extraction" in capabilities or float(rationale.get("cost_prior") or 0) >= 90:
+        if (rationale.get("score_components", {}).get("cost_source") != "expired_promo_seed"
+                and ("low_cost" in capabilities or "cheap_extraction" in capabilities or float(rationale.get("cost_prior") or 0) >= 90)):
             budget_lines.append(brief_line)
         if "judge" in capabilities or str(row["recommendation_role"]).startswith("premium"):
             premium_lines.append(brief_line)
@@ -6650,6 +6687,8 @@ def command_report(args: argparse.Namespace) -> int:
         gaps = []
         if not pricing:
             gaps.append("pricing")
+        elif pricing.get("price_basis") == "unavailable":
+            gaps.append(f"pricing ({pricing['price_validity']})")
         if not benchmark_scores:
             gaps.append("benchmarks")
         if not local_eval_scores:
@@ -6768,6 +6807,8 @@ def command_report(args: argparse.Namespace) -> int:
                 source=pricing.get("source_type") or pricing.get("source_name") or "snapshot",
                 captured=pricing.get("captured_at") or "unknown",
             )
+            if "price_validity" in pricing:
+                pricing_text += f" ({pricing['price_validity']})"
         else:
             pricing_text = "missing"
         benchmark_text = benchmark_summary(rationale.get("benchmark_scores") or [])
@@ -6829,7 +6870,11 @@ def route_fit(conn: sqlite3.Connection, model: sqlite3.Row, spec: dict[str, Any]
         "quality": components["quality_score"],
         "missing_capabilities": rationale["required_missing"],
         "local_eval": components["local_eval_used_in_score"],
-        "pricing": bool(pricing),
+        "local_eval_sources": (
+            rationale["evidence_adjusted_scores"]["quality"]["source_types"]
+            if components["local_eval_used_in_score"] else []
+        ),
+        "pricing": bool(pricing and pricing["price_basis"] != "unavailable"),
         "benchmarks": bool(benchmarks),
     }
 
@@ -6992,7 +7037,7 @@ def build_parser() -> argparse.ArgumentParser:
     eval_import_p = sub.add_parser("eval-import", help="import sanitized local eval result metrics without provider calls")
     eval_import_p.add_argument("--file", required=True, help="sanitized eval-result JSON file")
     eval_import_p.add_argument("--source-url", help="source URL or repo-relative fixture/report path for attribution")
-    eval_import_p.add_argument("--source-type", default="sanitized-openclaw-eval")
+    eval_import_p.add_argument("--source-type", help="public source label, defaults to payload source.type or sanitized-openclaw-eval")
     eval_import_p.add_argument("--captured-at", help="ISO timestamp; defaults to payload captured_at or now")
     eval_import_p.add_argument("--notes", default="")
     eval_import_p.add_argument("--dry-run", action="store_true")
@@ -7016,7 +7061,7 @@ def build_parser() -> argparse.ArgumentParser:
     policy_lint_p.add_argument(
         "--require-local-eval",
         action="store_true",
-        help="treat profiles without local eval scores as blockers instead of warnings",
+        help="require at least one task-specific local quality metric used in fit per profile",
     )
     policy_lint_p.add_argument("--pretty", action="store_true")
     policy_lint_p.set_defaults(func=command_policy_lint)

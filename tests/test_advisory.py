@@ -155,3 +155,66 @@ class RouteTests(unittest.TestCase):
         path.write_text(json.dumps(spec))
         self.assertIsNone(self.report()["reviewer"]["selection"]["best_fit"])
         self.call("route-advisory", "--as-of", "2026-07-13T00:00:00+01:60", error=True)
+
+    def test_configured_activity_stays_separate_from_task_evidence(self):
+        activity = {"window_start": "2026-07-10T13:00:00Z", "sessions": 3, "input_tokens": 600,
+                    "output_tokens": 90, "estimated_usd": 0.05, "last_run_aborts": 1}
+        execution = {"window_start": "2026-07-10T13:00:00Z", "runs": 3, "completed": 2, "mean_runtime_ms": 600}
+        self.rows[:] = [dict(model_id=m, role="main", provider="openai", route="openai/" + m,
+                             configured_order=i, ready=None, privacy="unknown")
+                        for i, m in enumerate(["gpt-6.1-sol", "gpt-6-sol"], 1)]
+        self.rows[0].update(activity=activity, execution=execution)
+        self.ingest()
+        report = self.report()["main"]
+        self.assertIn("configured_routes_share_provider", report["resilience_warnings"])
+        self.assertEqual(report["configured_order"], ["openai/gpt-6.1-sol", "openai/gpt-6-sol"])
+        self.assertEqual(report["fallback_order"], [])
+        self.assertTrue(all(v is None for v in report["selection"].values()))
+        observed = next(r for r in report["routes"] if "activity" in r)
+        self.assertEqual(observed["activity"], activity)
+        self.assertEqual(observed["execution"], execution)
+        self.assertEqual(observed["evidence"], "blocked")
+        for name in ("success_rate", "failures", "usd_per_success", "tokens_per_success", "ready"):
+            self.assertIsNone(observed[name])
+        self.assertEqual(self.report()["coding"]["routes"], [])
+
+    def test_aggregate_fields_do_not_admit_raw_payloads_or_invalid_counts(self):
+        initial = self.rows[0]
+        start = "2026-07-01T00:00:00Z"
+        for bad in [
+            {"activity": {"sessions": 3, "window_start": start, "user": "private-value"}},
+            {"activity": {"sessions": 3, "window_start": start, "last_run_aborts": 4}},
+            {"activity": {"sessions": 3, "window_start": start, "estimated_usd": float("inf")}},
+            {"activity": {"sessions": 3, "window_start": start, "output_tokens": True}},
+            {"activity": {"sessions": 1, "window_start": self.payload["captured_at"]}},
+            {"execution": {"runs": 2, "completed": 3, "window_start": start}},
+            {"execution": {"runs": 1, "window_start": start}},
+            {"configured_order": True}, {"fallbacks": -2}, {"input_tokens": 2.5},
+        ]:
+            self.rows[0] = {**initial, **bad}
+            self.assertNotIn("private-value", self.ingest(error=True))
+        self.assertFalse(self.report()["reviewer"]["routes"])
+
+    def test_excluded_model_provider_through_intermediary_and_efficiency(self):
+        self.rows[0].update(input_tokens=900, output_tokens=90, fallbacks=2)
+        self.rows[1].update(provider="proxy")
+        self.ingest()
+        view = self.report("--exclude-provider", "GoOgLe", "--allow-provider", "proxy",
+                           "--allow-provider", "dashscope")["reviewer"]
+        self.assertIsNone(next(r for r in view["routes"] if r["model_id"] == "gemini-3-5-flash")["tokens_per_success"])
+        self.assertIn("provider_excluded", next(r for r in view["routes"] if r["provider"] == "proxy")["gates"])
+        self.assertFalse(view["fallback_order"])
+        row = next(r for r in view["routes"] if r["model_id"] == "qwen3-7-max")
+        self.assertEqual((row["failures"], row["fallbacks"], row["tokens_per_success"]), (1, 2, 110))
+        self.assertEqual(row["evidence"], "limited")
+        self.assertIsNone(self.report("--exclude-provider", "proxy", "--exclude-provider", "dashscope")
+                          ["reviewer"]["selection"]["best_runnable"])
+
+    def test_shared_provider_across_case_variants(self):
+        self.rows[0].update(provider="Example", configured_order=2)
+        self.rows[1].update(provider="example", configured_order=1)
+        self.ingest()
+        view = self.report("--allow-provider", "EXAMPLE")["reviewer"]
+        self.assertIn("shared_provider", view["resilience_warnings"])
+        self.assertIn("configured_routes_share_provider", view["resilience_warnings"])
+        self.assertEqual(len(view["fallback_order"]), 1)

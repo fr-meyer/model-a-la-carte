@@ -1,6 +1,7 @@
 id: pr-036-model-selection-evidence
 title: Complete task-specific model selection and evidence recovery
-status: implemented
+status: merged
+merge_commit: dc1b88dbbd6d1cde2f61778aa0223547825d4436
 branch: feat/complete-evidence
 base_branch: dev
 github:

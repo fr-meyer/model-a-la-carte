@@ -66,12 +66,12 @@
   },
   "branch_policies": [
     {
-      "name": "complete_evidence_to_dev",
+      "name": "operational_evidence_to_dev",
       "base_refs": [
         "dev"
       ],
       "head_refs": [
-        "feat/complete-evidence"
+        "feat/operational-evidence"
       ],
       "commit_actor": "human_approved_agent_assisted",
       "push_actor": "mergeguez_explicit_override",
