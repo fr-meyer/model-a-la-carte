@@ -98,7 +98,8 @@ validation:
     - command: scripts/model-carte-smoke
       status: passed
     - command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
-      status: pending
+      status: passed
+      head_sha: 761bf9b065e84a1564dfdd25f265351c8f26e2b4
   github_actions:
     - run_id: 52461474206
       attempt: 3
@@ -122,6 +123,7 @@ validation:
       head_sha: null
       status: pending
 publication:
+  preparation_pr: 65
   release_pr: null
   final_main_target_sha: null
   annotated_tag_object_sha: null

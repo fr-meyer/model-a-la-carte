@@ -4,7 +4,7 @@ status: implemented
 branch: release/v0.3.0
 base_branch: dev
 github:
-  pull_request: null
+  pull_request: 65
 scope:
   - Close PR 64 with its exact integration and CI results.
   - Align package, CLI and request versions. Include smoke tools and test fixtures in the source distribution.
@@ -23,7 +23,7 @@ validation:
   - scripts/model-carte-smoke
   - git diff --check origin/dev...HEAD
 post_merge_expected:
-  pull_request: null
+  pull_request: 65
   base_branch: dev
   head_branch: release/v0.3.0
   head_sha: merge-plan-exact-head
