@@ -177,7 +177,7 @@ def assess(obs, fit, args, as_of):
         gates.append("unverified_candidate")
     if fit["missing_capabilities"]:
         gates.append("missing_capabilities")
-    if ((args.allow_provider and obs["provider"] not in args.allow_provider)
+    if ((args.allow_provider and obs["provider"].casefold() not in args.allow_provider)
             or obs["provider"].casefold() in args.exclude_provider
             or fit["model_provider"].casefold() in args.exclude_provider):
         gates.append("provider_excluded")
@@ -211,6 +211,10 @@ def assess(obs, fit, args, as_of):
             "evidence": confidence, "tokens_per_success": tokens,
             "failures": obs["tasks"] - successes if successes is not None else None,
             "usd_per_success": cost, "runnable": not gates and obs["ready"] is True}
+
+
+def domain(row, name):
+    return row[name].casefold() if name == "provider" else row.get(name)
 
 
 def profile(db, role, args, as_of, models):
@@ -247,7 +251,7 @@ def profile(db, role, args, as_of, models):
         warnings.append("single_runnable_route")
     else:
         for name in ("provider", "failure_domain", "budget_domain"):
-            domains = {r.get(name) for r in runnable}
+            domains = {domain(r, name) for r in runnable}
             if None in domains:
                 warnings.append(f"unknown_{name}")
             elif len(domains) == 1:
@@ -255,7 +259,7 @@ def profile(db, role, args, as_of, models):
     configured = sorted((r for r in rows if "configured_order" in r), key=lambda r: r["configured_order"])
     if len({r["configured_order"] for r in configured}) != len(configured):
         warnings.append("conflicting_configured_positions")
-    if len(configured) > 1 and len({r["provider"] for r in configured}) == 1:
+    if len(configured) > 1 and len({domain(r, "provider") for r in configured}) == 1:
         warnings.append("configured_routes_share_provider")
     selection = {key: {"model_id": value["model_id"], "route": value["route"]} if value else None
                  for key, value in choices.items()}
@@ -264,7 +268,7 @@ def profile(db, role, args, as_of, models):
     if primary:
         # Try independent failure domains before a second route on the same provider.
         def overlap(candidate):
-            return sum(not candidate.get(k) or not primary.get(k) or candidate[k] == primary[k]
+            return sum(not candidate.get(k) or not primary.get(k) or domain(candidate, k) == domain(primary, k)
                        for k in ("provider", "failure_domain", "budget_domain"))
         fallbacks = [r["route"] for r in sorted(runnable[1:], key=overlap)]
     return {"profile_id": profile_id, "selection": selection, "fallback_order": fallbacks,
@@ -311,6 +315,7 @@ def advisory(args):
     if not all(label(provider) for provider in (args.allow_provider or []) + args.exclude_provider):
         raise ValueError("use only public provider identifiers")
     args.exclude_provider = sorted({p.casefold() for p in args.exclude_provider})
+    args.allow_provider = sorted({p.casefold() for p in args.allow_provider or []})
     if not 0 <= args.min_success_rate <= 1 or args.max_age_days < 1:
         raise ValueError("expected a success rate in [0, 1] and positive max age")
     if args.max_usd_per_success is not None and (

@@ -2810,8 +2810,34 @@ def parse_float(value: Any) -> float | None:
         return None
 
 
+PRICE_LITERAL = re.compile(
+    r"\$?[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+)
+
+
+def valid_price_number(value: Any) -> bool:
+    return type(value) in (int, float) and 0 <= value <= sys.float_info.max
+
+
+def price_amount(value: Any, field_name: str, *, openrouter: bool = False) -> float | None:
+    """Validate a supplied price before SQLite can coerce booleans or NaN."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, dict) and ("base" in value or "price" in value):
+        return price_amount(value.get("base", value.get("price")), field_name, openrouter=openrouter)
+    if isinstance(value, str):
+        value = value.strip()
+        if PRICE_LITERAL.fullmatch(value):
+            value = float(value.removeprefix("$").replace(",", ""))
+    if openrouter and value == -1:  # Variable pricing, no quoted rate.
+        return None
+    if valid_price_number(value):
+        return float(value)
+    raise ValueError(f"Invalid price for {field_name}: expected a finite non-negative amount")
+
+
 def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: dict[str, Any]) -> float | None:
-    parsed = parse_float(value)
+    parsed = price_amount(value, field_name, openrouter=source_type == "openrouter")
     if parsed is None:
         return None
     field = field_name.lower()
@@ -2825,7 +2851,7 @@ def price_to_per_million(value: Any, *, field_name: str, source_type: str, row: 
         or "token" in unit and "million" not in unit and "1m" not in unit
     )
     if source_price_is_single_unit:
-        return parsed * 1_000_000
+        return price_amount(parsed * 1_000_000, field_name)
     return parsed
 
 
@@ -2945,12 +2971,12 @@ def image_pricing_from_row(row: dict[str, Any]) -> dict[str, Any]:
     price_per_credit_field = next((name for name in price_per_credit_field_names if first_present(row, [name]) is not None), "")
     credits_field = next((name for name in credits_field_names if first_present(row, [name]) is not None), "")
 
-    price_per_image = parse_float(first_present(row, [price_per_image_field])) if price_per_image_field else None
-    price_per_megapixel = parse_float(first_present(row, [price_per_megapixel_field])) if price_per_megapixel_field else None
-    price_per_credit = parse_float(first_present(row, [price_per_credit_field])) if price_per_credit_field else None
-    credits_per_image = parse_float(first_present(row, [credits_field])) if credits_field else None
+    price_per_image = price_amount(first_present(row, [price_per_image_field]), price_per_image_field)
+    price_per_megapixel = price_amount(first_present(row, [price_per_megapixel_field]), price_per_megapixel_field)
+    price_per_credit = price_amount(first_present(row, [price_per_credit_field]), price_per_credit_field)
+    credits_per_image = price_amount(first_present(row, [credits_field]), credits_field)
     if price_per_image is None and price_per_credit is not None and credits_per_image is not None:
-        price_per_image = price_per_credit * credits_per_image
+        price_per_image = price_amount(price_per_credit * credits_per_image, "price_per_image")
     if price_per_image is None and price_per_megapixel is None and price_per_credit is None and credits_per_image is None:
         return {}
 
@@ -3429,7 +3455,7 @@ def normalize_pricing_row(
         "source_model_id": source_model_id,
         "route": row.get("route") or row.get("id") or row.get("model"),
         "provider": row.get("provider") or row.get("litellm_provider") or row.get("owned_by"),
-        "captured_at": str(row.get("captured_at") or captured_at),
+        "captured_at": str(row.get("captured_at", captured_at) or ""),
         "source_url": str(row.get("source_url") or source_url),
         "currency": str(row.get("currency") or default_currency),
         "unit": str(row.get("unit") or row.get("billing_unit") or ("1 image" if source_type in IMAGE_PRICING_SOURCE_TYPES else default_unit)),
@@ -3481,10 +3507,12 @@ def pricing_validity(snapshot: dict[str, Any], as_of: dt.datetime) -> dict[str, 
     elif str(snapshot.get("currency") or "").upper() != "USD":
         trigger = "Import comparable USD prices and rerun."
     elif any(
-        value is not None and (not math.isfinite(value) or value < 0)
+        value is not None and not valid_price_number(value)
         for value in (snapshot.get("input_price_per_million"), snapshot.get("output_price_per_million"),
                       snapshot.get("regular_input_price_per_million"), snapshot.get("regular_output_price_per_million"),
-                      (snapshot.get("image_pricing") or {}).get("price_per_image"))
+                      *((snapshot.get("image_pricing") or {}).get(key) for key in (
+                          "price_per_image", "price_per_megapixel", "price_per_credit", "credits_per_image"
+                      )))
     ):
         trigger = "Verify invalid price amounts and rerun."
     elif promo == "unknown":
@@ -4002,18 +4030,6 @@ def evidence_speed_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None
     }
 
 
-def benchmark_price_per_image(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
-    row = latest_metric(scores, ["price_per_image"])
-    if not row:
-        return None
-    return {
-        "price": float(row["score"]),
-        "source": f"benchmark:{row['metric']}",
-        "metric": row["metric"],
-        "value": float(row["score"]),
-    }
-
-
 def pricing_price_per_image(pricing: dict[str, Any] | None) -> dict[str, Any] | None:
     if not pricing:
         return None
@@ -4038,9 +4054,8 @@ def evidence_cost_signal(spec: dict[str, Any], pricing: dict[str, Any] | None, s
     constraints = spec.get("constraints") or {}
     max_price_per_image = constraints.get("max_price_per_image")
     if max_price_per_image is not None:
+        # A fresh megapixel or credit quote cannot validate a benchmark's image price.
         price_signal = pricing_price_per_image(pricing)
-        if not price_signal:
-            price_signal = benchmark_price_per_image(scores)
         if price_signal:
             max_price = float(max_price_per_image)
             price = float(price_signal["price"])
@@ -6126,6 +6141,16 @@ def valid_policy_eval_metric(metric: Any, profile_id: str) -> bool:
     return True
 
 
+def valid_policy_selectors(selectors: Any) -> bool:
+    return isinstance(selectors, list) and all(
+        isinstance(selector, dict)
+        and isinstance(selector.get("benchmark"), str) and selector["benchmark"].strip()
+        and isinstance(selector.get("metrics"), list)
+        and all(isinstance(metric, str) and metric.strip() for metric in selector["metrics"])
+        for selector in selectors
+    )
+
+
 def policy_quality_enabled(profile: dict[str, Any]) -> bool:
     policy = profile.get("score_policy")
     if not isinstance(policy, dict):
@@ -6272,7 +6297,14 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
         groups = {key: [] for key in ("runnable_now", "needs_key", "needs_route", "needs_route_discovery")}
         previous_score = 100.0
         missing_eval_ids: list[str] = []
-        spec = DEFAULT_TASK_SPECS.get(profile_id, profile.get("task_profile"))
+        # A local task may reuse a built-in ID with different or empty selectors.
+        # Only older bundles that omit selectors inherit the registered defaults.
+        spec = profile.get("task_profile", {})
+        if isinstance(spec, dict) and "benchmark_selectors" not in spec:
+            spec = DEFAULT_TASK_SPECS.get(profile_id, {})
+        elif not isinstance(spec, dict) or not valid_policy_selectors(spec["benchmark_selectors"]):
+            block("profile_benchmark_selectors", f"{profile_id} must declare a list of benchmark selectors with metric names")
+            spec = {}
         has_quality = False
         eval_summaries: dict[str, str] = {}
         for rec_index, recommendation in enumerate(recommendations):
@@ -6326,7 +6358,7 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
                 if not isinstance(summary, str) or not summary.strip():
                     block("recommendation_local_eval_summary", f"{rec_path}.local_eval_summary must describe the metrics")
                     continue
-                if isinstance(spec, dict) and local_eval_quality_signal(metrics, spec) is not None:
+                if local_eval_quality_signal(metrics, spec) is not None:
                     has_quality = True
                 eval_summaries[model_id] = summary
             else:
@@ -6383,7 +6415,7 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
             facts["profiles_with_local_eval"].append(profile_id)
         else:
             facts["profiles_missing_local_eval"].append(profile_id)
-            message = f"{profile_id} has no task-specific local eval quality metric used in fit"
+            message = f"{profile_id} has no local quality metric contributing to this task"
             if require_local_eval:
                 block("local_eval_required", message)
             else:

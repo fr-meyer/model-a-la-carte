@@ -19,9 +19,10 @@ acceptance:
   - Keep session estimates and process completion out of spend and quality calculations.
   - Pass offline tests, package install, smoke and independent review plus CI on the final revision.
 validation:
-  command: PYTHONPATH=src python3 -m unittest discover -s tests -v
-  smoke: scripts/model-carte-smoke
-  diff: git diff --check origin/dev...HEAD
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
 post_merge_expected:
   pull_request: null
   base_branch: dev

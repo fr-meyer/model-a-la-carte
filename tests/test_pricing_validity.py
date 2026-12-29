@@ -61,6 +61,57 @@ class PricingValidityTests(unittest.TestCase):
         self.assertEqual(price["price_validity"], "unknown")
         self.assertIsNone(cli.evidence_cost_signal(SPEC, price, []))
 
+    def test_import_rejects_invalid_prices_before_sqlite_coercion(self) -> None:
+        path = self.root / "invalid.json"
+        for fields in (
+            {"input_price_per_million": "NaN"}, {"output_price_per_million": False},
+            {"regular_input_price_per_million": {"base": True}}, {"regular_output_price_per_million": "N/A"},
+            {"input_cost_per_token": "1e308"}, {"price_per_image": "Infinity"},
+            {"price_per_megapixel": -1}, {"price_per_credit": False}, {"credits_per_image": "0,1"},
+            {"price_per_credit": 1e308, "credits_per_image": 2}, {"price_per_image": float("nan")},
+        ):
+            image = any(key.endswith(("_image", "_megapixel", "_credit")) for key in fields)
+            source = "official-image-pricing" if image else "official-provider"
+            model = "qwen-image-edit-plus" if image else "mistral-medium-3-5"
+            row = {"id": model, "output_price_per_million": 0.1}
+            path.write_text(json.dumps([row, {**row, **fields}]))
+            stderr = io.StringIO()
+            with self.subTest(fields=fields), contextlib.redirect_stderr(stderr):
+                code = cli.main(["--root", str(self.root), "--db", str(self.db), "pricing-import", "--source-type", source,
+                                 "--file", str(path), "--source-url", "https://example.org/prices"])
+                self.assertEqual(code, 2)
+                self.assertIn("Invalid price", stderr.getvalue())
+        with cli.connect(self.db) as conn:
+            for table in ("pricing_sources", "pricing_snapshots"):
+                self.assertEqual(conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+
+    def test_optional_prices_and_openrouter_variable_rates(self) -> None:
+        row = self.import_rows({"input_price_per_million": None, "output_price_per_million": {"base": "$1,000.25"}})[0]
+        self.assertIsNone(row["input_price_per_million"])
+        self.assertEqual(row["output_price_per_million"], 1000.25)
+        path = self.root / "openrouter.json"
+        path.write_text(json.dumps({"data": [
+            {"id": "mistral-medium-3-5", "pricing": {"prompt": "-1", "completion": -1}},
+            {"id": "nex-agi/nex-n2-pro:free", "pricing": {"prompt": "0", "completion": "1e-6"}},
+        ]}))
+        result = self.invoke("pricing-import", "--source-type", "openrouter", "--file", str(path),
+                             "--source-url", "https://example.org/prices")
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["skipped_without_price"], ["mistral-medium-3-5"])
+        self.assertEqual(result["snapshots"][0]["input_price_per_million"], 0)
+        self.assertEqual(result["snapshots"][0]["output_price_per_million"], 1)
+
+    def test_missing_capture_defaults_but_empty_or_null_stay_unknown(self) -> None:
+        rows = self.import_rows({}, {"captured_at": ""}, {"captured_at": None})
+        self.assertEqual([row["price_validity"] for row in rows], ["current", "unknown", "unknown"])
+
+    def test_megapixel_quote_cannot_unlock_stale_or_negative_benchmark_price(self) -> None:
+        price = snapshot(image_pricing={"price_per_megapixel": 0.01})
+        spec = {"constraints": {"max_price_per_image": 0.05}}
+        for value in (-10, 0.01):
+            metric = {"metric": "price_per_image", "score": value, "extracted_at": "2020-01-01T00:00:00Z"}
+            self.assertIsNone(cli.evidence_cost_signal(spec, price, [metric]))
+
     def test_stale_and_unknown_prices_cannot_score(self) -> None:
         for fields, expected in [
             ({"captured_at": "2026-06-01T00:00:00Z"}, "stale"),

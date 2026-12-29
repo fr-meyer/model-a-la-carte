@@ -209,3 +209,12 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(row["evidence"], "limited")
         self.assertIsNone(self.report("--exclude-provider", "proxy", "--exclude-provider", "dashscope")
                           ["reviewer"]["selection"]["best_runnable"])
+
+    def test_shared_provider_across_case_variants(self):
+        self.rows[0].update(provider="Example", configured_order=2)
+        self.rows[1].update(provider="example", configured_order=1)
+        self.ingest()
+        view = self.report("--allow-provider", "EXAMPLE")["reviewer"]
+        self.assertIn("shared_provider", view["resilience_warnings"])
+        self.assertIn("configured_routes_share_provider", view["resilience_warnings"])
+        self.assertEqual(len(view["fallback_order"]), 1)

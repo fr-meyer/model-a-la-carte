@@ -174,6 +174,38 @@ class EvaluationTests(unittest.TestCase):
         lint = cli.lint_openclaw_policy_bundle(zero, require_local_eval=True)
         self.assertIn("local_eval_required", [b["id"] for b in lint["blockers"]])
 
+    def test_lint_uses_exported_selectors_for_overridden_profile(self):
+        self.row["metrics"] = {"label_accuracy": 0.9}
+        self.ingest()
+        spec = {**cli.DEFAULT_TASK_SPECS[REVIEW], "benchmark_selectors": [
+            {"benchmark": "local eval", "metrics": ["label_accuracy"]},
+        ]}
+        (self.root / "task-specs" / f"{REVIEW}.json").write_text(json.dumps(spec))
+        policy = self.policy()
+        profile = policy["profiles"][0]
+        self.assertTrue(profile["local_eval_evidence"]["used_as_fit_score_input"])
+        self.assertEqual(cli.lint_openclaw_policy_bundle(policy, require_local_eval=True)["blockers"], [])
+
+    def test_lint_distinguishes_omitted_empty_and_malformed_selectors(self):
+        self.ingest()
+        policy = self.policy()
+        profile = policy["profiles"][0]
+        task = profile["task_profile"]
+        del task["benchmark_selectors"]
+        self.assertEqual(cli.lint_openclaw_policy_bundle(policy, require_local_eval=True)["blockers"], [])
+        task["benchmark_selectors"] = []
+        self.assertTrue(profile["local_eval_evidence"]["used_as_fit_score_input"])
+        lint = cli.lint_openclaw_policy_bundle(policy, require_local_eval=True)
+        self.assertEqual([b["id"] for b in lint["blockers"]], ["local_eval_required"])
+        valid = {"benchmark": "local eval", "metrics": ["merge_safety"]}
+        for invalid in (None, {}, [None], [{}], [valid, {"benchmark": 2, "metrics": []}],
+                        [{**valid, "metrics": "merge_safety"}], [{**valid, "metrics": ["merge_safety", {}]}]):
+            with self.subTest(invalid=invalid):
+                task["benchmark_selectors"] = invalid
+                lint = cli.lint_openclaw_policy_bundle(policy, require_local_eval=True)
+                self.assertIn("profile_benchmark_selectors", [b["id"] for b in lint["blockers"]])
+                self.assertEqual(lint["facts"]["profiles_missing_local_eval"], [REVIEW])
+
     def test_explicit_zero_cases_differs_from_zero_score(self):
         self.row.update(case_count=0, pass_count=0, metrics={"merge_safety": 1})
         self.ingest()
