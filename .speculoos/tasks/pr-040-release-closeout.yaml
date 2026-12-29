@@ -1,0 +1,28 @@
+id: pr-040-release-closeout
+title: Record v0.3.0 release verification
+status: self_finalizing_closeout
+branch: chore/v0.3.0-release-evidence
+base_branch: dev
+scope:
+  - Record the published artifacts and close the source archive correction.
+  - Preserve the published main commit and annotated tag.
+acceptance:
+  - Verify both merge parents, identical release tree, CI runs and remote tag before recording evidence.
+  - Compare downloaded packages and checksums with the tested files.
+  - Keep the closeout limited to repository metadata.
+evidence:
+  release: .speculoos/releases/v0.3.0.yaml
+  promotion: https://github.com/fr-meyer/model-a-la-carte/pull/67
+  verification: All three release assets matched the locally verified files.
+validation:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests -v
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
+post_merge_expected:
+  pull_request: 68
+  base_branch: dev
+  head_branch: chore/v0.3.0-release-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false

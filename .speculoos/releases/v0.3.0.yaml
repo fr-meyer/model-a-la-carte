@@ -1,6 +1,6 @@
 schema_version: 0.1
 tag: v0.3.0
-status: planned
+status: published
 previous_tag: v0.2.0
 source_branch: dev
 target_branch: main
@@ -91,6 +91,9 @@ included_pull_requests:
   - number: 65
     title: "Prepare Model à la Carte v0.3.0 and verify upgrades from v0.2.0"
     merge_commit: 34ec8b9a5741c8514bddde7fd0148a359318327c
+  - number: 66
+    title: "Include the policy report needed by tests in the v0.3.0 source archive"
+    merge_commit: ea43cbd854132bf5bdbebbc31b585262d126d68b
 validation:
   local:
     - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
@@ -103,6 +106,13 @@ validation:
     - command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
       status: passed
       head_sha: 5771b3961a16c55c5818627ce4badcdca149bdee
+    - command: speculoos validate --repo . --task pr-039-source-distribution --json
+      status: passed
+      head_sha: 2edfcc2d584cfbdeaec1284dcd5d2a1e544493d6
+  distribution:
+    archive_tests: 143 tests and no-key smoke passed on Python 3.10.19 and 3.12.14.
+    wheel: Fresh installation, version, init, ranking, report, policy and SQLite checks passed on both runtimes.
+    upgrade: Custom task files, previous runs and recommendation history survived the upgrade from v0.2.0.
   github_actions:
     - run_id: 52461474206
       attempt: 3
@@ -121,17 +131,46 @@ validation:
       branch: dev
       head_sha: 34ec8b9a5741c8514bddde7fd0148a359318327c
       status: passed
-    - run_id: null
+    - run_id: 52478240655
+      branch: fix/source-distribution
+      head_sha: 2edfcc2d584cfbdeaec1284dcd5d2a1e544493d6
+      status: passed
+    - run_id: 52478469587
+      branch: dev
+      head_sha: ea43cbd854132bf5bdbebbc31b585262d126d68b
+      status: passed
+    - run_id: 52478799381
+      branch: dev
+      event: pull_request
+      pull_request: 67
+      head_sha: ea43cbd854132bf5bdbebbc31b585262d126d68b
+      status: passed
+    - run_id: 52479312807
       branch: main
-      head_sha: null
-      status: pending
+      head_sha: 11f5e4acc1310e9cb362a0168c7611c4ae6ad46a
+      status: passed
 publication:
   preparation_pr: 65
-  release_pr: null
-  final_main_target_sha: null
-  annotated_tag_object_sha: null
-  github_release_url: null
+  packaging_fix_pr: 66
+  release_pr: 67
+  reviewed_dev_sha: ea43cbd854132bf5bdbebbc31b585262d126d68b
+  final_main_target_sha: 11f5e4acc1310e9cb362a0168c7611c4ae6ad46a
+  tree_sha: 6490a3b4794c40814dc8d918fc95f3ab61559795
+  annotated_tag_object_sha: abc10001b987d323303cafbbb28582bf50dc5445
+  github_release_url: https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.3.0
+  published_at: "2026-12-29T08:13:08Z"
+  assets:
+    - name: model_a_la_carte-0.3.0-py3-none-any.whl
+      bytes: 95682
+      sha256: 97ba2a4c2be9948e7b865cba5696a96e718de85b8a49a21a442572e4433f001f
+    - name: model_a_la_carte-0.3.0.tar.gz
+      bytes: 166010
+      sha256: 29f79a46731526adf8398d1fd9f055559d30033d8da9d1f3acc9da791274c4dc
+    - name: SHA256SUMS.txt
+      bytes: 202
+      sha256: 5739ec48c75e2fe868094f9e1eff96eea10c77385880b4cc9c44b5c956923346
 notes:
-  - The feature history covers the changes after v0.2.0 through PR 65.
-  - PR 64 and its dev merge passed 142 tests and the no-key smoke check on Python 3.10 and 3.12.
-  - PR 65 passed independent review, both CI jobs and post-merge checks. Promotion requires separate validation.
+  - The 26 changes since v0.2.0 include the source distribution correction in PR 66.
+  - The owner accepted the historical attribution exception only for PR 67 at ea43cbd854132bf5bdbebbc31b585262d126d68b. No history or standing policy changed.
+  - Independent review and both Python jobs passed. The main tree matches the reviewed dev tree.
+  - The public release, annotated tag target and three downloaded files were verified independently.

@@ -53,5 +53,8 @@ notes:
   - PR 63 merged into dev as dc1b88dbbd6d1cde2f61778aa0223547825d4436 and closed issue 60.
   - PR 64 merged into dev as ed7b12a7a318029f7adf301321f910d84e67ae11. Both Python jobs passed before and after the merge.
   - PR 65 merged release preparation into dev as 34ec8b9a5741c8514bddde7fd0148a359318327c.
-current_task: pr-039-source-distribution
-pull_request: null
+  - PR 66 merged the source distribution fix into dev as ea43cbd854132bf5bdbebbc31b585262d126d68b.
+  - PR 67 promoted dev to main as 11f5e4acc1310e9cb362a0168c7611c4ae6ad46a. The annotated v0.3.0 tag targets that commit.
+current_task: pr-040-release-closeout
+pull_request: 67
+latest_release: https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.3.0

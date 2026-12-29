@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-039-source-distribution
+canonical_task: pr-040-release-closeout
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: fix/source-distribution
+  working_branch: chore/v0.3.0-release-evidence
 status:
-  phase: review
-  pret_a_coder: in_progress
+  phase: released
+  pret_a_coder: done
   blocker_summary: []
 release_policy:
   file: docs/release-policy.md
@@ -21,8 +21,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  current_release_evidence: .speculoos/releases/v0.2.0.yaml
-  planned_release_evidence: .speculoos/releases/v0.3.0.yaml
+  current_release_evidence: .speculoos/releases/v0.3.0.yaml
 validation:
   no_secret_tests:
     command: python3 -m unittest discover -s tests -v
@@ -31,7 +30,7 @@ validation:
   diff_check:
     command: git diff --check origin/dev...HEAD
   speculoos_validate:
-    command: speculoos validate --repo . --task pr-039-source-distribution --json
+    command: speculoos validate --repo . --task pr-040-release-closeout --json
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -60,14 +59,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending
-    number: null
-    url: null
-    base_branch: dev
-    head_branch: fix/source-distribution
-    head_sha: null
+    status: merged
+    number: 67
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/67
+    base_branch: main
+    head_branch: dev
+    head_sha: ea43cbd854132bf5bdbebbc31b585262d126d68b
     head_sha_source: live-pr-readback
-    merge_commit: null
+    merge_commit: 11f5e4acc1310e9cb362a0168c7611c4ae6ad46a
     project_status: null
   vibe_kanban:
     enabled: true
