@@ -6,12 +6,11 @@ Build a self-managed model-selection workbench that recommends task-fit models u
 
 The advisory CLI supports task-specific recommendations, dated production
 observations, cost per successful task, capability and privacy gates, local
-evaluation, and versioned benchmark evidence. PRs #63 and #64 merged into dev.
-GitHub is authoritative for the integration and publication results.
+evaluation, and versioned benchmark evidence.
 
-The v0.3.0 release plan covers changes since v0.2.0. Promote dev through
-a separate reviewed pull request into main. Publish the annotated tag only
-after confirming the merged tree and successful checks. Runtime routing
+[Version 0.3.0](https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.3.0) is published.
+The [release record](releases/v0.3.0.yaml) identifies its reviewed tree,
+validation runs, annotated tag and distribution checksums. Runtime routing
 remains a separate decision.
 
 ## Guardrails

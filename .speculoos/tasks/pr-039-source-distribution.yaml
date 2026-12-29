@@ -1,6 +1,14 @@
 id: pr-039-source-distribution
 title: Include the offline policy report required by the source distribution tests
-status: implemented
+status: merged
+merge_commit: ea43cbd854132bf5bdbebbc31b585262d126d68b
+github:
+  pull_request: 66
+evidence:
+  reviewed_head: 2edfcc2d584cfbdeaec1284dcd5d2a1e544493d6
+  pull_request_ci: https://github.com/fr-meyer/model-a-la-carte/actions/runs/52478240655
+  dev_ci: https://github.com/fr-meyer/model-a-la-carte/actions/runs/52478469587
+  archive: All 143 tests and smoke passed on Python 3.10 and 3.12 from the extracted source distribution.
 branch: fix/source-distribution
 base_branch: dev
 scope:
