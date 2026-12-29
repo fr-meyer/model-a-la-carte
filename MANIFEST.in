@@ -1,0 +1,7 @@
+include RELEASE_NOTES.md
+include scripts/model-carte scripts/model-carte-smoke
+include scripts/model-carte-refresh-daily scripts/model-carte-refresh-scheduled
+include docs/*.md
+recursive-include docs/adr *.md
+recursive-include docs/schemas *.json
+recursive-include tests/fixtures *.json

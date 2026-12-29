@@ -51,5 +51,6 @@ notes:
   - PR #59 merged the policy linter on dev as 60feadfb4ad3aa2b45ec8269e41011423b133d34.
   - PRs 61 and 62 closed without merging. Issue 60 is included in the evidence work.
   - PR 63 merged into dev as dc1b88dbbd6d1cde2f61778aa0223547825d4436 and closed issue 60.
-current_task: pr-037-operational-evidence
-pull_request: 64
+  - PR 64 merged into dev as ed7b12a7a318029f7adf301321f910d84e67ae11. Both Python jobs passed before and after the merge.
+current_task: pr-038-release-v0.3.0
+pull_request: 65

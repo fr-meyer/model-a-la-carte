@@ -1,6 +1,14 @@
 id: pr-037-operational-evidence
 title: Qualify cost, evaluation and operational evidence
-status: implemented
+status: merged
+merge_commit: ed7b12a7a318029f7adf301321f910d84e67ae11
+evidence:
+  reviewed_head: eb011aa3816f66795ae2648d690845ee40cf786a
+  independent_review: approved
+  checks:
+    - https://github.com/fr-meyer/model-a-la-carte/actions/runs/52461474206/attempts/3
+    - https://github.com/fr-meyer/model-a-la-carte/actions/runs/52474985522
+  result: 142 tests and no-key smoke passed on Python 3.10 and 3.12 before and after merge.
 branch: feat/operational-evidence
 base_branch: dev
 github:

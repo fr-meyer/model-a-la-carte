@@ -1,3 +1,3 @@
 """Model a la Carte package."""
 
-__version__ = "0.3.0.dev1"
+from ._version import __version__ as __version__

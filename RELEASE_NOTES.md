@@ -1,36 +1,43 @@
 # Release Notes
 
-## Unreleased
+## v0.3.0
 
-- Respect price validity windows and avoid scoring expired promotional prices.
-- Validate local evaluation imports, preserve source labels and require relevant
-  scored evidence in strict policy checks.
-- Compare the configured and recommended routes, enforce provider exclusions,
-  and keep operational counters separate from task quality and billed spend.
+Model à la Carte now compares the cost of a successful task across five roles.
+Use `route-import` to load dated, sanitized observations, then run
+`route-advisory --format markdown` to compare main agents, low-cost subagents,
+coding, repository review and long-context research. The CLI leaves live
+routing and provider settings unchanged.
 
-- Use hard capability gates, task-specific local evals, image evidence and
-  LiteLLM route diagnostics in recommendations. Export and validate a
-  read-only OpenClaw advisory policy.
-- Import versioned CursorBench evidence and display its source and limits.
-- Collect every Artificial Analysis page, handle Performance v3 and recover
-  complete snapshots after an interrupted import. Retain the exact task
-  settings with each ranking and disclose zero-weight speed measurements.
-- Compare measured route cost per success across five roles. Exclude
-  missing privacy approvals, failed gates and unverified model profiles.
-- Recover interrupted scheduled refreshes and support macOS Bash 3.2.
+### Choosing a model
 
-- Seed the full embedding/retrieval evaluation shortlist: Gemini
-  Embedding 001, Mistral Embed, Codestral Embed, OpenAI
-  text-embedding-3-small/large, Voyage 4 Lite / 4 / 4 Large, Qwen
-  text-embedding-v4, Cohere Embed v4, and Jina Embeddings v4.
-  Local/self-hosted embeddings stay out of scope because the runtime server
-  does not have spare compute.
-- Seed the API-only image cleanup/inpainting evaluation profile and candidates:
-  OpenAI GPT Image, Google Gemini/Nano Banana, FLUX Kontext, Stability, Qwen
-  Image Edit, SeedEdit, HunyuanImage, Kling/Kolors, Bria, Recraft, Photoroom,
-  Clipdrop, and Ideogram. Add image-native pricing and image-editing benchmark
-  import support while keeping real image inputs in ignored local eval
-  artifacts.
+- Rankings exclude models missing required capabilities. Route comparisons
+  also check privacy clearance and provider restrictions. A lowest-cost
+  recommendation requires measured successes, spend, correction costs and
+  a positive local quality score for the task.
+- `eval-import` validates task-specific scores and rejects conflicting results.
+  Export a read-only OpenClaw policy with `openclaw-policy`. Use
+  `policy-lint --require-local-eval` to flag profiles where no ranked candidate
+  uses local quality evidence.
+- Compare more embedding and retrieval models, evaluate image cleanup and
+  inpainting, and import image prices per image, megapixel or credit.
+- Pricing reports flag stale prices and expiring promotions. Once an offer
+  expires, token pricing requires both regular input and output rates.
+
+### Checking the evidence
+
+- Artificial Analysis refreshes verify all pages, use Performance v3
+  measurements and recover interrupted imports from complete daily snapshots.
+  The scheduled wrapper also supports macOS Bash 3.2.
+- Import versioned CursorBench results offline. Reports show their source
+  and version separately from the fit score.
+- Revisit a saved ranking with `report --run-id ID`. New runs preserve the
+  task settings, exclusions and scores used for that decision.
+
+**Upgrading from v0.2.0** — Back up your registry and task files before
+running `init`. It refreshes built-in model records and preserves existing
+task files. Compare customized profiles with the new defaults to pick up
+new benchmark selectors. Keep credentials, private cases and raw model
+outputs out of shared files.
 
 ## v0.2.0 - Published
 

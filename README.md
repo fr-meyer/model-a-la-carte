@@ -16,7 +16,14 @@ for Artificial Analysis and interrupted ranking runs.
 
 ## Quick Start
 
+Use Python 3.10 or newer. From a checkout or an extracted source distribution,
+run the commands below without provider keys. To install the CLI in a virtual
+environment, run `python -m pip install .` and use `model-carte` in place of
+`scripts/model-carte`. See the [release notes](RELEASE_NOTES.md) before
+upgrading an existing registry.
+
 ```bash
+scripts/model-carte --version
 scripts/model-carte init
 scripts/model-carte task-profiles --pretty
 scripts/model-carte doctor --pretty
@@ -169,10 +176,13 @@ scripts/model-carte eval-run \
 
 The generated cases are synthetic placeholders. Replace them with sanitized local task cases outside Git before running real local evals. For image cleanup/inpainting, keep real image inputs, masks, expected edits, and score sheets in ignored local artifacts; committed task metadata should use generic local-evaluation wording. `eval-run` passes one case JSON object on stdin per invocation, filters key-like environment variables by default, and writes per-case stdout/stderr under ignored local eval artifacts.
 
-Import sanitized aggregate eval-result metrics into the local advisory registry:
+Preview the sample evaluation without recording its synthetic scores. To import
+real evidence, use your own [sanitized aggregate](docs/evaluation-evidence.md)
+and source reference, check the preview, then remove `--dry-run`.
 
 ```bash
 scripts/model-carte eval-import \
+  --dry-run \
   --file tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json \
   --source-url tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json \
   --pretty
@@ -218,12 +228,11 @@ gaps, local eval summaries when imported, and first-test order. It is still advi
 OpenClaw, LiteLLM, Gateway, provider routes, registry runs, schedulers, or
 credentials, and it performs no provider calls.
 
-Lint a generated policy bundle before handing it to another planning/import
-surface:
+Check the file you just exported before sharing it with another tool.
 
 ```bash
 scripts/model-carte policy-lint \
-  --file docs/reports/openclaw-advisory-policy-2026-07-12.json \
+  --file .model-carte/openclaw-policy.json \
   --pretty
 ```
 

@@ -47,6 +47,16 @@ class ModelCarteCliTests(unittest.TestCase):
         )
         return completed
 
+    def test_release_version_agrees_without_initializing_registry(self) -> None:
+        metadata = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        version = next(line for line in metadata.splitlines() if line.startswith("version = ")).split('"')[1]
+        expected = f"model-carte {version}"
+        self.assertEqual(self.run_cli("--version").stdout.strip(), expected)
+        script = REPO_ROOT / "src" / "model_carte" / "cli.py"
+        standalone = subprocess.check_output([sys.executable, str(script), "--version"], text=True, cwd=self.tmpdir.name)
+        self.assertEqual(standalone.strip(), expected)
+        self.assertFalse(self.root.exists())
+
     def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         cmd = [
             sys.executable,
