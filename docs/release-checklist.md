@@ -22,6 +22,26 @@ python3 -m unittest discover -s tests -v
 scripts/model-carte-smoke
 ```
 
+Build the distribution archives with the Python `build` frontend installed.
+Run the tests from the extracted source archive to catch missing files that
+are present in the Git checkout. Use an isolated environment for each supported
+CI runtime.
+
+```bash
+out=$(mktemp -d)
+python3 -m build --outdir "$out"
+tar -xzf "$out"/model_a_la_carte-*.tar.gz -C "$out"
+(
+  set -e
+  cd "$out"/model_a_la_carte-*/
+  PYTHONPATH=src python3 -m unittest discover -s tests -v
+  scripts/model-carte-smoke
+)
+python3 -m venv "$out/venv"
+"$out/venv/bin/python" -m pip install --no-deps "$out"/*.whl
+"$out/venv/bin/model-carte" --version
+```
+
 Run the Speculoos validator when the workspace helper is available:
 
 ```bash

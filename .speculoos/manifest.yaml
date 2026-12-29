@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-038-release-v0.3.0
+canonical_task: pr-039-source-distribution
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: release/v0.3.0
+  working_branch: fix/source-distribution
 status:
   phase: review
   pret_a_coder: in_progress
@@ -31,7 +31,7 @@ validation:
   diff_check:
     command: git diff --check origin/dev...HEAD
   speculoos_validate:
-    command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
+    command: speculoos validate --repo . --task pr-039-source-distribution --json
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -60,11 +60,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: submitted
-    number: 65
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/65
+    status: pending
+    number: null
+    url: null
     base_branch: dev
-    head_branch: release/v0.3.0
+    head_branch: fix/source-distribution
     head_sha: null
     head_sha_source: live-pr-readback
     merge_commit: null

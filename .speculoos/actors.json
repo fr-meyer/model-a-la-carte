@@ -66,12 +66,12 @@
   },
   "branch_policies": [
     {
-      "name": "release_preparation_to_dev",
+      "name": "source_distribution_to_dev",
       "base_refs": [
         "dev"
       ],
       "head_refs": [
-        "release/v0.3.0"
+        "fix/source-distribution"
       ],
       "commit_actor": "human_approved_agent_assisted",
       "push_actor": "mergeguez_explicit_override",

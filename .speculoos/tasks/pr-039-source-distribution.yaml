@@ -1,0 +1,28 @@
+id: pr-039-source-distribution
+title: Include the offline policy report required by the source distribution tests
+status: implemented
+branch: fix/source-distribution
+base_branch: dev
+scope:
+  - Ship the sanitized policy example required by two regression tests.
+  - Check the complete extracted source distribution as part of release validation.
+  - Record PR 65 integration before promoting v0.3.0.
+acceptance:
+  - Verify archived scripts, tests and source against the reviewed files.
+  - Require passing tests and smoke from the archive on both CI runtimes.
+  - Preserve the installed wheel contents and runtime behavior.
+validation:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests -v
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
+post_merge_expected:
+  pull_request: 66
+  base_branch: dev
+  head_branch: fix/source-distribution
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+links:
+  checklist: docs/release-checklist.md
+  release_plan: .speculoos/releases/v0.3.0.yaml

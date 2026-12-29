@@ -1,6 +1,12 @@
 id: pr-038-release-v0.3.0
 title: Prepare and publish Model a la Carte v0.3.0
-status: implemented
+status: merged
+merge_commit: 34ec8b9a5741c8514bddde7fd0148a359318327c
+evidence:
+  reviewed_head: 5771b3961a16c55c5818627ce4badcdca149bdee
+  preparation_ci: https://github.com/fr-meyer/model-a-la-carte/actions/runs/52477464156
+  dev_ci: https://github.com/fr-meyer/model-a-la-carte/actions/runs/52477659253
+  publication: See .speculoos/releases/v0.3.0.yaml for the separate promotion.
 branch: release/v0.3.0
 base_branch: dev
 github:
