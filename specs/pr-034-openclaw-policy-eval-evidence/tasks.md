@@ -6,4 +6,4 @@
 - [x] Add regression tests and smoke coverage.
 - [x] Regenerate committed advisory policy artifact.
 - [x] Run validation.
-- [ ] Commit and publish PR if validation passes.
+- [x] Commit and publish PR if validation passes.

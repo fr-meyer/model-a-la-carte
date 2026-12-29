@@ -63,5 +63,26 @@
       "secrets_in_repo": false,
       "attribution": "external review evidence only; no merge authority"
     }
-  }
+  },
+  "branch_policies": [
+    {
+      "name": "complete_evidence_to_dev",
+      "base_refs": [
+        "dev"
+      ],
+      "head_refs": [
+        "feat/complete-evidence"
+      ],
+      "commit_actor": "human_approved_agent_assisted",
+      "push_actor": "mergeguez_explicit_override",
+      "pr_actor": "mergeguez_explicit_override",
+      "merge_actor": "user_api",
+      "review_actor": "self_managed_reviewer",
+      "auto_merge": {
+        "enabled": false,
+        "delete_branch_after_merge": false,
+        "actor": "user_api"
+      }
+    }
+  ]
 }

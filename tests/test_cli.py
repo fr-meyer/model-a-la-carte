@@ -85,8 +85,8 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 44)
-        self.assertEqual(result["task_profiles"], 17)
+        self.assertEqual(result["seeded_models"], 54)
+        self.assertEqual(result["task_profiles"], 30)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "openclaw-repo-review-v1.json").exists())
@@ -98,13 +98,13 @@ class ModelCarteCliTests(unittest.TestCase):
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 44)
-        self.assertEqual(task_count, 17)
+        self.assertEqual(model_count, 54)
+        self.assertEqual(task_count, 30)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
-        self.assertEqual(data["count"], 17)
+        self.assertEqual(data["count"], 30)
         self.assertIn("coding-v1", data["profile_ids"])
         self.assertIn("long-context-research-v1", data["profile_ids"])
         self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
@@ -228,7 +228,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 44)
+        self.assertEqual(doctor["models"], 54)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -479,7 +479,7 @@ model_list:
         sources = self.root / "sources"
         sources.mkdir(parents=True, exist_ok=True)
         existing = sources / "artificial-analysis-language-models-20260622T010000Z.json"
-        existing.write_text('{"data": []}\n', encoding="utf-8")
+        existing.write_text('{"data": [{"slug": "unknown"}]}\n', encoding="utf-8")
         data = json.loads(
             self.run_cli(
                 "source-refresh",
@@ -491,9 +491,9 @@ model_list:
                 env={"HOME": str(home), "AA_API_KEY": ""},
             ).stdout
         )
-        self.assertEqual(data["sources"][0]["status"], "skipped_existing_daily_snapshot")
+        self.assertEqual(data["sources"][0]["status"], "recovered_existing_daily_snapshot")
         self.assertFalse(data["sources"][0]["written"])
-        self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
+        self.assertEqual(data["recovered"], ["artificial-analysis-language-models"])
 
     def test_source_refresh_schedule_is_install_free_and_secret_safe(self) -> None:
         data = json.loads(
@@ -526,7 +526,7 @@ model_list:
         sources.mkdir(parents=True, exist_ok=True)
         (sources / "openrouter-models-20260620T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
         (sources / "openrouter-benchmarks-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
-        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": [{"slug": "unknown"}]}\n', encoding="utf-8")
         data = json.loads(
             self.run_cli(
                 "source-doctor",
@@ -754,6 +754,8 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertFalse(data["writes"]["provider_routes"])
         self.assertFalse(data["writes"]["registry_runs"])
         expected_profiles = {
+            "openclaw-main-agent-v1",
+            "openclaw-tool-agent-v1",
             "openclaw-repo-review-v1",
             "openclaw-ocr-doc-extraction-v1",
             "openclaw-paper-classification-v1",
@@ -852,6 +854,70 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         blocker_ids = {item["id"] for item in lint["blockers"]}
         self.assertIn("local_eval_required", blocker_ids)
         self.assertIn("openclaw-ocr-doc-extraction-v1", lint["facts"]["profiles_missing_local_eval"])
+
+    def test_policy_lint_reconciles_profile_and_task_policy_with_recommendations(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        profile_id = "openclaw-repo-review-v1"
+        task = ("task_policy", profile_id)
+        profile = ("profiles", 0)
+        recommendation = (*profile, "recommendations", 0)
+        metric = (*recommendation, "local_eval_metrics", 0)
+        cases = [
+            (("profile_ids",), [], "profile_ids"),
+            (("profiles",), [], "profiles_match_profile_ids"),
+            (("task_policy", "extra"), {}, "task_policy_profiles"),
+            (task, None, "task_policy_entry"),
+            ((*task, "primary_model_id"), "wrong-model", "task_policy_selection"),
+            ((*task, "first_test_order"), [], "task_policy_selection"),
+            ((*task, "runnable_now"), [], "task_policy_selection"),
+            ((*task, "requires_local_eval_before_runtime_default"), False, "task_policy_selection"),
+            ((*task, "local_eval_scores_present"), [], "task_policy_selection"),
+            ((*profile, "selection", "primary_model_id"), "wrong-model", "profile_selection_consistency"),
+            ((*profile, "local_eval_evidence", "scores_missing_model_ids"), ["qwen3-7-max"], "local_eval_consistency"),
+            ((*profile, "local_eval_evidence", "summaries"), {}, "local_eval_consistency"),
+            ((*profile, "evidence_gaps", "missing_local_eval_result_model_ids"), ["qwen3-7-max"], "evidence_gaps_local_eval"),
+            ((*profile, "route_groups", "best_fit"), [], "profile_route_groups"),
+            ((*profile, "route_groups", "runnable_now"), [], "profile_route_groups"),
+            ((*recommendation, "rank"), True, "recommendation_rank"),
+            ((*recommendation, "rank"), 999, "recommendation_rank"),
+            ((*recommendation, "score"), None, "recommendation_score"),
+            ((*recommendation, "score"), "invalid", "recommendation_score"),
+            ((*recommendation, "local_eval_metrics"), [], "local_eval_consistency"),
+            ((*metric, "profile_id"), "different", "recommendation_local_eval_metrics"),
+            ((*metric, "score"), True, "recommendation_local_eval_metrics"),
+            (metric, None, "recommendation_local_eval_metrics"),
+        ]
+        bad_path = Path(self.tmpdir.name) / "bad-policy.json"
+        for path, value, expected_id in cases:
+            with self.subTest(path=path):
+                policy = json.loads(fixture.read_text(encoding="utf-8"))
+                parent = policy
+                for key in path[:-1]:
+                    parent = parent[key]
+                parent[path[-1]] = value
+                bad_path.write_text(json.dumps(policy), encoding="utf-8")
+                completed = self.invoke_cli("policy-lint", "--file", str(bad_path), "--require-local-eval")
+                self.assertEqual(completed.returncode, 1, completed.stdout)
+                lint = json.loads(completed.stdout)
+                blocker_ids = {item["id"] for item in lint["blockers"]}
+                self.assertIn(expected_id, blocker_ids)
+                if path[:5] == (*recommendation, "local_eval_metrics"):
+                    self.assertIn("local_eval_required", blocker_ids)
+                    self.assertEqual(lint["facts"]["profiles_missing_local_eval"], [profile_id])
+
+    def test_policy_lint_accepts_generated_policy_with_partial_local_evidence(self) -> None:
+        self.run_cli("init")
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_eval_results" / "openclaw-policy-eval-results.json"
+        self.run_cli("eval-import", "--file", str(fixture))
+        output = self.root / "policy.json"
+        profile_id = "openclaw-repo-review-v1"
+        self.run_cli("openclaw-policy", "--profile", profile_id, "--limit", "5", "--output", str(output))
+        evidence = json.loads(output.read_text(encoding="utf-8"))["profiles"][0]["local_eval_evidence"]
+        self.assertTrue(evidence["scores_present_model_ids"])
+        self.assertTrue(evidence["scores_missing_model_ids"])
+        lint = json.loads(self.run_cli("policy-lint", "--file", str(output), "--require-local-eval").stdout)
+        self.assertEqual(lint["blockers"], [])
+        self.assertEqual(lint["facts"]["profiles_with_local_eval"], [profile_id])
 
     def test_policy_lint_blocks_live_writes_and_raw_payload_fields(self) -> None:
         fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"

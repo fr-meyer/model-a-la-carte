@@ -1,0 +1,27 @@
+{
+  "schema_version": "model-carte.route-observations.v1",
+  "advisory_only": true,
+  "no_provider_calls": true,
+  "sanitized": true,
+  "captured_at": "2026-07-13T10:00:00Z",
+  "observations": [
+    {
+      "model_id": "qwen3-7-max", "route": "example/qwen", "provider": "dashscope",
+      "ready": true, "privacy": "private", "role": "reviewer",
+      "failure_domain": "example-east", "budget_domain": "shared",
+      "tasks": 10, "successes": 9, "retries": 2,
+      "latency_ms": 800, "spend_usd": 0.12, "correction_usd": 0.06
+    },
+    {
+      "model_id": "gemini-3-5-flash", "route": "example/flash", "provider": "google",
+      "ready": true, "privacy": "public", "role": "reviewer",
+      "failure_domain": "example-west", "budget_domain": "shared",
+      "tasks": 10, "successes": 10, "retries": 0,
+      "latency_ms": 500, "spend_usd": 0.05, "correction_usd": 0.45
+    },
+    {
+      "model_id": "gpt-5-5-high", "route": "example/gpt", "provider": "openai",
+      "ready": null, "privacy": "unknown"
+    }
+  ]
+}

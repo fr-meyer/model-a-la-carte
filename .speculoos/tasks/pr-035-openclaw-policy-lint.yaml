@@ -1,6 +1,6 @@
 id: pr-035-openclaw-policy-lint
 title: OpenClaw advisory policy lint
-status: in_progress
+status: merged
 branch: feature/pr-035-openclaw-policy-lint
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 59
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
-  project_status: In Progress
+  merge_commit: 60feadfb4ad3aa2b45ec8269e41011423b133d34
   project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
 scope:
   - add a local policy-lint command for OpenClaw advisory policy bundles
