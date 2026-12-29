@@ -9,7 +9,7 @@ repository:
   base_branch: dev
   working_branch: feat/complete-evidence
 status:
-  phase: implementation
+  phase: review
   pret_a_coder: in_progress
   blocker_summary: []
 release_policy:
@@ -60,12 +60,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending
-    number: null
-    url: null
+    status: submitted
+    number: 63
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/63
     base_branch: dev
     head_branch: feat/complete-evidence
     head_sha: null
+    head_sha_source: live-pr-readback
     merge_commit: null
     project_status: null
   vibe_kanban:

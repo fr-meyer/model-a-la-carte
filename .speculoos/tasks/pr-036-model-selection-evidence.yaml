@@ -5,7 +5,7 @@ branch: feat/complete-evidence
 base_branch: dev
 github:
   issue: 60
-  pull_request: null
+  pull_request: 63
 scope:
   - Complete the versioned CursorBench import and preserve separate advisory benchmark families.
   - Refresh Artificial Analysis pages safely, process v3 means and retain historical observations.
@@ -26,13 +26,14 @@ validation:
   smoke: scripts/model-carte-smoke
   diff: git diff --check origin/dev...HEAD
 post_merge_expected:
-  pull_request: null
+  pull_request: 63
   base_branch: dev
   head_branch: feat/complete-evidence
   head_sha: merge-plan-exact-head
   merge_actor: user_api
   delete_branch_after_merge: false
 links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/63
   issue: https://github.com/fr-meyer/model-a-la-carte/issues/60
   advisory: docs/advisory.md
   benchmarks: docs/curated-benchmarks.md
