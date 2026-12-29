@@ -4,7 +4,7 @@ status: implemented
 branch: feat/operational-evidence
 base_branch: dev
 github:
-  pull_request: null
+  pull_request: 64
 scope:
   - Select valid prices, disclose expired offers and explain stale or missing evidence.
   - Validate task-specific evaluation measurements and preserve their source type.
@@ -24,13 +24,14 @@ validation:
   - scripts/model-carte-smoke
   - git diff --check origin/dev...HEAD
 post_merge_expected:
-  pull_request: null
+  pull_request: 64
   base_branch: dev
   head_branch: feat/operational-evidence
   head_sha: merge-plan-exact-head
   merge_actor: user_api
   delete_branch_after_merge: false
 links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/64
   advisory: docs/advisory.md
   pricing: docs/pricing-validity.md
   evaluations: docs/evaluation-evidence.md

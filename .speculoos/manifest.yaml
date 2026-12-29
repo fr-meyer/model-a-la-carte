@@ -59,9 +59,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending
-    number: null
-    url: null
+    status: submitted
+    number: 64
+    url: https://github.com/fr-meyer/model-a-la-carte/pull/64
     base_branch: dev
     head_branch: feat/operational-evidence
     head_sha: null
