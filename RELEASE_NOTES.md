@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Use hard capability gates, task-specific local evals, image evidence and
+  LiteLLM route diagnostics in recommendations. Export and validate a
+  read-only OpenClaw advisory policy.
+- Import versioned CursorBench evidence and display its source and limits.
+- Collect every Artificial Analysis page, handle Performance v3 and recover
+  complete snapshots after an interrupted import. Retain the exact task
+  settings with each ranking and disclose zero-weight speed measurements.
+- Compare measured route cost per success across five roles. Exclude
+  missing privacy approvals, failed gates and unverified model profiles.
+- Recover interrupted scheduled refreshes and support macOS Bash 3.2.
+
 - Seed the full embedding/retrieval evaluation shortlist: Gemini
   Embedding 001, Mistral Embed, Codestral Embed, OpenAI
   text-embedding-3-small/large, Voyage 4 Lite / 4 / 4 Large, Qwen
@@ -15,7 +26,7 @@
   import support while keeping real image inputs in ignored local eval
   artifacts.
 
-## v0.2.0 - Planned
+## v0.2.0 - Published
 
 - Seed built-in task-family profiles for coding, long-context research, tool
   use, OCR/document extraction, summarization, translation,

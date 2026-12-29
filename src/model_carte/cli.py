@@ -4,8 +4,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import hashlib
 import io
 import json
+import math
 import os
 import re
 import shlex
@@ -14,10 +16,21 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+if __package__:
+    from .snapshots import publish_json
+    from .catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
+    from . import curated
+else:
+    from snapshots import publish_json
+    from catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
+    import curated
 
 
 DEFAULT_ROOT = Path(".model-carte")
@@ -110,6 +123,19 @@ CREATE TABLE IF NOT EXISTS runs (
     notes TEXT,
     artifacts_dir TEXT,
     FOREIGN KEY(task_id) REFERENCES tasks(id)
+);
+
+CREATE TABLE IF NOT EXISTS aa_imports (
+    instant TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    PRIMARY KEY (instant, sequence, digest)
+);
+
+CREATE TABLE IF NOT EXISTS run_context (
+    run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    task_json TEXT NOT NULL,
+    summary_json TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS benchmark_scores (
@@ -206,6 +232,7 @@ CREATE TABLE IF NOT EXISTS recommendations (
 
 
 DEFAULT_MODELS: list[dict[str, Any]] = [
+    *unverified_candidates(),
     {
         "id": "gemini-3-5-flash",
         "canonical_name": "Gemini 3.5 Flash",
@@ -1126,6 +1153,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
         benchmark_selectors=[
             {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
             {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/repo workflow prior"},
+            {"id": "cursorbench", "benchmark": "CursorBench", "metrics": ["success_rate"], "use": "vendor-controlled advisory evidence; compare only within the same version", "version_required": True, "source_date_required": True, "advisory_only": True},
             {"id": "local-speculoos-review", "benchmark": "local eval", "metrics": ["finding_precision", "false_positive_rate", "merge_safety"], "use": "highest-weight OpenClaw review evidence"},
         ],
     ),
@@ -1241,6 +1269,7 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
         benchmark_selectors=[
             {"id": "swe-bench-verified", "benchmark": "SWE-bench Verified", "metrics": ["pass_rate"], "use": "coding-fix prior"},
             {"id": "terminal-bench", "benchmark": "Terminal-Bench", "metrics": ["success_rate"], "use": "shell/tool coding prior"},
+            {"id": "cursorbench", "benchmark": "CursorBench", "metrics": ["success_rate"], "use": "vendor-controlled advisory evidence; compare only within the same version", "version_required": True, "source_date_required": True, "advisory_only": True},
             {"id": "aa-coding", "benchmark": "Artificial Analysis coding index", "metrics": ["artificial_analysis_coding_index"], "use": "broad coding prior"},
             {"id": "local-repo-smoke", "benchmark": "local eval", "metrics": ["tests_passed", "diff_validity"], "use": "highest-weight evidence before trusting a coding route"},
         ],
@@ -1386,6 +1415,8 @@ DEFAULT_TASK_SPECS: dict[str, dict[str, Any]] = {
         ],
     ),
 }
+DEFAULT_TASK_SPECS.update(operational_profiles(DEFAULT_TASK_SPECS))
+curated.add_selectors(DEFAULT_TASK_SPECS)
 DEFAULT_TASK_IDS = tuple(DEFAULT_TASK_SPECS)
 
 DEFAULT_EVAL_CASES: list[dict[str, Any]] = [
@@ -1460,6 +1491,8 @@ SCORE_PROFILE_WEIGHTS: dict[str, dict[str, float]] = {
 }
 SCORE_WEIGHT_KEYS = tuple(DEFAULT_TASK["weights"].keys())
 OPENCLAW_POLICY_PROFILE_IDS = [
+    "openclaw-main-agent-v1",
+    "openclaw-tool-agent-v1",
     "openclaw-repo-review-v1",
     "openclaw-ocr-doc-extraction-v1",
     "openclaw-paper-classification-v1",
@@ -1571,7 +1604,7 @@ SOURCE_ADAPTERS: dict[str, SourceAdapter] = {
         source_family="benchmark_and_pricing",
         required_env=("AA_API_KEY",),
         auth_header="x-api-key",
-        notes="Free-tier language model endpoint with headline indices, median performance, and input/output pricing.",
+        notes="Free-tier language model endpoint with headline indices, Performance v3 means, and input/output pricing.",
     ),
     "huggingface-official-benchmarks": SourceAdapter(
         id="huggingface-official-benchmarks",
@@ -1730,6 +1763,8 @@ MODEL_ALIAS_SEEDS = {
     "voyage-4-large": ["voyage/voyage-4-large", "voyage-4-large"],
     "voyage-4-lite": ["voyage/voyage-4-lite", "voyage-4-lite"],
 }
+for _model_id, _aliases in EXTRA_ALIASES.items():
+    MODEL_ALIAS_SEEDS.setdefault(_model_id, []).extend(_aliases)
 
 
 def now() -> str:
@@ -1903,7 +1938,7 @@ def source_status_item(adapter: SourceAdapter) -> dict[str, Any]:
 def source_fetch_headers(adapter: SourceAdapter) -> dict[str, str]:
     headers = {
         "Accept": "application/json",
-        "User-Agent": "model-a-la-carte/0.1 (+https://github.com/fr-meyer/model-a-la-carte)",
+        "User-Agent": "model-a-la-carte/0.3.0.dev0 (+https://github.com/fr-meyer/model-a-la-carte)",
     }
     env_names = adapter.required_env or adapter.optional_env
     credential = next((os.environ.get(name) for name in env_names if os.environ.get(name)), None)
@@ -1955,7 +1990,57 @@ def source_payload_count(payload: Any) -> int | None:
     return None
 
 
+_AA_SOURCE = "artificial-analysis-language-models"
+_AA_BENCHMARK = "artificial-analysis:language-models"
+_AA_CAPTURE = "__aa_capture__"
+_AA_MAX_PAGES = 100
+
+
+def _source_snapshot(adapter: SourceAdapter, headers: dict[str, str], timeout: int) -> tuple[Any, dict[str, str]]:
+    if adapter.id != _AA_SOURCE:
+        return http_get_json(adapter.endpoint, headers, timeout)
+
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    expected = None
+    for page in range(1, _AA_MAX_PAGES + 1):
+        url = adapter.endpoint if page == 1 else f"{adapter.endpoint}?page={page}"
+        payload, limits = http_get_json(url, headers, timeout)
+        meta = payload.get("pagination") if isinstance(payload, dict) else None
+        if not isinstance(meta, dict):
+            raise ValueError("Missing AA pagination")
+        data = payload.get("data")
+        size, total = meta.get("page_size"), meta.get("total_pages")
+        tier, version = payload.get("tier"), payload.get("intelligence_index_version")
+        if (
+            any(type(v) is not int for v in (meta.get("page"), size, total))
+            or meta["page"] != page or not page <= total <= _AA_MAX_PAGES
+            or meta.get("has_more") is not (page < total)
+            or not isinstance(data, list) or not 0 < len(data) <= size
+            or (page < total and len(data) != size)
+            or tier not in ("free", "pro", "commercial")
+            or type(version) not in (int, float) or not 0 < version <= sys.float_info.max
+        ):
+            raise ValueError(f"Incomplete AA page {page}")
+        signature = (size, total, tier, version)
+        if expected is not None and expected != signature:
+            raise ValueError("AA pagination or schema changed during fetch")
+        expected = signature
+        for row in data:
+            ident = row.get("id") if isinstance(row, dict) else None
+            if not isinstance(ident, str) or not ident.strip() or ident in seen:
+                raise ValueError("Missing or duplicate AA model ID")
+            seen.add(ident)
+            rows.append(row)
+        if page == total:
+            # Preserve the terminal page metadata alongside the combined rows.
+            return {**payload, "data": rows, "pages_fetched": page}, limits
+    raise ValueError("AA page limit exceeded")
+
+
 def default_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str) -> Path:
+    if adapter.id == _AA_SOURCE:
+        captured_at = _aa_instant(captured_at).isoformat()
     stamp = (
         captured_at.replace("-", "")
         .replace(":", "")
@@ -1974,53 +2059,85 @@ def source_snapshot_date_from_name(adapter: SourceAdapter, path: Path) -> str | 
 
 
 def source_snapshot_captured_at_from_name(adapter: SourceAdapter, path: Path) -> str | None:
-    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T(\d{{6}})Z\.json$", path.name)
+    match = re.match(rf"^{re.escape(adapter.id)}-(\d{{8}})T(\d{{6}})(\.\d{{1,6}})?Z(?:-\d+)?\.json$", path.name)
     if not match:
         return None
-    date, time = match.groups()
-    return f"{date[0:4]}-{date[4:6]}-{date[6:8]}T{time[0:2]}:{time[2:4]}:{time[4:6]}+00:00"
+    date, time, fraction = match.groups()
+    return f"{date[0:4]}-{date[4:6]}-{date[6:8]}T{time[0:2]}:{time[2:4]}:{time[4:6]}{fraction or ''}+00:00"
 
 
 def parse_utc_timestamp(value: str | None) -> dt.datetime | None:
     if not value:
         return None
     try:
-        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        normalized = re.sub(r"\.([0-9]{1,6})(?=Z|[+-]|$)", lambda m: "." + m[1].ljust(6, "0"), value)
+        parsed = dt.datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=dt.timezone.utc)
-    return parsed.astimezone(dt.timezone.utc)
+
+
+def _aa_instant(value: str) -> dt.datetime:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value
+    ):
+        raise ValueError("AA capture needs a timestamp with an explicit timezone")
+    instant = parse_utc_timestamp(value)
+    if instant is None:
+        raise ValueError("Invalid AA capture timestamp")
+    return instant
+
+
+def _daily_snapshot(directory: Path, adapter: SourceAdapter, day: str | None = None) -> Path | None:
+    for path in reversed(_ordered_snapshots(directory, adapter)):
+        if day and source_snapshot_date_from_name(adapter, path) != day:
+            continue
+        if adapter.id == _AA_SOURCE:
+            try:
+                captured = source_snapshot_captured_at_from_name(adapter, path)
+                stamp = _aa_instant(captured)
+                payload = load_json(path)
+                if stamp.date() >= dt.date(2026, 12, 10) and "pagination" not in payload:
+                    continue
+                if _aa_instant(payload.get("captured_at", captured)) != stamp:
+                    continue
+                benchmark_rows_from_payload(_AA_SOURCE, payload)
+            except (ValueError, OSError, OverflowError):
+                continue
+        return path
+    return None
 
 
 def latest_source_snapshot(root: Path, adapter: SourceAdapter) -> Path | None:
-    source_dir = root / "sources"
-    if not source_dir.exists():
-        return None
-    matches = sorted(source_dir.glob(f"{adapter.id}-*.json"))
-    if not matches:
-        return None
-    return matches[-1]
+    return _daily_snapshot(root / "sources", adapter)
 
 
 def source_snapshots(root: Path, adapter: SourceAdapter) -> list[Path]:
-    source_dir = root / "sources"
-    if not source_dir.exists():
-        return []
-    return sorted(source_dir.glob(f"{adapter.id}-*.json"))
+    return _ordered_snapshots(root / "sources", adapter)
+
+
+def _ordered_snapshots(directory: Path, adapter: SourceAdapter) -> list[Path]:
+    files = directory.glob(f"{adapter.id}-*.json")
+    if adapter.id != _AA_SOURCE:
+        return sorted(files)
+
+    def order(path: Path) -> tuple[dt.datetime, int]:
+        stamp = parse_utc_timestamp(source_snapshot_captured_at_from_name(adapter, path))
+        suffix = re.search(r"Z-([0-9]+)$", path.stem)
+        return stamp or dt.datetime.min.replace(tzinfo=dt.timezone.utc), int(suffix[1]) if suffix else 0
+
+    return sorted(files, key=order)
 
 
 def has_source_snapshot_for_utc_date(root: Path, adapter: SourceAdapter, date_yyyy_mm_dd: str) -> bool:
-    source_dir = root / "sources"
-    if not source_dir.exists():
-        return False
-    for path in source_dir.glob(f"{adapter.id}-*.json"):
-        if source_snapshot_date_from_name(adapter, path) == date_yyyy_mm_dd:
-            return True
-    return False
+    return _daily_snapshot(root / "sources", adapter, date_yyyy_mm_dd) is not None
 
 
 def resolve_source_output_path(root: Path, adapter: SourceAdapter, captured_at: str, output: str | None) -> Path:
+    if adapter.id == _AA_SOURCE:
+        _aa_instant(captured_at)
     if not output:
         return default_source_output_path(root, adapter, captured_at)
     path = Path(output)
@@ -2275,6 +2392,11 @@ def model_routes(model: dict[str, Any]) -> list[dict[str, Any]]:
 def seed_models(conn: sqlite3.Connection) -> int:
     count = 0
     for model in DEFAULT_MODELS:
+        # The existing SQLite schema requires numeric priors. Reserve -1
+        # outside the scoring range for identities excluded before scoring.
+        priors = (-1.0, -1.0, -1.0) if model["status"] == "benchmark_only" else (
+            model["quality_prior"], model["speed_prior"], model["cost_prior"]
+        )
         conn.execute(
             """
             INSERT INTO models (
@@ -2313,9 +2435,7 @@ def seed_models(conn: sqlite3.Connection) -> int:
                 model.get("context_tokens"),
                 model.get("input_price_per_million"),
                 model.get("output_price_per_million"),
-                model["quality_prior"],
-                model["speed_prior"],
-                model["cost_prior"],
+                *priors,
                 json_dumps(model.get("capabilities", [])),
                 json_dumps(model.get("credential_env", [])),
                 model.get("notes"),
@@ -2529,7 +2649,10 @@ def route_diagnostics(
                 best = item
                 break
 
-    if best is not None:
+    if row["status"] == "benchmark_only":
+        readiness = "benchmark_only"
+        best = None
+    elif best is not None:
         readiness = "runnable_now"
     elif any(item["status"] == "missing_key" for item in details):
         readiness = "needs_key"
@@ -2548,8 +2671,9 @@ def route_diagnostics(
 
 IMAGE_PRICING_SOURCE_TYPES = {"image-prices", "official-image-pricing", "aggregator-image-pricing"}
 PRICING_SOURCE_TYPES = {"llm-prices", "genai-prices", "litellm", "openrouter", "official-provider"} | IMAGE_PRICING_SOURCE_TYPES
-BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark"}
+BENCHMARK_SOURCE_TYPES = {"openrouter-benchmarks", "artificial-analysis-language-models", "artificial-analysis-image-models", "image-editing-benchmark", "cursorbench"}
 EVAL_RESULT_SCHEMA_VERSION = "model-carte.openclaw-eval-results.v1"
+BENCHMARK_SOURCE_TYPES.update(curated.FAMILIES)
 LOCAL_EVAL_POSITIVE_QUALITY_METRICS = {
     "allowed_good_action_rate",
     "answer_grounding",
@@ -2660,11 +2784,13 @@ def model_match_keys(row: sqlite3.Row) -> set[str]:
     return {key for key in expanded if key}
 
 
-def build_model_alias_map(conn: sqlite3.Connection) -> dict[str, str]:
+def build_model_alias_map(conn: sqlite3.Connection, *, unique: bool = False) -> dict[str, str]:
     aliases: dict[str, str] = {}
     for row in fetch_models(conn):
         for key in model_match_keys(row):
-            aliases.setdefault(key, row["id"])
+            owner = aliases.setdefault(key, row["id"])
+            if unique and owner != row["id"]:
+                aliases[key] = ""  # A collision must veto other candidate matches too.
     return aliases
 
 
@@ -2876,12 +3002,117 @@ def strip_date_suffix(value: str) -> str:
     return re.sub(r"-(?:19|20)\d{6}$", "", value)
 
 
+def validate_cursorbench_source_url(value: str) -> None:
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        host = (parsed.hostname or "").encode("idna").decode("ascii")
+        parsed.port  # Validate port syntax and range as well as the host.
+    except ValueError as exc:
+        raise ValueError("CursorBench requires an absolute HTTP(S) source URL with a host") from exc
+    # urlsplit validates bracketed IPv6 literals but accepts arbitrary DNS labels.
+    if parsed.netloc.startswith("["):
+        valid_host = bool(re.fullmatch(r"\[[^]]+\](?::[0-9]+)?", parsed.netloc))
+    else:
+        valid_host = all(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", label)
+            for label in host.removesuffix(".").split(".")
+        )
+    if (parsed.scheme not in {"http", "https"} or not valid_host or parsed.username is not None
+            or parsed.netloc.endswith(":") or re.search(r'[\s\x00-\x1f\x7f<>"\\]', value)
+            or re.search(r"%(?![0-9a-fA-F]{2})", value)):
+        raise ValueError("CursorBench requires an absolute HTTP(S) source URL with a host and no credentials")
+
+
+def cursorbench_capture_timestamp(value: str) -> str:
+    pattern = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+    if not re.fullmatch(pattern, value):
+        raise ValueError("CursorBench captured_at requires an ISO timestamp with an explicit timezone")
+    try:
+        # Python 3.10 accepts only three or six fractional digits in fromisoformat.
+        parse_value = re.sub(r"\.([0-9]{1,6})(?=Z|[+-])", lambda match: "." + match[1].ljust(6, "0"), value)
+        captured = dt.datetime.fromisoformat(parse_value.replace("Z", "+00:00"))
+        return captured.astimezone(dt.timezone.utc).isoformat(timespec="microseconds")
+    except (ValueError, OverflowError) as exc:
+        raise ValueError("CursorBench captured_at must be a valid timestamp representable in UTC") from exc
+
+
+def cursorbench_rows_from_payload(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        raise ValueError("CursorBench snapshot must be a JSON object")
+    version = payload.get("benchmark_version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+        raise ValueError("CursorBench requires benchmark_version as a dotted numeric string, such as '3.1'")
+    source_date = payload.get("source_date")
+    if not isinstance(source_date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", source_date):
+        raise ValueError("CursorBench requires source_date in YYYY-MM-DD format")
+    try:
+        dt.date.fromisoformat(source_date)
+    except ValueError as exc:
+        raise ValueError("CursorBench source_date must be a valid calendar date") from exc
+    rows = payload.get("data")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("CursorBench snapshot requires a nonempty data list")
+    normalized = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("model_id"), str) or not row["model_id"].strip():
+            raise ValueError("CursorBench rows require a model_id string")
+        for field, expected in (("benchmark_version", version), ("source_date", source_date)):
+            if field in row and row[field] != expected:
+                raise ValueError(f"CursorBench row {field} must match the snapshot")
+        score = row.get("success_rate")
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 1 or not math.isfinite(score):
+            raise ValueError("CursorBench success_rate must be a finite number between 0 and 1")
+        normalized.append({"model_id": row["model_id"], "success_rate": float(score), "benchmark_version": version, "source_date": source_date})
+    return normalized
+
+
+def cursorbench_metadata(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "benchmark_family": "CursorBench",
+        "benchmark_version": row["benchmark_version"],
+        "source_date": row["source_date"],
+        "advisory_only": True,
+        "vendor_controlled": True,
+    }
+
+
 def benchmark_rows_from_payload(source_type: str, payload: Any) -> list[dict[str, Any]]:
+    if source_type == "cursorbench":
+        return cursorbench_rows_from_payload(payload)
     if source_type == "openrouter-benchmarks" and isinstance(payload, dict):
         rows = payload.get("data")
         if isinstance(rows, list):
             return [item for item in rows if isinstance(item, dict)]
-    if source_type == "artificial-analysis-language-models" and isinstance(payload, dict):
+    if source_type == _AA_SOURCE:
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or not payload["data"]:
+            raise ValueError("Expected a nonempty AA data array")
+        sequence = payload.get("snapshot_sequence", 0)
+        if type(sequence) is not int or not 0 <= sequence <= 2**63 - 1:
+            raise ValueError("Invalid AA snapshot sequence")
+        if any(not isinstance(row, dict) or not benchmark_source_model_id(source_type, row).strip()
+               for row in payload["data"]):
+            raise ValueError("Invalid AA model row")
+        if any(key in payload for key in ("pagination", "pages_fetched", "tier", "intelligence_index_version")):
+            meta = payload.get("pagination")
+            if not isinstance(meta, dict):
+                raise ValueError("Invalid AA pagination")
+            version = payload.get("intelligence_index_version")
+            if (payload.get("tier") not in ("free", "pro", "commercial")
+                    or type(version) not in (int, float) or not 0 < version <= sys.float_info.max):
+                raise ValueError("Invalid AA tier or intelligence index version")
+            fetched, size = payload.get("pages_fetched", 1), meta.get("page_size")
+            data = payload.get("data")
+            if (
+                any(type(v) is not int for v in (fetched, size, meta.get("page"), meta.get("total_pages")))
+                or not 1 <= fetched <= _AA_MAX_PAGES or meta.get("has_more") is not False
+                or meta["page"] != fetched or meta["total_pages"] != fetched
+                or not isinstance(data, list) or not (fetched - 1) * size < len(data) <= fetched * size
+            ):
+                raise ValueError("Cannot import a partial AA snapshot")
+            ids = [item.get("id") for item in data if isinstance(item, dict)]
+            if (len(ids) != len(data) or any(not isinstance(i, str) or not i.strip() for i in ids)
+                    or len(set(ids)) != len(ids)):
+                raise ValueError("Missing or duplicate AA model ID")
         rows = payload.get("data")
         if isinstance(rows, list):
             return [item for item in rows if isinstance(item, dict)]
@@ -2906,6 +3137,9 @@ def benchmark_source_model_id(source_type: str, row: dict[str, Any]) -> str:
 
 
 def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[str]:
+    if source_type == "cursorbench":
+        # Curated IDs must match an existing alias without guessing a provider or build.
+        return sorted(key_variants(row["model_id"]))
     raw_values: list[str] = []
     for name in ["model_id", "model", "model_permaslug", "slug", "id", "name", "display_name", "source_model_id"]:
         value = row.get(name)
@@ -2973,6 +3207,8 @@ def benchmark_model_candidates(source_type: str, row: dict[str, Any]) -> list[st
 
 def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, float]:
     metrics: dict[str, float] = {}
+    if source_type == "cursorbench":
+        return {"success_rate": float(row["success_rate"])}
     if source_type == "openrouter-benchmarks":
         metric_names = ["intelligence_index", "coding_index", "agentic_index"]
         for name in metric_names:
@@ -2988,9 +3224,18 @@ def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, 
             "artificial_analysis_coding_index",
             "artificial_analysis_agentic_index",
         ]:
-            value = parse_float(evaluations.get(name))
-            if value is not None:
-                metrics[name] = value
+            value = evaluations.get(name)
+            if type(value) in (int, float) and 0 <= value <= sys.float_info.max:
+                metrics[name] = float(value)
+        if "performance_v3" in row:
+            means = row["performance_v3"]
+            if isinstance(means, dict):
+                for name in ("mean_output_tokens_per_second", "mean_time_to_first_token_seconds",
+                             "mean_time_to_first_answer_token_seconds"):
+                    value = means.get(name)
+                    if type(value) in (int, float) and 0 <= value <= sys.float_info.max:
+                        metrics[name] = float(value)
+            return metrics
         performance = row.get("performance") if isinstance(row.get("performance"), dict) else {}
         for name in [
             "median_output_tokens_per_second",
@@ -2998,9 +3243,9 @@ def benchmark_metric_values(source_type: str, row: dict[str, Any]) -> dict[str, 
             "median_time_to_first_answer_token_seconds",
             "median_end_to_end_response_time_seconds",
         ]:
-            value = parse_float(performance.get(name))
-            if value is not None:
-                metrics[name] = value
+            value = performance.get(name)
+            if type(value) in (int, float) and 0 <= value <= sys.float_info.max:
+                metrics[name] = float(value)
         return metrics
 
     if source_type in {"artificial-analysis-image-models", "image-editing-benchmark"}:
@@ -3044,19 +3289,28 @@ def normalize_benchmark_row(
     captured_at: str,
     source_url: str,
 ) -> dict[str, Any]:
-    model_id = None
-    for candidate in benchmark_model_candidates(source_type, row):
-        if candidate in alias_map:
-            model_id = alias_map[candidate]
-            break
+    candidates = benchmark_model_candidates(source_type, row)
+    matches = [alias_map[key] for key in candidates if key in alias_map]
+    model_id = matches[0] if matches else None
+    if source_type in (_AA_SOURCE, "cursorbench") and (not model_id or len(set(matches)) != 1):
+        model_id = None
+    if source_type == _AA_SOURCE:
+        # Historical files can contain real medians. Current files cannot.
+        captured = parse_utc_timestamp(captured_at)
+        if "performance_v3" not in row and (not captured or captured.date() >= dt.date(2026, 12, 10)):
+            row = {**row, "performance_v3": None}
     source_model_id = benchmark_source_model_id(source_type, row)
     benchmark_names = {
         "openrouter-benchmarks": "openrouter:artificial-analysis",
-        "artificial-analysis-language-models": "artificial-analysis:language-models",
+        _AA_SOURCE: _AA_BENCHMARK,
         "artificial-analysis-image-models": "artificial-analysis:image-editing",
         "image-editing-benchmark": "image-editing:external",
     }
     benchmark_name = benchmark_names.get(source_type, source_type)
+    metadata = {}
+    if source_type == "cursorbench":
+        benchmark_name = f"cursorbench:{row['benchmark_version']}"
+        metadata = cursorbench_metadata(row)
     creator = row.get("model_creator")
     creator_name = creator.get("name") if isinstance(creator, dict) else None
     notes = {
@@ -3064,6 +3318,7 @@ def normalize_benchmark_row(
         "source_name": row.get("display_name") or row.get("name"),
         "source_creator": creator_name,
         "source_url": source_url,
+        **metadata,
     }
     return {
         "model_id": model_id,
@@ -3073,6 +3328,7 @@ def normalize_benchmark_row(
         "url": source_url,
         "extracted_at": captured_at,
         "notes": json_dumps({key: value for key, value in notes.items() if value is not None}),
+        "metadata": metadata,
     }
 
 
@@ -3389,11 +3645,26 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
         )
     )
     latest: dict[tuple[str, str], sqlite3.Row] = {}
+    # ISO strings with offsets do not sort by instant. Keep the original order
+    # for other benchmarks and restrict AA to its latest observation.
+    newest_aa = max(
+        (r for r in rows if r["benchmark"] == _AA_BENCHMARK),
+        key=lambda r: (parse_utc_timestamp(r["extracted_at"]) or dt.datetime.min.replace(tzinfo=dt.timezone.utc), r["id"]),
+        default=None,
+    )
+    past_aa_capture = False
     for row in rows:
+        if row["benchmark"] == _AA_BENCHMARK and newest_aa is not None:
+            if row["extracted_at"] != newest_aa["extracted_at"]:
+                continue
+            if row["metric"] == _AA_CAPTURE:
+                past_aa_capture = True
+            if past_aa_capture:
+                continue
         key = (row["benchmark"], row["metric"])
         if key not in latest:
             latest[key] = row
-    return [
+    scores = [
         {
             "benchmark": row["benchmark"],
             "metric": row["metric"],
@@ -3405,6 +3676,11 @@ def latest_benchmark_scores(conn: sqlite3.Connection, model_id: str) -> list[dic
         }
         for row in latest.values()
     ]
+
+    for score in scores:
+        if score["benchmark"].startswith("cursorbench:"):
+            score.update(cursorbench_metadata(json.loads(score["notes"])))
+    return scores
 
 
 def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str) -> list[dict[str, Any]]:
@@ -3453,6 +3729,8 @@ def latest_eval_scores(conn: sqlite3.Connection, model_id: str, profile_id: str)
 def benchmark_summary(scores: list[dict[str, Any]]) -> str:
     if not scores:
         return "benchmark missing"
+    cursorbench = [row for row in scores if str(row.get("benchmark", "")).startswith("cursorbench:")]
+    scores = [row for row in scores if not str(row.get("benchmark", "")).startswith("cursorbench:")]
     priority = [
         "image_editing_elo",
         "price_per_image",
@@ -3463,18 +3741,30 @@ def benchmark_summary(scores: list[dict[str, Any]]) -> str:
         "artificial_analysis_coding_index",
         "agentic_index",
         "artificial_analysis_agentic_index",
+        "mean_output_tokens_per_second",
+        "mean_time_to_first_token_seconds",
+        "mean_time_to_first_answer_token_seconds",
         "median_output_tokens_per_second",
     ]
+    snapshots = [curated.summary(row) for row in scores if curated.is_curated(row)]
+    scores = [row for row in scores if not curated.is_curated(row)]
     by_metric = {row["metric"]: row for row in scores}
     parts = []
     for metric in priority:
         row = by_metric.get(metric)
         if row and row.get("score") is not None:
             parts.append(f"{metric} {float(row['score']):.3g}")
-    if not parts:
+    no_priority_metrics = not parts
+    parts.extend(snapshots)
+    if no_priority_metrics:
         for row in scores[:3]:
             if row.get("score") is not None:
                 parts.append(f"{row['metric']} {float(row['score']):.3g}")
+    for row in cursorbench:
+        parts.append(
+            f"CursorBench {row['benchmark_version']} {row['metric']} {float(row['score']):.3g} "
+            f"(source {row['source_date']}; vendor-controlled advisory; same-version comparisons only)"
+        )
     return ", ".join(parts) if parts else "present"
 
 
@@ -3575,6 +3865,15 @@ def report_score_component(rationale: dict[str, Any], name: str) -> str:
         score_text = f"{float(score):.3g}"
     except (TypeError, ValueError):
         score_text = str(score)
+    if name == "speed" and "speed_used_in_score" in components:
+        speed = rationale["evidence_adjusted_scores"]["speed"]
+        origin = speed.get("measurement", "unknown")
+        detail = f"{source} ({origin})"
+        if speed.get("extracted_at"):
+            detail += f" as of {speed['extracted_at']}"
+        contribution = (f"+{components['speed_contribution']:.3f} to fit"
+                        if components["speed_used_in_score"] else "excluded from fit")
+        return f"speed {score_text} via {detail}, {contribution}"
     if source == "seed_prior":
         return f"{name} {score_text}"
     return f"{name} {score_text} via {source}"
@@ -3627,8 +3926,12 @@ def model_profile_issues(row: sqlite3.Row, spec: dict[str, Any] | None = None) -
 
 def fit_weights(raw_weights: dict[str, Any]) -> dict[str, float]:
     allowed = ["quality", "cost", "speed", "capability"]
-    values = {name: max(0.0, float(raw_weights.get(name, 0.0))) for name in allowed}
-    if not any(values.values()):
+    values = {name: float(raw_weights.get(name, 0.0)) for name in allowed}
+    if any(not math.isfinite(w) or w < 0 for w in values.values()) or not math.isfinite(sum(values.values())):
+        raise ValueError("fit weights must be finite and non-negative")
+    if raw_weights and not any(values.values()):
+        raise ValueError("at least one fit weight must be positive")
+    if not raw_weights:
         values = {"quality": 0.50, "cost": 0.25, "speed": 0.15, "capability": 0.10}
     total = sum(values.values())
     return {name: value / total for name, value in values.items()}
@@ -3744,35 +4047,26 @@ def evidence_quality_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | No
 
 
 def evidence_speed_signal(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
-    row = latest_metric(scores, ["median_output_tokens_per_second"])
-    if row:
-        value = float(row["score"])
-        return {
-            "score": clamp_score(value),
-            "source": f"benchmark:{row['metric']}",
-            "metric": row["metric"],
-            "value": value,
-        }
-
-    row = latest_metric(
-        scores,
-        [
-            "median_generation_time_seconds",
-            "generation_time_seconds",
-            "median_time_to_first_answer_token_seconds",
-            "median_time_to_first_token_seconds",
-            "median_end_to_end_response_time_seconds",
-        ],
-    )
-    if row:
-        value = float(row["score"])
-        return {
-            "score": clamp_score(100.0 - (value * 3.0)),
-            "source": f"benchmark:{row['metric']}",
-            "metric": row["metric"],
-            "value": value,
-        }
-    return None
+    aa = [row for row in scores if row.get("benchmark") == _AA_BENCHMARK]
+    row = (latest_metric(aa, ["mean_output_tokens_per_second", "mean_time_to_first_answer_token_seconds",
+                              "mean_time_to_first_token_seconds"])
+           or latest_metric(scores, ["median_output_tokens_per_second", "median_generation_time_seconds",
+                                     "generation_time_seconds", "median_time_to_first_answer_token_seconds",
+                                     "median_time_to_first_token_seconds", "median_end_to_end_response_time_seconds"]))
+    if not row:
+        return None
+    value = float(row["score"])
+    metric = row["metric"]
+    throughput = metric.endswith("tokens_per_second")
+    kind = "benchmark"
+    if row.get("benchmark") == _AA_BENCHMARK:
+        kind = "v3 mean" if metric.startswith("mean_") else "legacy median"
+    return {
+        "score": clamp_score(value if throughput else 100.0 - value * 3.0),
+        "source": f"benchmark:{metric}", "metric": metric, "value": value,
+        "measurement": kind, "extracted_at": row.get("extracted_at"),
+        "benchmark": row.get("benchmark"), "unit": "tokens/s" if throughput else "seconds",
+    }
 
 
 def benchmark_price_per_image(scores: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -3857,6 +4151,8 @@ def evidence_adjusted_component_scores(
         "cost": {"score": float(row["cost_prior"]), "source": "seed_prior", "metric": None, "value": float(row["cost_prior"])},
         "speed": {"score": float(row["speed_prior"]), "source": "seed_prior", "metric": None, "value": float(row["speed_prior"])},
     }
+    # Keep display-only evidence out of the score even if a future scorer supports its metric.
+    benchmark_scores = [score for score in benchmark_scores if not score.get("advisory_only")]
     quality = local_eval_quality_signal(local_eval_scores) or evidence_quality_signal(benchmark_scores)
     if quality:
         components["quality"] = quality
@@ -3866,9 +4162,14 @@ def evidence_adjusted_component_scores(
     speed = evidence_speed_signal(benchmark_scores)
     if speed:
         components["speed"] = speed
+    else:
+        components["speed"]["measurement"] = "unknown"
+    weights = fit_weights(spec.get("weights") or {})
+    for name, evidence in components.items():
+        evidence["used_as_fit_score_input"] = weights[name] > 0
     components["used_as_fit_score_input"] = any(
-        isinstance(components[name], dict) and components[name].get("source") != "seed_prior"
-        for name in ("quality", "cost", "speed")
+        evidence["used_as_fit_score_input"] and evidence["source"] != "seed_prior"
+        for evidence in components.values()
     )
     return components
 
@@ -3885,8 +4186,8 @@ def parse_weight_override(value: str) -> tuple[str, float]:
         parsed = float(raw)
     except ValueError as exc:
         raise ValueError(f"weight override must be numeric: {value}") from exc
-    if parsed < 0:
-        raise ValueError(f"weight override must be non-negative: {value}")
+    if not math.isfinite(parsed) or parsed < 0:
+        raise ValueError(f"weight override must be finite and non-negative: {value}")
     return key, parsed
 
 
@@ -3923,7 +4224,7 @@ def apply_score_controls(task_spec: dict[str, Any], args: argparse.Namespace) ->
 
 
 def fetch_models(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    return list(conn.execute("SELECT * FROM models ORDER BY canonical_name"))
+    return list(conn.execute("SELECT * FROM models ORDER BY canonical_name, id"))
 
 
 def score_model(
@@ -3932,7 +4233,9 @@ def score_model(
     pricing: dict[str, Any] | None = None,
     benchmark_scores: list[dict[str, Any]] | None = None,
     local_eval_scores: list[dict[str, Any]] | None = None,
-) -> tuple[float, dict[str, Any]]:
+    *,
+    offline: bool = False,
+) -> tuple[float | None, dict[str, Any]]:
     weights = spec.get("weights") or {}
     normalized_weights = fit_weights(weights)
     required = set(spec.get("required_capabilities") or [])
@@ -3940,8 +4243,12 @@ def score_model(
     preferred_roles = set(spec.get("preferred_roles") or [])
     capabilities = set(json.loads(row["capabilities_json"]))
     credential_env = json.loads(row["credential_env_json"])
-    signal = credential_signal(credential_env, row["provider"])
-    routes = route_diagnostics(row)
+    if offline:
+        signal = CredentialSignal(False, "unchecked", "offline analysis")
+        routes = {}
+    else:
+        signal = credential_signal(credential_env, row["provider"])
+        routes = route_diagnostics(row)
     profile_issues = model_profile_issues(row, spec)
 
     missing_required = sorted(required - capabilities)
@@ -3949,6 +4256,15 @@ def score_model(
         capability: ("declared_unverified" if capability in capabilities else "missing_from_profile")
         for capability in sorted(required)
     }
+    if row["status"] == "benchmark_only":
+        return None, {
+            "eligible": False,
+            "ineligible_reason": "unverified_candidate",
+            "score_components": {"quality_score": None, "local_eval_used_in_score": False},
+            "required_missing": missing_required,
+            "required_capability_status": required_capability_status,
+            "profile_issues": ["unverified_candidate", *profile_issues],
+        }
     required_ok = not missing_required
     preferred_hits = sorted(preferred & capabilities)
     capability_score = 100.0 if required_ok else 0.0
@@ -3959,10 +4275,8 @@ def score_model(
     capability_score = min(capability_score, 100.0)
 
     availability_score = 100.0 if signal.available else 25.0
-    if row["status"] == "benchmark_only":
-        availability_score = 10.0
 
-    benchmark_scores = benchmark_scores or []
+    benchmark_scores = [score for score in benchmark_scores or [] if not curated.is_curated(score)]
     local_eval_scores = local_eval_scores or []
     evidence_scores = evidence_adjusted_component_scores(row, spec, pricing, benchmark_scores, local_eval_scores)
     quality_score = float(evidence_scores["quality"]["score"])
@@ -4006,14 +4320,18 @@ def score_model(
             "cost_source": evidence_scores["cost"]["source"],
             "speed_score": round(speed_score, 3),
             "speed_source": evidence_scores["speed"]["source"],
+            "speed_used_in_score": normalized_weights["speed"] > 0,
+            "speed_contribution": round(normalized_weights["speed"] * speed_score, 6),
             "fit_weights": normalized_weights,
             "price_penalty": price_penalty,
-            "pricing_used_in_score": str(evidence_scores["cost"]["source"]).startswith("pricing:"),
+            "pricing_used_in_score": normalized_weights["cost"] > 0 and str(evidence_scores["cost"]["source"]).startswith("pricing:"),
             "benchmarks_used_in_score": any(
-                str(evidence_scores[name]["source"]).startswith("benchmark:") for name in ("quality", "cost", "speed")
+                normalized_weights[name] > 0 and str(evidence_scores[name]["source"]).startswith("benchmark:")
+                for name in ("quality", "cost", "speed")
             ),
             "local_eval_used_in_score": any(
-                str(evidence_scores[name]["source"]).startswith("local_eval") for name in ("quality", "cost", "speed")
+                normalized_weights[name] > 0 and str(evidence_scores[name]["source"]).startswith("local_eval")
+                for name in ("quality", "cost", "speed")
             ),
             "evidence_used_as_fit_score_input": bool(evidence_scores["used_as_fit_score_input"]),
         },
@@ -4138,7 +4456,9 @@ def command_doctor(args: argparse.Namespace) -> int:
 
         if not current_env:
             missing_direct_env.update(env_names)
-        if "missing_route" in profile_issues or "route_needs_verification" in profile_issues or not env_names:
+        if row["status"] != "benchmark_only" and (
+            "missing_route" in profile_issues or "route_needs_verification" in profile_issues or not env_names
+        ):
             unknown_routes.append(
                 {
                     "model_id": row["id"],
@@ -4148,7 +4468,9 @@ def command_doctor(args: argparse.Namespace) -> int:
                 }
             )
 
-        if routes["readiness"] == "runnable_now":
+        if routes["readiness"] == "benchmark_only":
+            action = "verify_candidate"
+        elif routes["readiness"] == "runnable_now":
             action = "use_best_route"
         elif current_env:
             action = "ready_for_standalone_test"
@@ -4201,6 +4523,7 @@ def command_doctor(args: argparse.Namespace) -> int:
             "needs_key": [row["id"] for row in rows if row["route_readiness"] == "needs_key"],
             "needs_route": [row["id"] for row in rows if row["route_readiness"] == "needs_route"],
             "needs_route_discovery": [row["id"] for row in rows if row["route_readiness"] == "needs_route_discovery"],
+            "benchmark_only": [row["id"] for row in rows if row["route_readiness"] == "benchmark_only"],
         },
     }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
@@ -4265,6 +4588,7 @@ def command_route_health(args: argparse.Namespace) -> int:
             "needs_key": [row["id"] for row in rows if row["route_readiness"] == "needs_key"],
             "needs_route": [row["id"] for row in rows if row["route_readiness"] == "needs_route"],
             "needs_route_discovery": [row["id"] for row in rows if row["route_readiness"] == "needs_route_discovery"],
+            "benchmark_only": [row["id"] for row in rows if row["route_readiness"] == "benchmark_only"],
         },
         "action_summary": dict(sorted(action_summary.items())),
         "models_detail": rows,
@@ -4457,7 +4781,12 @@ def command_source_prune(args: argparse.Namespace) -> int:
     for adapter in adapters:
         snapshots = source_snapshots(root, adapter)
         keepers = snapshots[-keep:] if keep else []
-        candidates = snapshots[: max(0, len(snapshots) - keep)] if keep else snapshots
+        if keep and adapter.id == _AA_SOURCE:
+            complete = latest_source_snapshot(root, adapter)
+            if complete and complete not in keepers:
+                keepers[0] = complete
+        protected = set(keepers)
+        candidates = [path for path in snapshots if path not in protected]
         item = {
             "source": adapter.id,
             "total": len(snapshots),
@@ -4484,6 +4813,41 @@ def command_source_prune(args: argparse.Namespace) -> int:
     }
     print(json.dumps(output, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
+
+
+def _fetch_to_path(adapter: SourceAdapter, headers: dict[str, str], timeout: int,
+                   path: Path, captured_at: str) -> dict[str, Any]:
+    extra = {}
+    try:
+        payload, limits = _source_snapshot(adapter, headers, timeout)
+    except ValueError as exc:
+        # The public catalog is available without account presets. Never
+        # retry an authentication, quota, or other provider failure this way.
+        if (adapter.id != "openrouter-models" or "Authorization" not in headers
+                or not isinstance(exc.__cause__, urllib.error.HTTPError) or exc.__cause__.code != 404):
+            raise
+        public_headers = {k: v for k, v in headers.items() if k != "Authorization"}
+        payload, limits = http_get_json(adapter.endpoint, public_headers, timeout)
+        extra["catalog_scope"] = "public_after_authenticated_404"
+    if adapter.id == "openrouter-models":
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or not payload["data"]:
+            raise ValueError("Expected a nonempty OpenRouter model catalog")
+        links = payload.get("links") or {}
+        if (not isinstance(links, dict) or links.get("next")
+                or len(payload["data"]) != payload.get("total_count", len(payload["data"]))):
+            raise ValueError("Incomplete OpenRouter model catalog")
+    if adapter.id == _AA_SOURCE:
+        payload["captured_at"] = captured_at
+        payload["snapshot_sequence"] = time.time_ns()
+        benchmark_rows_from_payload(_AA_SOURCE, payload)
+        extra = {"pages_fetched": payload["pages_fetched"], "complete": True,
+                 "intelligence_index_version": payload["intelligence_index_version"]}
+    path = publish_json(path, payload, preserve=adapter.id == _AA_SOURCE)
+    return {
+        "status": "fetched", "written": True, "rows_seen": source_payload_count(payload),
+        "output": str(path), "response_headers": limits,
+        "next_commands": source_next_commands(adapter, path, captured_at), **extra,
+    }
 
 
 def command_source_fetch(args: argparse.Namespace) -> int:
@@ -4522,17 +4886,8 @@ def command_source_fetch(args: argparse.Namespace) -> int:
         print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
         return 0
 
-    payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
-    result = {
-        **base,
-        "status": "fetched",
-        "dry_run": False,
-        "written": True,
-        "rows_seen": source_payload_count(payload),
-        "response_headers": rate_limit,
-    }
+    result = {**base, "dry_run": False,
+              **_fetch_to_path(adapter, headers, args.timeout, output_path, captured_at)}
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
 
@@ -4593,11 +4948,9 @@ def command_source_refresh(args: argparse.Namespace) -> int:
     else:
         raise ValueError("source-refresh requires --all or at least one --source")
 
-    captured_base = args.captured_at or now()
-    refresh_date = captured_base[:10]
     results = []
     for adapter in adapters:
-        captured_at = captured_base if args.captured_at else now()
+        captured_at = args.captured_at or now()
         output_path = resolve_source_output_path(root, adapter, captured_at, args.output_dir)
         status = source_status_item(adapter)
         headers = source_fetch_headers(adapter)
@@ -4613,18 +4966,25 @@ def command_source_refresh(args: argparse.Namespace) -> int:
             "request_header_names": safe_header_names(headers),
             "next_commands": source_next_commands(adapter, output_path, captured_at),
         }
-        if adapter.id == "artificial-analysis-language-models" and not args.force:
-            if has_source_snapshot_for_utc_date(root, adapter, refresh_date):
-                latest = latest_source_snapshot(root, adapter)
-                item.update(
-                    {
-                        "status": "skipped_existing_daily_snapshot",
-                        "written": False,
-                        "output": str(latest) if latest else str(output_path),
-                        "next_commands": [],
-                        "reason": "Artificial Analysis free-tier quota is daily; use --force to fetch another same-day snapshot.",
-                    }
-                )
+        if adapter.id == _AA_SOURCE and not args.force:
+            day = _aa_instant(captured_at).date().isoformat()
+            existing = _daily_snapshot(output_path.parent, adapter, day)
+            if existing:
+                original = load_json(existing)
+                stamp = original.get("captured_at") or source_snapshot_captured_at_from_name(adapter, existing)
+                item.update({
+                    "status": "skipped_existing_daily_snapshot", "written": False,
+                    "captured_at": stamp, "output": str(existing), "next_commands": [],
+                    "reason": "Complete daily snapshot available. Use --force to fetch again.",
+                })
+                # A crash between publishing the file and committing SQLite leaves
+                # a usable snapshot. Reconcile it even without network credentials.
+                if args.import_sources and not args.dry_run:
+                    item["import"] = run_import_for_source(
+                        adapter, db=args.db, output_path=existing, captured_at=stamp
+                    )
+                    if not item["import"]["already_imported"] and not item["import"]["superseded"]:
+                        item["status"] = "recovered_existing_daily_snapshot"
                 results.append(item)
                 continue
         if status["status"] == "missing_key":
@@ -4636,17 +4996,8 @@ def command_source_refresh(args: argparse.Namespace) -> int:
             results.append(item)
             continue
 
-        payload, rate_limit = http_get_json(adapter.endpoint, headers, args.timeout)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
-        item.update(
-            {
-                "status": "fetched",
-                "written": True,
-                "rows_seen": source_payload_count(payload),
-                "response_headers": rate_limit,
-            }
-        )
+        item.update(_fetch_to_path(adapter, headers, args.timeout, output_path, captured_at))
+        output_path = Path(item["output"])
         if args.import_sources:
             imported = run_import_for_source(adapter, db=args.db, output_path=output_path, captured_at=captured_at)
             if imported is not None:
@@ -4659,6 +5010,7 @@ def command_source_refresh(args: argparse.Namespace) -> int:
         "profile": profile_result,
         "sources": results,
         "fetched": [row["source"] for row in results if row["status"] == "fetched"],
+        "recovered": [row["source"] for row in results if row["status"] == "recovered_existing_daily_snapshot"],
         "skipped": [row["source"] for row in results if str(row["status"]).startswith("skipped")],
         "missing_key": [row["source"] for row in results if row["status"] == "missing_key"],
     }
@@ -4718,8 +5070,9 @@ def command_source_refresh_schedule(args: argparse.Namespace) -> int:
         "mode": "live" if args.live else "dry_run",
         "targets": args.source or ["all"],
         "lock": {
-            "strategy": "mkdir",
+            "strategy": "flock",
             "path": str(Path(args.root) / "source-refresh.lock"),
+            "lock_file": str(Path(args.root) / "source-refresh.flock"),
         },
         "artifacts": {
             "run_dir": str(Path(args.root) / "refresh-runs" / "<timestamp>"),
@@ -5087,13 +5440,39 @@ def command_pricing_import(args: argparse.Namespace) -> int:
 
 def command_benchmark_import(args: argparse.Namespace) -> int:
     source_type = args.source_type
+    if source_type in curated.FAMILIES:
+        payload = load_json_value(Path(args.file))
+        captured = args.captured_at if args.captured_at is not None else now()
+        with connect(Path(args.db)) as conn:
+            aliases = ((row["id"], model_match_keys(row)) for row in fetch_models(conn))
+            result = curated.import_scores(conn, args, payload, captured, aliases)
+        print(json.dumps(result, indent=2 if args.pretty else None, sort_keys=True))
+        return 0
     if source_type not in BENCHMARK_SOURCE_TYPES:
         raise ValueError(f"unsupported benchmark source type: {source_type}")
+    if source_type == "cursorbench":
+        validate_cursorbench_source_url(args.source_url)
     source_path = Path(args.file)
     payload = load_json_value(source_path)
     captured_at = args.captured_at or now()
+    already_imported = False
+    superseded = False
+    if source_type == _AA_SOURCE:
+        stamp = payload.get("captured_at") if isinstance(payload, dict) else None
+        if args.captured_at is not None or stamp is not None:
+            captured_at = args.captured_at if args.captured_at is not None else stamp
+        instant = _aa_instant(captured_at)
+        if stamp is not None and _aa_instant(stamp) != instant:
+            raise ValueError("AA snapshot capture timestamp mismatch")
+        if instant.date() >= dt.date(2026, 12, 10) and (not isinstance(payload, dict) or "pagination" not in payload):
+            raise ValueError("AA v2 snapshots require pagination")
+    if source_type == "cursorbench":
+        captured_at = cursorbench_capture_timestamp(args.captured_at if args.captured_at is not None else captured_at)
+        if isinstance(payload, dict) and isinstance(payload.get("source_date"), str):
+            if payload["source_date"] > min(captured_at[:10], now()[:10]):
+                raise ValueError("CursorBench source date cannot be in the future or after capture")
     with connect(Path(args.db)) as conn:
-        alias_map = build_model_alias_map(conn)
+        alias_map = build_model_alias_map(conn, unique=source_type in (_AA_SOURCE, 'cursorbench'))
         rows = benchmark_rows_from_payload(source_type, payload)
         normalized = [
             normalize_benchmark_row(
@@ -5105,15 +5484,56 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
             )
             for row in rows
         ]
+        if source_type == "cursorbench":
+            seen: dict[tuple[str, str, str], float] = {}
+            for item in normalized:
+                if not item["model_id"]:
+                    continue
+                for metric, score in item["metrics"].items():
+                    key = (item["model_id"], item["benchmark"], metric)
+                    if key in seen:
+                        kind = "conflicting" if seen[key] != score else "duplicate"
+                        raise ValueError(f"CursorBench snapshot has {kind} scores for {key[0]} ({key[1]}, {metric})")
+                    seen[key] = score
 
         imported: list[dict[str, Any]] = []
         unmatched: list[str] = []
         skipped: list[str] = []
-        for item in normalized:
+        aa_targets = Counter(item["model_id"] for item in normalized) if source_type == _AA_SOURCE else {}
+        if source_type == _AA_SOURCE:
+            for item in normalized:
+                notes = json.loads(item["notes"])
+                notes["intelligence_index_version"] = payload.get("intelligence_index_version")
+                item["notes"] = json_dumps(notes)
+            if not args.dry_run:
+                # The receipt and all matched rows commit or roll back together.
+                identity = [rows, payload.get("intelligence_index_version"), [i["model_id"] for i in normalized]]
+                digest = hashlib.sha256(json_dumps(identity).encode()).hexdigest()
+                sequence = payload.get("snapshot_sequence", 0)
+                conn.execute("BEGIN IMMEDIATE")
+                latest = conn.execute(
+                    "SELECT sequence, digest FROM aa_imports WHERE instant=? ORDER BY sequence DESC, rowid DESC LIMIT 1",
+                    (instant.isoformat(),),
+                ).fetchone()
+                superseded = latest is not None and latest["sequence"] > sequence
+                receipt = conn.execute(
+                    "INSERT OR IGNORE INTO aa_imports (instant, sequence, digest) VALUES (?, ?, ?)",
+                    (instant.isoformat(), sequence, digest),
+                )
+                already_imported = receipt.rowcount == 0 or (latest is not None and latest["digest"] == digest)
+        for item in ([] if already_imported or superseded else normalized):
             source_model_id = str(item.get("source_model_id") or "")
-            if not item.get("model_id"):
+            if not item.get("model_id") or aa_targets.get(item["model_id"], 0) > 1:
                 unmatched.append(source_model_id or "<missing-model-id>")
                 continue
+            if source_type == _AA_SOURCE and not args.dry_run:
+                # Newest first by time then ID. This boundary hides older AA scores
+                # even on an empty observation, without deleting history.
+                conn.execute(
+                    "INSERT INTO benchmark_scores (model_id, benchmark, metric, score, extracted_at) "
+                    "VALUES (?, ?, ?, NULL, ?)",
+                    (item["model_id"], _AA_BENCHMARK, _AA_CAPTURE, captured_at),
+                )
             metrics = item.get("metrics") or {}
             if not metrics:
                 skipped.append(source_model_id or str(item["model_id"]))
@@ -5143,6 +5563,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
                         "benchmark": item["benchmark"],
                         "metric": metric,
                         "score": score,
+                        **item["metadata"],
                     }
                 )
         if not args.dry_run:
@@ -5155,6 +5576,7 @@ def command_benchmark_import(args: argparse.Namespace) -> int:
         "dry_run": bool(args.dry_run),
         "rows_seen": len(rows),
         "imported_scores": len(imported),
+        **({"already_imported": already_imported, "superseded": superseded} if source_type == _AA_SOURCE else {}),
         "matched_models": sorted({row["model_id"] for row in imported}),
         "unmatched": sorted(set(unmatched)),
         "skipped_without_scores": sorted(set(skipped)),
@@ -5298,7 +5720,7 @@ def build_recommendation_result(
     ineligible = []
     for row in fetch_models(conn):
         pricing = latest_pricing_snapshot(conn, row["id"])
-        benchmark_scores = latest_benchmark_scores(conn, row["id"])
+        benchmark_scores = curated.for_task(latest_benchmark_scores(conn, row["id"]), task_spec)
         local_eval_scores = latest_eval_scores(conn, row["id"], task_spec["id"])
         score, rationale = score_model(
             row,
@@ -5329,6 +5751,7 @@ def build_recommendation_result(
             "required_missing": rationale["required_missing"],
             "required_capability_status": rationale["required_capability_status"],
             "profile_issues": rationale["profile_issues"],
+            "ineligible_reason": rationale["ineligible_reason"],
             "diagnostic_score": score,
         }
         for score, row, rationale in ineligible
@@ -5418,18 +5841,22 @@ def build_recommendation_result(
 
 def command_recommend(args: argparse.Namespace) -> int:
     task_spec = apply_score_controls(resolve_task_spec(Path(args.root), args.task), args)
-    run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    run_id = args.run_id or f"{task_spec['id']}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
+    if Path(run_id).name != run_id or run_id in ("", ".", ".."):
+        raise ValueError("run ID must be a single directory name")
     with connect(Path(args.db)) as conn:
-        upsert_task(conn, task_spec)
+        # Read all candidates at a single evidence revision. A recorded run
+        # holds the write transaction until its ranking and context commit.
+        conn.execute("BEGIN IMMEDIATE" if args.record else "BEGIN")
+        if args.record:
+            upsert_task(conn, task_spec)
         result, scored = build_recommendation_result(conn, task_spec, limit=args.limit, run_id=run_id)
         if args.record:
             artifacts_dir = str(Path(args.root) / "runs" / run_id)
-            Path(artifacts_dir).mkdir(parents=True, exist_ok=True)
             conn.execute(
-                "INSERT OR REPLACE INTO runs (id, task_id, created_at, status, notes, artifacts_dir) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO runs (id, task_id, created_at, status, notes, artifacts_dir) VALUES (?, ?, ?, ?, ?, ?)",
                 (run_id, task_spec["id"], now(), "advisory", args.notes, artifacts_dir),
             )
-            conn.execute("DELETE FROM recommendations WHERE run_id = ?", (run_id,))
             for index, (score, row, rationale) in enumerate(scored[: args.limit], 1):
                 conn.execute(
                     """
@@ -5444,8 +5871,17 @@ def command_recommend(args: argparse.Namespace) -> int:
                 "generated_at": now(),
                 "eligibility": result["eligibility"],
             }
-            (Path(artifacts_dir) / "run-summary.json").write_text(json_dumps(run_summary) + "\n", encoding="utf-8")
+            conn.execute(
+                "INSERT INTO run_context (run_id, task_json, summary_json) VALUES (?, ?, ?)",
+                (run_id, json_dumps(task_spec), json_dumps(run_summary)),
+            )
             conn.commit()
+            # The portable file is derived. A crash here cannot hide a committed
+            # run or change the metadata the report reader uses.
+            try:
+                publish_json(Path(artifacts_dir) / "run-summary.json", run_summary)
+            except OSError:
+                result["artifact_warning"] = "Run committed, summary export unavailable. Use report with this run ID."
     print(json.dumps(result, indent=2 if args.pretty else None, ensure_ascii=True))
     return 0
 
@@ -5489,6 +5925,8 @@ def compact_policy_recommendation(row: dict[str, Any]) -> dict[str, Any]:
                 "score": score.get("score"),
                 "rank": score.get("rank"),
                 "extracted_at": score.get("extracted_at"),
+                **{key: score[key] for key in ("selector_id", "benchmark_family", "benchmark_version", "source_date",
+                                               "health", "stale", "audit_warning", "advisory_only") if key in score},
             }
             for score in row.get("benchmark_scores", [])
         ],
@@ -5578,6 +6016,7 @@ def command_openclaw_policy(args: argparse.Namespace) -> int:
     generated_at = args.generated_at or now()
     profiles = []
     with connect(Path(args.db)) as conn:
+        conn.execute("BEGIN")
         for profile_id in profile_ids:
             task_spec = apply_score_controls(resolve_task_spec(Path(args.root), profile_id), args)
             run_id = f"openclaw-policy-{task_spec['id']}-{generated_at.replace(':', '').replace('+', 'Z')}"
@@ -5689,6 +6128,15 @@ def collect_openclaw_policy_sensitive_paths(value: Any, path: str = "$") -> list
     return findings
 
 
+def valid_policy_eval_metric(metric: Any, profile_id: str) -> bool:
+    if not isinstance(metric, dict) or metric.get("profile_id") != profile_id:
+        return False
+    if not all(isinstance(metric.get(key), str) and metric[key].strip() for key in ("eval_id", "metric")):
+        return False
+    score = metric.get("score")
+    return type(score) is int or (isinstance(score, float) and math.isfinite(score))
+
+
 def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     blockers: list[dict[str, str]] = []
@@ -5766,8 +6214,8 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
     profile_ids = policy.get("profile_ids")
     profiles = policy.get("profiles")
     task_policy = policy.get("task_policy")
-    if not isinstance(profile_ids, list) or not all(isinstance(item, str) for item in profile_ids):
-        block("profile_ids", "profile_ids must be a list of strings")
+    if not isinstance(profile_ids, list) or not profile_ids or not all(isinstance(item, str) and item.strip() for item in profile_ids):
+        block("profile_ids", "profile_ids must be a non-empty list of non-empty strings")
         profile_ids = []
     elif len(profile_ids) != len(set(profile_ids)):
         block("profile_ids_unique", "profile_ids must not contain duplicates")
@@ -5813,6 +6261,12 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
         elif not recommendations:
             warn("profile_recommendations_empty", f"{profile_id} has no recommendations")
         recommendation_count += len(recommendations)
+        # Reconstruct the exported summaries from the ranked rows. A claimed
+        # score in a summary alone cannot satisfy --require-local-eval.
+        ranked_ids: list[str] = []
+        runnable_ids: list[str] = []
+        missing_eval_ids: list[str] = []
+        eval_summaries: dict[str, str] = {}
         for rec_index, recommendation in enumerate(recommendations):
             rec_path = f"{profile_path}.recommendations[{rec_index}]"
             if not isinstance(recommendation, dict):
@@ -5837,8 +6291,45 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
                     "recommendation_required_fields",
                     f"{rec_path} missing fields: " + ", ".join(missing_fields),
                 )
-            if not isinstance(recommendation.get("local_eval_metrics", []), list):
-                block("recommendation_local_eval_metrics", f"{rec_path}.local_eval_metrics must be a list")
+            model_id = recommendation.get("model_id")
+            if not isinstance(model_id, str) or not model_id.strip() or model_id in ranked_ids:
+                block("recommendation_model_id", f"{rec_path}.model_id must be non-empty and unique within its profile")
+                continue
+            ranked_ids.append(model_id)
+            if recommendation.get("route_readiness") == "runnable_now":
+                runnable_ids.append(model_id)
+            metrics = recommendation.get("local_eval_metrics")
+            if not isinstance(metrics, list) or not all(valid_policy_eval_metric(item, profile_id) for item in metrics):
+                block("recommendation_local_eval_metrics", f"{rec_path}.local_eval_metrics must list numeric metrics for this profile")
+                continue
+            if metrics:
+                summary = recommendation.get("local_eval_summary")
+                if not isinstance(summary, str) or not summary.strip():
+                    block("recommendation_local_eval_summary", f"{rec_path}.local_eval_summary must describe the metrics")
+                    continue
+                eval_summaries[model_id] = summary
+            else:
+                missing_eval_ids.append(model_id)
+
+        present_eval_ids = list(eval_summaries)
+        expected_selection = {
+            "primary_model_id": ranked_ids[0] if ranked_ids else None,
+            "first_test_order": ranked_ids,
+            "runnable_now": runnable_ids,
+        }
+        if isinstance(selection, dict) and any(
+            key not in selection or selection[key] != value for key, value in expected_selection.items()
+        ):
+            block("profile_selection_consistency", f"{profile_id} selection must match ranked recommendations")
+        task = task_policy.get(profile_id)
+        if not isinstance(task, dict):
+            block("task_policy_entry", f"{profile_id} task_policy entry must be an object")
+        elif (
+            task.get("requires_local_eval_before_runtime_default") is not True
+            or task.get("local_eval_scores_present") != present_eval_ids
+            or any(key not in task or task[key] != value for key, value in expected_selection.items())
+        ):
+            block("task_policy_selection", f"{profile_id} task_policy must match the profile selection, eval evidence and gate")
 
         evidence = profile.get("local_eval_evidence")
         gaps = profile.get("evidence_gaps")
@@ -5849,35 +6340,40 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
             missing_evidence = [field for field in evidence_required if field not in evidence]
             if missing_evidence:
                 block("local_eval_evidence_fields", f"{profile_id} missing local eval evidence fields: " + ", ".join(missing_evidence))
-            present = evidence.get("scores_present_model_ids")
-            if isinstance(present, list) and present:
-                facts["profiles_with_local_eval"].append(profile_id)
+            used = evidence.get("used_as_fit_score_input")
+            if (
+                evidence.get("scores_present_model_ids") != present_eval_ids
+                or evidence.get("scores_missing_model_ids") != missing_eval_ids
+                or evidence.get("summaries") != eval_summaries
+                or not isinstance(used, bool)
+                or (used and not present_eval_ids)
+            ):
+                block("local_eval_consistency", f"{profile_id} local eval evidence must match recommendation metrics")
+        if present_eval_ids:
+            facts["profiles_with_local_eval"].append(profile_id)
+        else:
+            facts["profiles_missing_local_eval"].append(profile_id)
+            message = f"{profile_id} has no local eval scores in this bundle"
+            if require_local_eval:
+                block("local_eval_required", message)
             else:
-                facts["profiles_missing_local_eval"].append(profile_id)
-                message = f"{profile_id} has no local eval scores in this bundle"
-                if require_local_eval:
-                    block("local_eval_required", message)
-                else:
-                    warn("local_eval_missing", message)
+                warn("local_eval_missing", message)
         if not isinstance(gaps, dict):
             block("evidence_gaps", f"{profile_id} evidence_gaps must be an object")
-        elif "missing_local_eval_result_model_ids" not in gaps:
-            block("evidence_gaps_local_eval", f"{profile_id} evidence_gaps must include missing_local_eval_result_model_ids")
+        elif gaps.get("missing_local_eval_result_model_ids") != missing_eval_ids:
+            block("evidence_gaps_local_eval", f"{profile_id} evidence_gaps must list the models without local eval metrics")
         if "score_policy" not in profile or not isinstance(profile.get("score_policy"), dict):
             block("score_policy", f"{profile_id} score_policy must be an object")
 
     facts["recommendation_count"] = recommendation_count
-    if profile_ids and profile_ids_from_profiles:
-        if profile_ids_from_profiles == profile_ids:
-            ok("profiles_match_profile_ids", "profiles match profile_ids order")
-        else:
-            block("profiles_match_profile_ids", "profiles must match profile_ids order")
-    if isinstance(task_policy, dict) and profile_ids:
-        missing_task_policy = [profile_id for profile_id in profile_ids if profile_id not in task_policy]
-        if missing_task_policy:
-            block("task_policy_profiles", "task_policy missing profiles: " + ", ".join(missing_task_policy))
-        else:
-            ok("task_policy_profiles", "task_policy covers all profile_ids")
+    if profile_ids_from_profiles == profile_ids:
+        ok("profiles_match_profile_ids", "profiles match profile_ids order")
+    else:
+        block("profiles_match_profile_ids", "profiles must match profile_ids order")
+    if set(task_policy) == set(profile_ids):
+        ok("task_policy_profiles", "task_policy covers exactly the listed profile_ids")
+    else:
+        block("task_policy_profiles", "task_policy must cover exactly the listed profile_ids")
 
     sensitive_findings = collect_openclaw_policy_sensitive_paths(policy)
     if sensitive_findings:
@@ -5932,16 +6428,17 @@ def command_report(args: argparse.Namespace) -> int:
     db_path = Path(args.db)
     root = Path(args.root)
     with connect(db_path) as conn:
+        conn.execute("BEGIN")
         run_id = args.run_id or args.target
         if not run_id:
-            row = conn.execute("SELECT id FROM runs ORDER BY created_at DESC LIMIT 1").fetchone()
+            row = conn.execute("SELECT id FROM runs ORDER BY created_at DESC, rowid DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("no runs recorded yet")
             run_id = row["id"]
         run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None and args.target and not args.run_id:
             row = conn.execute(
-                "SELECT id FROM runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+                "SELECT id FROM runs WHERE task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
                 (args.target,),
             ).fetchone()
             if row is not None:
@@ -5950,6 +6447,7 @@ def command_report(args: argparse.Namespace) -> int:
         if run is None:
             raise ValueError(f"run not found: {run_id}")
         task = conn.execute("SELECT * FROM tasks WHERE id = ?", (run["task_id"],)).fetchone()
+        context = conn.execute("SELECT * FROM run_context WHERE run_id = ?", (run_id,)).fetchone()
         rows = list(
             conn.execute(
                 """
@@ -5978,24 +6476,26 @@ def command_report(args: argparse.Namespace) -> int:
     report_dir = Path(args.output_dir) if args.output_dir else root / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
     output = Path(args.output) if args.output else report_dir / f"{run_id}.md"
-    task_spec = json.loads(task["spec_json"]) if task else {}
+    task_spec = json.loads(context["task_json"]) if context else json.loads(task["spec_json"]) if task else {}
     score_policy = task_spec.get("score_policy") or {
         "profile": "legacy",
         "normalized_weights": fit_weights(task_spec.get("weights") or {}),
         "constraint_overrides": {},
     }
-    run_summary = load_run_summary(run)
+    run_summary = json.loads(context["summary_json"]) if context else load_run_summary(run)
     eligibility = run_summary.get("eligibility") if isinstance(run_summary.get("eligibility"), dict) else {}
     ineligible_models = eligibility.get("ineligible_models") if isinstance(eligibility.get("ineligible_models"), list) else []
 
     lines = [
         f"# Model a la Carte Report - {run_id}",
         "",
-        f"- Task: {task['name'] if task else run['task_id']}",
+        f"- Task: {task_spec.get('name', run['task_id'])}",
         f"- Task ID: `{run['task_id']}`",
         f"- Created: {run['created_at']}",
         f"- Status: {run['status']}",
     ]
+    if any(_AA_BENCHMARK in row["rationale_json"] for row in rows):
+        lines.append("- Language model benchmarks from [Artificial Analysis](https://artificialanalysis.ai/).")
     if run["notes"]:
         lines.append(f"- Notes: {run['notes']}")
     if score_policy:
@@ -6084,8 +6584,20 @@ def command_report(args: argparse.Namespace) -> int:
             missing_pricing.append(row["canonical_name"])
         for warning in rationale.get("pricing_warnings") or []:
             promo_warnings.append(str(warning))
+        for score in benchmark_scores:
+            if curated.is_curated(score):
+                benchmark_lines.append(
+                    f"- {score['benchmark_family']} {score['benchmark_version']} source <{score['url']}> "
+                    f"(captured {score['extracted_at']})"
+                )
         if benchmark_scores:
             benchmark_lines.append(f"- `{row['canonical_name']}`: {benchmark_summary(benchmark_scores)}")
+            for score in benchmark_scores:
+                if score["benchmark"].startswith("cursorbench:"):
+                    benchmark_lines.append(
+                        f"  - CursorBench {score['benchmark_version']} source: <{score['url']}> "
+                        f"(source date {score['source_date']}; captured {score['extracted_at']})"
+                    )
         else:
             missing_benchmarks.append(row["canonical_name"])
         if local_eval_scores:
@@ -6271,11 +6783,34 @@ def command_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def route_fit(conn: sqlite3.Connection, model: sqlite3.Row, spec: dict[str, Any]) -> dict[str, Any]:
+    profile_id = spec["id"]
+    pricing = latest_pricing_snapshot(conn, model["id"])
+    benchmarks = curated.for_task(latest_benchmark_scores(conn, model["id"]), spec)
+    evaluations = latest_eval_scores(conn, model["id"], profile_id)
+    fit, rationale = score_model(model, spec, pricing, benchmarks, evaluations, offline=True)
+    components = rationale["score_components"]
+    return {
+        "fit": fit,
+        "quality": components["quality_score"],
+        "missing_capabilities": rationale["required_missing"],
+        "local_eval": components["local_eval_used_in_score"],
+        "pricing": bool(pricing),
+        "benchmarks": bool(benchmarks),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Model a la Carte advisory picker for task-specific price/quality selection.")
     parser.add_argument("--root", default=str(DEFAULT_ROOT), help="model-selection artifact root")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="SQLite registry path")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    if __package__:
+        from . import advisory
+    else:
+        import advisory
+    advisory.add_commands(sub, resolve_task_spec, route_fit)
 
     init_p = sub.add_parser("init", help="create directories, registry schema, and default task spec")
     init_p.add_argument("--no-seed", action="store_true", help="do not seed default model profiles")

@@ -4,6 +4,14 @@ Model a la Carte is a local, self-managed workbench for choosing models by task 
 
 The current package is an advisory CLI. It does not change live runtime defaults, does not route production traffic, and does not require provider API keys for its baseline registry/report workflow.
 
+[Compare observed route costs and availability](docs/advisory.md) for five operational roles.
+The comparison uses your dated, sanitized observations. It excludes unknown privacy clearances
+and reports incomplete costs as unknown. [Browse task profiles and model coverage](docs/task-catalog.md).
+
+[Import curated benchmark results](docs/curated-benchmarks.md) with source dates,
+versions and health warnings. Review [snapshot recovery](docs/snapshot-recovery.md)
+for Artificial Analysis and interrupted ranking runs.
+
 ## Quick Start
 
 ```bash
@@ -48,7 +56,39 @@ scripts/model-carte benchmark-import \
   --source-url https://artificialanalysis.ai/api/v2/language/models/free
 ```
 
-Supported benchmark source families are `openrouter-benchmarks`, `artificial-analysis-language-models`, `artificial-analysis-image-models`, and `image-editing-benchmark`. Benchmark imports store matched model scores in the local `benchmark_scores` table; unmatched source rows are reported and skipped so broad provider catalogs do not pollute the local registry.
+Supported benchmark source families are `openrouter-benchmarks`, `artificial-analysis-language-models`, `artificial-analysis-image-models`, `image-editing-benchmark`, and `cursorbench`. Benchmark imports store scores for matched models in the local `benchmark_scores` table. Unmatched rows appear in the import summary and are skipped.
+
+### Curated CursorBench snapshots
+
+CursorBench is a vendor-controlled coding-agent benchmark. Compare results only within the same version. Model à la Carte displays these scores as advisory evidence and excludes them from fit scores. Local task evaluation is still necessary before changing routing defaults.
+
+Save a curated JSON file in the ignored `.model-carte/sources/` directory. Use only publicly attributed aggregate results. The importer reads the local file offline and never fetches private or gated Cursor sessions. This example uses synthetic data.
+
+```json
+{
+  "benchmark_version": "3.1",
+  "source_date": "2026-07-13",
+  "data": [{"model_id": "Nex-N2-Pro", "success_rate": 0.42}]
+}
+```
+
+Each snapshot must have a dotted numeric version string, a publication date in `YYYY-MM-DD` format and at least one row. Use registry model IDs or known aliases and finite numeric fractions from 0 to 1. Import checks every row before writing any scores. Conflicting version or date fields and duplicate rows for the same model, including aliases, invalidate the entire snapshot. Unknown provider prefixes and build dates are not stripped to guess a match.
+
+Set `CURSORBENCH_PUBLIC_SOURCE_URL` to the public HTTP(S) source of the results, without embedded credentials. The importer checks URL syntax offline. Use `--captured-at` with a timezone to record when you captured the snapshot. It defaults to import time. Add `--dry-run` to preview the matches without storing scores.
+
+```bash
+scripts/model-carte benchmark-import \
+  --source-type cursorbench \
+  --file .model-carte/sources/cursorbench-curated.json \
+  --source-url "$CURSORBENCH_PUBLIC_SOURCE_URL" \
+  --captured-at 2026-07-14T00:00:00+00:00
+scripts/model-carte recommend --task coding-v1 --limit 100 --pretty
+scripts/model-carte report coding-v1
+```
+
+Recommendation JSON and Markdown reports show each recommended model's latest result per `cursorbench:<version>`, including the source date, URL and capture time in UTC. The built-in `coding-v1` and `openclaw-repo-review-v1` profiles include a CursorBench selector. `init` preserves existing task-spec files. To use the selector with an older saved profile, copy the selector from `scripts/model-carte --root .model-carte/defaults-preview task-profiles --profile coding-v1 --pretty` into that file. Use an empty preview directory so earlier customizations cannot mask the built-in defaults.
+
+### Source and route checks
 
 Check route and source readiness without printing key values:
 
@@ -79,7 +119,7 @@ Use `provider-smoke` before source refreshes or live eval work to check endpoint
 
 Use `route-health` before live eval work to inspect model route readiness and LiteLLM/runtime alias wiring. It reports runnable groups, missing-key groups, route-discovery gaps, and action hints without printing credential values. LiteLLM alias presence is diagnostic only and is not used as recommendation fit-score input.
 
-For regular local refreshes, `source-refresh --all` loads the local `model-carte` credential profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. Artificial Analysis free-tier snapshots are treated as daily by default: if a same-day AA snapshot already exists, refresh skips that source unless `--force` is passed.
+For regular local refreshes, `source-refresh --all` loads the local `model-carte` credential profile by default, fetches ready sources, and runs known local imports. It reports only env-var names and profile presence, never key values. For Artificial Analysis, a complete snapshot for the UTC day avoids another request. If a prior import was interrupted, refresh finishes it locally. Use `--force` to fetch a new copy. [Read the snapshot and ranking recovery guide](docs/snapshot-recovery.md).
 
 Use `source-doctor` before refreshing to inspect local snapshot freshness without making network requests. It reports latest snapshot paths, parsed capture age, stale/missing sources, missing-key blockers, and the Artificial Analysis same-day quota guard.
 
@@ -105,6 +145,8 @@ scripts/model-carte-refresh-scheduled --dry-run
 ```
 
 `source-refresh-schedule` prints an example cron command but does not install it. `model-carte-refresh-scheduled` uses a local lock under `.model-carte/`, writes per-stage JSON under `.model-carte/refresh-runs/`, and defaults to dry-run. Use `--live` only when the source profile and quotas are ready. Retention deletion still requires `--apply-prune`.
+
+Overlapping refreshes return `locked`. After an interruption, retry once the active stage has exited. The empty `source-refresh.flock` file stays in place between runs. A manually created or legacy `source-refresh.lock` directory keeps refreshes paused until its owner clears it.
 
 Create and validate an offline eval template before any live model calls:
 
@@ -151,7 +193,11 @@ scripts/model-carte task-profiles --pretty
 scripts/model-carte task-profiles --profile tool-use-v1 --pretty
 ```
 
-Built-in profiles cover paper classification, coding, long-context research, tool use, OCR/document extraction, summarization, translation, embeddings/retrieval, image cleanup/inpainting, adjudication, and OpenClaw-specific profiles for repository review, OCR/document extraction, paper classification, cheap subagents, risky-action verification, translation, and UI screenshot review. `recommend --task <profile-id>` loads a seeded profile by id, while `--task path/to/spec.json` still accepts custom task specs.
+Use `recommend --task <profile-id>` for a seeded profile or `--task path/to/spec.json` for a custom one.
+The [task and candidate catalog](docs/task-catalog.md) lists the operational profiles and explains which
+model identities are available only for evidence collection. The OpenClaw export covers the main
+agent, tool agent, cheap subagents, repository review, document extraction, paper classification,
+risky-action verification, translation and screenshot review.
 
 Export an OpenClaw-consumable advisory policy bundle from those profiles:
 

@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-035-openclaw-policy-lint
+canonical_task: pr-036-model-selection-evidence
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feature/pr-035-openclaw-policy-lint
+  working_branch: feat/complete-evidence
 status:
   phase: implementation
   pret_a_coder: in_progress
@@ -24,21 +24,13 @@ release_policy:
   current_release_evidence: .speculoos/releases/v0.2.0.yaml
 validation:
   no_secret_tests:
-    status: passed
-    command: python3 -m unittest discover -s tests
-    result: 48 passed, 0 failed
+    command: python3 -m unittest discover -s tests -v
   no_key_smoke:
-    status: passed
     command: scripts/model-carte-smoke
   diff_check:
-    status: passed
-    command: git diff --check
+    command: git diff --check origin/dev...HEAD
   speculoos_validate:
-    status: passed
-    command: speculoos validate --repo . --task pr-035-openclaw-policy-lint --validation "python3 -m py_compile src/model_carte/cli.py tests/test_cli.py" --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json
-    warnings:
-      - current branch has no upstream
-      - worktree is dirty
+    command: speculoos validate --repo . --task pr-036-model-selection-evidence --json
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -56,8 +48,9 @@ surfaces:
     enabled: true
     authority: canonical
   github_issue:
-    enabled: planned
-    status: not-yet-used
+    enabled: true
+    number: 60
+    url: https://github.com/fr-meyer/model-a-la-carte/issues/60
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -67,14 +60,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
-    number: 59
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/59
+    status: pending
+    number: null
+    url: null
     base_branch: dev
-    head_branch: feature/pr-035-openclaw-policy-lint
+    head_branch: feat/complete-evidence
     head_sha: null
     merge_commit: null
-    project_status: In Progress
+    project_status: null
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted

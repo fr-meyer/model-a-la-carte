@@ -6,4 +6,4 @@
 - [x] Update README and architecture docs.
 - [x] Generate committed OpenClaw advisory policy artifact.
 - [x] Run local validation.
-- [ ] Publish/merge to `dev` through Speculoos/Mergeguez.
+- [x] Publish/merge to `dev` through Speculoos/Mergeguez.
