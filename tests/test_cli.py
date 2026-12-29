@@ -22,7 +22,7 @@ class ModelCarteCliTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmpdir.cleanup()
 
-    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    def invoke_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         cmd = [
             sys.executable,
             "-m",
@@ -45,6 +45,30 @@ class ModelCarteCliTests(unittest.TestCase):
             env=merged_env,
             check=False,
         )
+        return completed
+
+    def test_release_version_agrees_without_initializing_registry(self) -> None:
+        metadata = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        version = next(line for line in metadata.splitlines() if line.startswith("version = ")).split('"')[1]
+        expected = f"model-carte {version}"
+        self.assertEqual(self.run_cli("--version").stdout.strip(), expected)
+        script = REPO_ROOT / "src" / "model_carte" / "cli.py"
+        standalone = subprocess.check_output([sys.executable, str(script), "--version"], text=True, cwd=self.tmpdir.name)
+        self.assertEqual(standalone.strip(), expected)
+        self.assertFalse(self.root.exists())
+
+    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        cmd = [
+            sys.executable,
+            "-m",
+            "model_carte.cli",
+            "--root",
+            str(self.root),
+            "--db",
+            str(self.db),
+            *args,
+        ]
+        completed = self.invoke_cli(*args, env=env)
         if completed.returncode != 0:
             self.fail(f"command failed: {cmd}\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}")
         return completed
@@ -71,25 +95,34 @@ class ModelCarteCliTests(unittest.TestCase):
 
     def test_init_seeds_registry_and_task_spec(self) -> None:
         result = json.loads(self.run_cli("init").stdout)
-        self.assertEqual(result["seeded_models"], 16)
-        self.assertEqual(result["task_profiles"], 9)
+        self.assertEqual(result["seeded_models"], 54)
+        self.assertEqual(result["task_profiles"], 30)
         self.assertTrue((self.root / "task-specs" / "paper-classification-v1.json").exists())
         self.assertTrue((self.root / "task-specs" / "coding-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "openclaw-repo-review-v1.json").exists())
+        self.assertTrue((self.root / "task-specs" / "openclaw-risky-action-verifier-v1.json").exists())
         self.assertIn("embeddings-retrieval-v1", result["wrote_default_tasks"])
+        self.assertIn("image-cleanup-inpainting-v1", result["wrote_default_tasks"])
+        self.assertIn("openclaw-ui-screenshot-review-v1", result["wrote_default_tasks"])
         self.assertTrue((self.root / "evals").exists())
         with sqlite3.connect(self.db) as conn:
             model_count = conn.execute("SELECT COUNT(*) FROM models").fetchone()[0]
             task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        self.assertEqual(model_count, 16)
-        self.assertEqual(task_count, 9)
+        self.assertEqual(model_count, 54)
+        self.assertEqual(task_count, 30)
 
     def test_task_profiles_list_benchmark_selectors(self) -> None:
         self.run_cli("init")
         data = json.loads(self.run_cli("task-profiles", "--pretty").stdout)
-        self.assertEqual(data["count"], 9)
+        self.assertEqual(data["count"], 30)
         self.assertIn("coding-v1", data["profile_ids"])
         self.assertIn("long-context-research-v1", data["profile_ids"])
         self.assertIn("embeddings-retrieval-v1", data["profile_ids"])
+        self.assertIn("image-cleanup-inpainting-v1", data["profile_ids"])
+        self.assertIn("openclaw-repo-review-v1", data["profile_ids"])
+        self.assertIn("openclaw-cheap-subagent-v1", data["profile_ids"])
+        self.assertIn("openclaw-risky-action-verifier-v1", data["profile_ids"])
+        self.assertIn("openclaw-ui-screenshot-review-v1", data["profile_ids"])
         coding = [row for row in data["profiles"] if row["id"] == "coding-v1"][0]
         self.assertEqual(coding["task_family"], "coding")
         self.assertTrue(coding["benchmark_selectors"])
@@ -123,10 +156,89 @@ class ModelCarteCliTests(unittest.TestCase):
         self.assertEqual(nex["rationale"]["required_capability_status"]["coding"], "declared_unverified")
         self.assertIn("tool_calling", nex["rationale"]["preferred_hits"])
 
+    def test_embeddings_profile_ranks_embedding_candidates(self) -> None:
+        self.run_cli("init")
+        data = json.loads(self.run_cli("recommend", "--task", "embeddings-retrieval-v1", "--limit", "12", "--pretty").stdout)
+        self.assertEqual(data["task_id"], "embeddings-retrieval-v1")
+        expected = {
+            "cohere-embed-v4",
+            "codestral-embed-2505",
+            "gemini-embedding-001",
+            "jina-embeddings-v4",
+            "mistral-embed",
+            "qwen-text-embedding-v4",
+            "text-embedding-3-large",
+            "text-embedding-3-small",
+            "voyage-4",
+            "voyage-4-large",
+            "voyage-4-lite",
+        }
+        recommendations = data["recommendations"]
+        ranked_embedding_ids = {row["model_id"] for row in recommendations if row["role"] == "embedding_retriever"}
+        self.assertTrue(expected.issubset(ranked_embedding_ids))
+        self.assertTrue(all(not row["rationale"]["required_missing"] for row in recommendations[: len(expected)]))
+        gemini = [row for row in recommendations if row["model_id"] == "gemini-embedding-001"][0]
+        self.assertIn("local_litellm_alias", {route["layer"] for route in gemini["routes"]})
+
+    def test_image_cleanup_profile_ranks_api_image_candidates(self) -> None:
+        self.run_cli("init")
+        data = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "image-cleanup-inpainting-v1",
+                "--limit",
+                "24",
+                "--pretty",
+                env={"HOME": str(self.root / "isolated-home")},
+            ).stdout
+        )
+        self.assertEqual(data["task_id"], "image-cleanup-inpainting-v1")
+        expected = {
+            "bria-fibo-edit",
+            "clipdrop-remove-text",
+            "flux-1-kontext-pro",
+            "gemini-2-5-flash-image-edit",
+            "gemini-3-1-flash-image-edit",
+            "gemini-3-pro-image-edit",
+            "gpt-image-2-edit",
+            "hunyuan-image-3-instruct",
+            "ideogram-instructional-edit",
+            "kling-kolors-inpainting",
+            "photoroom-image-editing-api",
+            "qwen-image-edit-max",
+            "qwen-image-edit-plus",
+            "recraft-v4-image-edit",
+            "seededit-3-0",
+            "stability-stable-image-edit",
+        }
+        recommendations = data["recommendations"]
+        ranked_image_ids = {row["model_id"] for row in recommendations if row["role"] in {"image_editor", "image_cleanup_specialist"}}
+        self.assertTrue(expected.issubset(ranked_image_ids))
+        self.assertTrue(
+            all(
+                row["rationale"]["required_capability_status"]["image_editing"] == "declared_unverified"
+                for row in recommendations
+                if row["model_id"] in expected
+            )
+        )
+        self.assertEqual(data["task_profile"]["constraints"]["local_gpu_available"], False)
+        qwen_plus = [row for row in recommendations if row["model_id"] == "qwen-image-edit-plus"][0]
+        route_layers = {route["layer"] for route in qwen_plus["routes"]}
+        self.assertEqual(route_layers, {"local_litellm_alias", "provider_reference"})
+        self.assertNotIn("direct_provider", route_layers)
+        self.assertEqual(qwen_plus["route_readiness"], "needs_route")
+        qwen_alias = [route for route in qwen_plus["routes"] if route["layer"] == "local_litellm_alias"][0]
+        qwen_reference = [route for route in qwen_plus["routes"] if route["layer"] == "provider_reference"][0]
+        self.assertEqual(qwen_alias["route"], "litellm/qwen-image-edit-plus")
+        self.assertEqual(qwen_alias["action"], "add_litellm_alias")
+        self.assertEqual(qwen_reference["route"], "dashscope/qwen-image-edit-plus")
+        self.assertEqual(qwen_reference["status"], "metadata_only")
+
     def test_doctor_reports_readiness_without_secret_values(self) -> None:
         self.run_cli("init")
         doctor = json.loads(self.run_cli("doctor", "--pretty", env={"GEMINI_API_KEY": "fake-test-key"}).stdout)
-        self.assertEqual(doctor["models"], 16)
+        self.assertEqual(doctor["models"], 54)
         encoded = json.dumps(doctor)
         self.assertNotIn("fake-test-key", encoded)
         self.assertIn("GEMINI_API_KEY", doctor["current_env_ready"])
@@ -179,6 +291,58 @@ model_list:
         qwen = data["models_detail"][0]
         self.assertEqual(qwen["best_route"]["layer"], "local_litellm_alias")
         self.assertEqual(qwen["best_route"]["action"], "use_litellm_alias")
+
+    def test_image_route_health_prefers_litellm_alias_over_provider_reference(self) -> None:
+        self.run_cli("init")
+        litellm_config = self.root / "litellm.yaml"
+        litellm_config.write_text(
+            """
+model_list:
+  - model_name: qwen-image-edit-plus
+    litellm_params:
+      model: dashscope/qwen-image-edit-plus
+  - model_name: gemini-3-1-flash-image
+    litellm_params:
+      model: gemini/gemini-3.1-flash-image
+""".lstrip(),
+            encoding="utf-8",
+        )
+        openclaw_config = self.root / "openclaw.json"
+        openclaw_config.write_text(
+            json.dumps(
+                {
+                    "models": {
+                        "litellm/qwen-image-edit-plus": {"enabled": True},
+                        "litellm/gemini-3-1-flash-image": {"enabled": True},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        secrets = self.root / "missing-secrets.json"
+        data = json.loads(
+            self.run_cli(
+                "route-health",
+                "--model",
+                "qwen-image-edit-plus",
+                "--model",
+                "gemini-3-1-flash-image-edit",
+                "--litellm-config",
+                str(litellm_config),
+                "--openclaw-config",
+                str(openclaw_config),
+                "--openclaw-secrets",
+                str(secrets),
+                "--pretty",
+            ).stdout
+        )
+        self.assertTrue(data["secret_safe"])
+        self.assertEqual(data["route_groups"]["runnable_now"], ["gemini-3-1-flash-image-edit", "qwen-image-edit-plus"])
+        for row in data["models_detail"]:
+            self.assertEqual(row["best_route"]["layer"], "local_litellm_alias")
+            self.assertEqual(row["best_route"]["action"], "use_litellm_alias")
+            layers = {route["layer"] for route in row["routes"]}
+            self.assertEqual(layers, {"local_litellm_alias", "provider_reference"})
 
     def test_source_status_reports_missing_keys_without_secret_values(self) -> None:
         data = json.loads(
@@ -325,7 +489,7 @@ model_list:
         sources = self.root / "sources"
         sources.mkdir(parents=True, exist_ok=True)
         existing = sources / "artificial-analysis-language-models-20260622T010000Z.json"
-        existing.write_text('{"data": []}\n', encoding="utf-8")
+        existing.write_text('{"data": [{"slug": "unknown"}]}\n', encoding="utf-8")
         data = json.loads(
             self.run_cli(
                 "source-refresh",
@@ -337,9 +501,9 @@ model_list:
                 env={"HOME": str(home), "AA_API_KEY": ""},
             ).stdout
         )
-        self.assertEqual(data["sources"][0]["status"], "skipped_existing_daily_snapshot")
+        self.assertEqual(data["sources"][0]["status"], "recovered_existing_daily_snapshot")
         self.assertFalse(data["sources"][0]["written"])
-        self.assertEqual(data["skipped"], ["artificial-analysis-language-models"])
+        self.assertEqual(data["recovered"], ["artificial-analysis-language-models"])
 
     def test_source_refresh_schedule_is_install_free_and_secret_safe(self) -> None:
         data = json.loads(
@@ -372,7 +536,7 @@ model_list:
         sources.mkdir(parents=True, exist_ok=True)
         (sources / "openrouter-models-20260620T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
         (sources / "openrouter-benchmarks-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
-        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": []}\n', encoding="utf-8")
+        (sources / "artificial-analysis-language-models-20260622T010000Z.json").write_text('{"data": [{"slug": "unknown"}]}\n', encoding="utf-8")
         data = json.loads(
             self.run_cli(
                 "source-doctor",
@@ -461,6 +625,20 @@ model_list:
         encoded = json.dumps(planned) + cases.read_text(encoding="utf-8")
         self.assertNotIn("api_key", encoded.lower())
 
+    def test_eval_plan_for_image_cleanup_uses_synthetic_template(self) -> None:
+        self.run_cli("init")
+        planned = json.loads(self.run_cli("eval-plan", "--task", "image-cleanup-inpainting-v1", "--pretty").stdout)
+        self.assertEqual(planned["status"], "written")
+        cases = Path(planned["cases"])
+        rows = [json.loads(line) for line in cases.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(planned["synthetic_template_cases"], 2)
+        self.assertEqual({row["input"]["operation"] for row in rows}, {"cleanup_inpainting", "object_cleanup"})
+        self.assertTrue(all(row["metadata"]["replace_with_local_ignored_case"] for row in rows))
+        encoded = json.dumps(rows).lower()
+        self.assertIn("local-image-placeholder", encoded)
+        for forbidden in ("specific-property-name", "real-listing-image"):
+            self.assertNotIn(forbidden, encoded)
+
     def test_eval_run_executes_local_command_with_filtered_env(self) -> None:
         self.run_cli("init")
         planned = json.loads(self.run_cli("eval-plan", "--pretty").stdout)
@@ -523,21 +701,339 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertEqual(data["missing_required_env_names"], [])
         self.assertTrue(data["output"].endswith("huggingface-official-benchmarks-20260622T000000Z.json"))
 
-    def test_recommend_exposes_task_profile_issues(self) -> None:
+    def test_required_capability_miss_is_hard_gated_from_recommendations(self) -> None:
         self.run_cli("init")
-        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "20").stdout)
-        qwen_plus = [row for row in data["recommendations"] if row["model_id"] == "qwen3-7-plus"][0]
+        data = json.loads(self.run_cli("recommend", "--pretty", "--limit", "60").stdout)
+        recommended_ids = {row["model_id"] for row in data["recommendations"]}
+        self.assertNotIn("qwen3-7-plus", recommended_ids)
+        qwen_plus = [row for row in data["eligibility"]["ineligible_models"] if row["model_id"] == "qwen3-7-plus"][0]
         self.assertIn(
             "missing_declared_required_capability:document_reasoning",
-            qwen_plus["rationale"]["profile_issues"],
+            qwen_plus["profile_issues"],
         )
         self.assertEqual(
-            qwen_plus["rationale"]["required_capability_status"]["document_reasoning"],
+            qwen_plus["required_capability_status"]["document_reasoning"],
             "missing_from_profile",
         )
-        self.assertFalse(qwen_plus["rationale"]["score_components"]["availability_used_in_score"])
+        self.assertEqual(qwen_plus["required_missing"], ["document_reasoning"])
+        self.assertEqual(data["eligibility"]["hard_gate"], "required_capabilities")
+        self.assertGreater(data["eligibility"]["ineligible"], 0)
         self.assertIn("route_groups", data)
-        self.assertIn("route_readiness", qwen_plus)
+        self.assertTrue(all(row["rationale"]["eligible"] for row in data["recommendations"]))
+
+    def test_openclaw_task_profiles_are_recommendable(self) -> None:
+        self.run_cli("init")
+        review = json.loads(self.run_cli("recommend", "--task", "openclaw-repo-review-v1", "--limit", "12", "--pretty").stdout)
+        self.assertEqual(review["task_profile"]["task_family"], "openclaw_repo_review")
+        self.assertTrue(review["recommendations"])
+        self.assertTrue(all(not row["rationale"]["required_missing"] for row in review["recommendations"]))
+        self.assertIn("repo_review", review["task_profile"]["required_capabilities"])
+
+        verifier = json.loads(
+            self.run_cli("recommend", "--task", "openclaw-risky-action-verifier-v1", "--limit", "8", "--pretty").stdout
+        )
+        self.assertEqual(verifier["task_profile"]["task_family"], "openclaw_risky_action_verifier")
+        self.assertTrue(verifier["recommendations"])
+        self.assertTrue(all(row["rationale"]["required_capability_status"]["judge"] == "declared_unverified" for row in verifier["recommendations"]))
+
+        screenshot = json.loads(
+            self.run_cli("recommend", "--task", "openclaw-ui-screenshot-review-v1", "--limit", "8", "--pretty").stdout
+        )
+        self.assertEqual(screenshot["task_profile"]["task_family"], "openclaw_ui_screenshot_review")
+        self.assertTrue(screenshot["recommendations"])
+        self.assertTrue(all("screenshot_review" not in row["rationale"]["required_missing"] for row in screenshot["recommendations"]))
+
+    def test_openclaw_policy_exports_default_advisory_bundle(self) -> None:
+        self.run_cli("init")
+        data = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--pretty",
+                "--limit",
+                "4",
+                env={"GEMINI_API_KEY": "fake-gemini-key"},
+            ).stdout
+        )
+        self.assertEqual(data["schema_version"], "model-carte.openclaw-advisory-policy.v1")
+        self.assertTrue(data["advisory_only"])
+        self.assertTrue(data["secret_safe"])
+        self.assertTrue(data["no_provider_calls"])
+        self.assertFalse(data["writes"]["openclaw_config"])
+        self.assertFalse(data["writes"]["litellm_config"])
+        self.assertFalse(data["writes"]["gateway_config"])
+        self.assertFalse(data["writes"]["provider_routes"])
+        self.assertFalse(data["writes"]["registry_runs"])
+        expected_profiles = {
+            "openclaw-main-agent-v1",
+            "openclaw-tool-agent-v1",
+            "openclaw-repo-review-v1",
+            "openclaw-ocr-doc-extraction-v1",
+            "openclaw-paper-classification-v1",
+            "openclaw-cheap-subagent-v1",
+            "openclaw-risky-action-verifier-v1",
+            "openclaw-translation-v1",
+            "openclaw-ui-screenshot-review-v1",
+        }
+        self.assertEqual(set(data["profile_ids"]), expected_profiles)
+        self.assertEqual(len(data["profiles"]), len(expected_profiles))
+        review = [profile for profile in data["profiles"] if profile["profile_id"] == "openclaw-repo-review-v1"][0]
+        self.assertEqual(review["task_profile"]["task_family"], "openclaw_repo_review")
+        self.assertTrue(review["recommendations"])
+        self.assertLessEqual(len(review["recommendations"]), 4)
+        self.assertEqual(
+            review["selection"]["primary_model_id"],
+            review["selection"]["first_test_order"][0],
+        )
+        self.assertTrue(review["selection"]["requires_local_eval_before_runtime_default"])
+        self.assertIn("route_groups", review)
+        self.assertIn("hard_gate_exclusions", review)
+        self.assertIn("evidence_gaps", review)
+        self.assertIn("openclaw-repo-review-v1", data["task_policy"])
+        encoded = json.dumps(data)
+        self.assertIn("env:GEMINI_API_KEY", encoded)
+        self.assertNotIn("fake-gemini-key", encoded)
+
+    def test_openclaw_policy_filters_profiles_and_writes_output(self) -> None:
+        self.run_cli("init")
+        output = self.root / "exports" / "policy.json"
+        summary = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--profile",
+                "openclaw-cheap-subagent-v1",
+                "--limit",
+                "3",
+                "--output",
+                str(output),
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(summary["profile_ids"], ["openclaw-cheap-subagent-v1"])
+        self.assertEqual(summary["output"], str(output))
+        self.assertTrue(summary["advisory_only"])
+        self.assertTrue(output.exists())
+        data = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(data["profile_ids"], ["openclaw-cheap-subagent-v1"])
+        self.assertEqual(len(data["profiles"]), 1)
+        profile = data["profiles"][0]
+        self.assertEqual(profile["task_profile"]["task_family"], "openclaw_cheap_subagent")
+        self.assertLessEqual(len(profile["recommendations"]), 3)
+        self.assertFalse(data["writes"]["openclaw_config"])
+        self.assertTrue(data["writes"]["policy_output"])
+
+    def test_policy_lint_accepts_minimal_openclaw_bundle(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        lint = json.loads(
+            self.run_cli(
+                "policy-lint",
+                "--file",
+                str(fixture),
+                "--require-local-eval",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(lint["schema_version"], "model-carte.openclaw-policy-lint.v1")
+        self.assertEqual(lint["status"], "ok")
+        self.assertTrue(lint["advisory_only"])
+        self.assertTrue(lint["secret_safe"])
+        self.assertTrue(lint["no_provider_calls"])
+        self.assertEqual(lint["writes"]["live_writes_present"], [])
+        self.assertEqual(lint["facts"]["profile_count"], 1)
+        self.assertEqual(lint["facts"]["recommendation_count"], 1)
+        self.assertEqual(lint["facts"]["profiles_with_local_eval"], ["openclaw-repo-review-v1"])
+        self.assertEqual(lint["blockers"], [])
+
+    def test_policy_lint_accepts_committed_openclaw_report_with_eval_gap_warnings(self) -> None:
+        report = REPO_ROOT / "docs" / "reports" / "openclaw-advisory-policy-2026-07-12.json"
+        lint = json.loads(self.run_cli("policy-lint", "--file", str(report), "--pretty").stdout)
+        self.assertEqual(lint["status"], "ok")
+        self.assertEqual(lint["blockers"], [])
+        self.assertEqual(lint["writes"]["live_writes_present"], [])
+        self.assertEqual(lint["facts"]["profile_count"], 7)
+        self.assertGreater(lint["facts"]["recommendation_count"], 0)
+        self.assertIn("openclaw-repo-review-v1", lint["facts"]["profiles_with_local_eval"])
+        self.assertIn("openclaw-risky-action-verifier-v1", lint["facts"]["profiles_with_local_eval"])
+        warning_ids = {item["id"] for item in lint["warnings"]}
+        self.assertIn("local_eval_missing", warning_ids)
+
+    def test_policy_lint_strict_mode_blocks_missing_local_eval(self) -> None:
+        report = REPO_ROOT / "docs" / "reports" / "openclaw-advisory-policy-2026-07-12.json"
+        completed = self.invoke_cli("policy-lint", "--file", str(report), "--require-local-eval", "--pretty")
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        lint = json.loads(completed.stdout)
+        blocker_ids = {item["id"] for item in lint["blockers"]}
+        self.assertIn("local_eval_required", blocker_ids)
+        self.assertIn("openclaw-ocr-doc-extraction-v1", lint["facts"]["profiles_missing_local_eval"])
+
+    def test_policy_lint_reconciles_profile_and_task_policy_with_recommendations(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        profile_id = "openclaw-repo-review-v1"
+        task = ("task_policy", profile_id)
+        profile = ("profiles", 0)
+        recommendation = (*profile, "recommendations", 0)
+        metric = (*recommendation, "local_eval_metrics", 0)
+        cases = [
+            (("profile_ids",), [], "profile_ids"),
+            (("profiles",), [], "profiles_match_profile_ids"),
+            (("task_policy", "extra"), {}, "task_policy_profiles"),
+            (task, None, "task_policy_entry"),
+            ((*task, "primary_model_id"), "wrong-model", "task_policy_selection"),
+            ((*task, "first_test_order"), [], "task_policy_selection"),
+            ((*task, "runnable_now"), [], "task_policy_selection"),
+            ((*task, "requires_local_eval_before_runtime_default"), False, "task_policy_selection"),
+            ((*task, "local_eval_scores_present"), [], "task_policy_selection"),
+            ((*profile, "selection", "primary_model_id"), "wrong-model", "profile_selection_consistency"),
+            ((*profile, "local_eval_evidence", "scores_missing_model_ids"), ["qwen3-7-max"], "local_eval_consistency"),
+            ((*profile, "local_eval_evidence", "summaries"), {}, "local_eval_consistency"),
+            ((*profile, "evidence_gaps", "missing_local_eval_result_model_ids"), ["qwen3-7-max"], "evidence_gaps_local_eval"),
+            ((*profile, "route_groups", "best_fit"), [], "profile_route_groups"),
+            ((*profile, "route_groups", "runnable_now"), [], "profile_route_groups"),
+            ((*recommendation, "rank"), True, "recommendation_rank"),
+            ((*recommendation, "rank"), 999, "recommendation_rank"),
+            ((*recommendation, "score"), None, "recommendation_score"),
+            ((*recommendation, "score"), "invalid", "recommendation_score"),
+            ((*recommendation, "local_eval_metrics"), [], "local_eval_consistency"),
+            ((*metric, "profile_id"), "different", "recommendation_local_eval_metrics"),
+            ((*metric, "score"), True, "recommendation_local_eval_metrics"),
+            (metric, None, "recommendation_local_eval_metrics"),
+        ]
+        bad_path = Path(self.tmpdir.name) / "bad-policy.json"
+        for path, value, expected_id in cases:
+            with self.subTest(path=path):
+                policy = json.loads(fixture.read_text(encoding="utf-8"))
+                parent = policy
+                for key in path[:-1]:
+                    parent = parent[key]
+                parent[path[-1]] = value
+                bad_path.write_text(json.dumps(policy), encoding="utf-8")
+                completed = self.invoke_cli("policy-lint", "--file", str(bad_path), "--require-local-eval")
+                self.assertEqual(completed.returncode, 1, completed.stdout)
+                lint = json.loads(completed.stdout)
+                blocker_ids = {item["id"] for item in lint["blockers"]}
+                self.assertIn(expected_id, blocker_ids)
+                if path[:5] == (*recommendation, "local_eval_metrics"):
+                    self.assertIn("local_eval_required", blocker_ids)
+                    self.assertEqual(lint["facts"]["profiles_missing_local_eval"], [profile_id])
+
+    def test_policy_lint_accepts_generated_policy_with_partial_local_evidence(self) -> None:
+        self.run_cli("init")
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_eval_results" / "openclaw-policy-eval-results.json"
+        self.run_cli("eval-import", "--file", str(fixture))
+        output = self.root / "policy.json"
+        profile_id = "openclaw-repo-review-v1"
+        self.run_cli("openclaw-policy", "--profile", profile_id, "--limit", "5", "--output", str(output))
+        evidence = json.loads(output.read_text(encoding="utf-8"))["profiles"][0]["local_eval_evidence"]
+        self.assertTrue(evidence["scores_present_model_ids"])
+        self.assertTrue(evidence["scores_missing_model_ids"])
+        lint = json.loads(self.run_cli("policy-lint", "--file", str(output), "--require-local-eval").stdout)
+        self.assertEqual(lint["blockers"], [])
+        self.assertEqual(lint["facts"]["profiles_with_local_eval"], [profile_id])
+
+    def test_policy_lint_blocks_live_writes_and_raw_payload_fields(self) -> None:
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_policy" / "minimal-openclaw-policy.json"
+        bad = json.loads(fixture.read_text(encoding="utf-8"))
+        bad["writes"]["openclaw_config"] = True
+        bad["profiles"][0]["recommendations"][0]["raw_output"] = "not allowed in policy bundles"
+        self.root.mkdir(parents=True, exist_ok=True)
+        bad_path = self.root / "bad-openclaw-policy.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+
+        completed = self.invoke_cli("policy-lint", "--file", str(bad_path), "--pretty")
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        lint = json.loads(completed.stdout)
+        blocker_ids = {item["id"] for item in lint["blockers"]}
+        self.assertIn("writes_live_flags", blocker_ids)
+        self.assertIn("sensitive_payload_fields", blocker_ids)
+        self.assertEqual(lint["writes"]["live_writes_present"], ["openclaw_config"])
+
+    def test_eval_import_changes_openclaw_policy_recommendation_without_route_writes(self) -> None:
+        self.run_cli("init")
+        fixture = REPO_ROOT / "tests" / "fixtures" / "openclaw_eval_results" / "openclaw-policy-eval-results.json"
+        before = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "5",
+                "--no-record",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(before["recommendations"][0]["model_id"], "gemini-3-5-flash")
+        self.assertFalse(before["local_evals"]["used_as_fit_score_input"])
+
+        dry_run = json.loads(
+            self.run_cli(
+                "eval-import",
+                "--file",
+                str(fixture),
+                "--dry-run",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(dry_run["schema_version"], "model-carte.openclaw-eval-results.v1")
+        self.assertEqual(dry_run["imported_scores"], 12)
+        self.assertFalse(dry_run["writes"]["eval_result_tables"])
+        self.assertFalse(dry_run["writes"]["openclaw_config"])
+        self.assertFalse(dry_run["writes"]["provider_routes"])
+
+        imported = json.loads(
+            self.run_cli(
+                "eval-import",
+                "--file",
+                str(fixture),
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(imported["imported_scores"], 12)
+        self.assertTrue(imported["writes"]["eval_result_tables"])
+        self.assertFalse(imported["writes"]["litellm_config"])
+        self.assertFalse(imported["writes"]["gateway_config"])
+        self.assertTrue(imported["no_provider_calls"])
+        self.assertIn("qwen3-7-max", imported["matched_models"])
+        self.assertIn("openclaw-repo-review-v1", imported["profile_ids"])
+
+        after = json.loads(
+            self.run_cli(
+                "recommend",
+                "--task",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "5",
+                "--no-record",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(after["recommendations"][0]["model_id"], "qwen3-7-max")
+        self.assertTrue(after["local_evals"]["used_as_fit_score_input"])
+        qwen = after["recommendations"][0]
+        self.assertTrue(qwen["rationale"]["score_components"]["local_eval_used_in_score"])
+        self.assertIn("sanitized-speculoos-review-fixture", qwen["local_eval_summary"])
+        self.assertTrue(qwen["rationale"]["score_components"]["quality_source"].startswith("local_eval:"))
+
+        policy = json.loads(
+            self.run_cli(
+                "openclaw-policy",
+                "--profile",
+                "openclaw-repo-review-v1",
+                "--limit",
+                "4",
+                "--pretty",
+            ).stdout
+        )
+        self.assertFalse(policy["writes"]["registry_runs"])
+        self.assertFalse(policy["writes"]["openclaw_config"])
+        self.assertFalse(policy["writes"]["provider_routes"])
+        profile = policy["profiles"][0]
+        self.assertEqual(profile["selection"]["primary_model_id"], "qwen3-7-max")
+        self.assertTrue(profile["local_eval_evidence"]["used_as_fit_score_input"])
+        self.assertIn("qwen3-7-max", profile["local_eval_evidence"]["scores_present_model_ids"])
+        self.assertIn("local_eval_summary", profile["recommendations"][0])
+        self.assertIn("local_eval_metrics", profile["recommendations"][0])
+        encoded = json.dumps(policy)
+        self.assertIn("sanitized-speculoos-review-fixture", encoded)
+        self.assertNotIn("raw_output", encoded)
 
     def test_recommend_accepts_score_policy_overrides(self) -> None:
         self.run_cli("init")
@@ -638,6 +1134,9 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertIn("### Budget / Cheap Extraction Candidates", text)
         self.assertIn("### Premium Judge Candidates", text)
         self.assertIn("### Evidence Gaps", text)
+        self.assertIn("### Hard Gate Exclusions", text)
+        self.assertIn("Qwen3.7 Plus", text)
+        self.assertIn("missing document_reasoning", text)
         self.assertIn("Best route now", text)
         self.assertIn("## Pricing Snapshot Coverage", text)
         self.assertIn("## Benchmark Evidence", text)
@@ -684,14 +1183,17 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertTrue(result["snapshots"][0]["promo"])
         with sqlite3.connect(self.db) as conn:
             row = conn.execute(
-                "SELECT input_price_per_million, output_price_per_million, promo, promo_end FROM pricing_snapshots"
+                "SELECT input_price_per_million, output_price_per_million, promo, promo_end, regular_input_price_per_million, regular_output_price_per_million FROM pricing_snapshots"
             ).fetchone()
         self.assertEqual(row[0], 0.0)
         self.assertEqual(row[1], 0.0)
         self.assertEqual(row[2], 1)
         self.assertEqual(row[3], "2026-06-22")
+        self.assertAlmostEqual(row[4], 0.20)
+        self.assertAlmostEqual(row[5], 0.60)
 
-        self.run_cli("recommend", "--limit", "8")
+        # The expired free route can fall below the first eight results.
+        self.run_cli("recommend", "--limit", "100")
         report = Path(json.loads(self.run_cli("report").stdout)["report"])
         text = report.read_text(encoding="utf-8")
         self.assertIn("openrouter-prices", text)
@@ -806,6 +1308,184 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
         self.assertEqual(result["snapshots"][0]["model_id"], "claude-opus-4-8-max")
         self.assertAlmostEqual(result["snapshots"][0]["input_price_per_million"], 5.0)
         self.assertAlmostEqual(result["snapshots"][0]["output_price_per_million"], 25.0)
+
+    def test_pricing_import_image_pricing_records_image_native_fields(self) -> None:
+        self.run_cli("init")
+        source = self.root / "image-prices.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "models": [
+                        {
+                            "id": "qwen-image-edit-plus",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.03,
+                            "billing_unit": "image",
+                        },
+                        {
+                            "id": "qwen-image-edit",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.045,
+                            "billing_unit": "image",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "pricing-import",
+                "--source-type",
+                "official-image-pricing",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://www.alibabacloud.com/help/en/model-studio/models",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["imported"], 1)
+        self.assertIn("qwen-image-edit", result["unmatched"])
+        snapshot = result["snapshots"][0]
+        self.assertEqual(snapshot["model_id"], "qwen-image-edit-plus")
+        self.assertEqual(snapshot["price_validity"], "current")
+        self.assertEqual(snapshot["unit"], "image")
+        self.assertAlmostEqual(snapshot["image_pricing"]["price_per_image"], 0.03)
+        with sqlite3.connect(self.db) as conn:
+            row = conn.execute("SELECT unit, input_price_per_million, raw_json FROM pricing_snapshots").fetchone()
+        self.assertEqual(row[0], "image")
+        self.assertAlmostEqual(row[1], 0.03)
+        self.assertAlmostEqual(json.loads(row[2])["image_pricing"]["price_per_image"], 0.03)
+        self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12")
+        report = Path(json.loads(self.run_cli("report", "image-cleanup-inpainting-v1").stdout)["report"])
+        report_text = report.read_text(encoding="utf-8")
+        qwen_row = next(line for line in report_text.splitlines() if "| Qwen Image Edit Plus |" in line)
+        self.assertIn("official-image-pricing", qwen_row)
+        self.assertNotIn("missing_price", qwen_row)
+        qwen_brief = next(line for line in report_text.splitlines() if "`Qwen Image Edit Plus`" in line)
+        self.assertIn("benchmark missing", qwen_brief)
+        self.assertIn("image 0.03", qwen_brief)
+
+    def test_recommend_uses_pricing_and_benchmark_evidence_as_fit_inputs(self) -> None:
+        self.run_cli("init")
+        baseline = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        baseline_qwen = [row for row in baseline["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+
+        price_source = self.root / "qwen-prices.json"
+        price_source.write_text(
+            json.dumps(
+                {
+                    "models": [
+                        {
+                            "id": "qwen-image-edit-plus",
+                            "provider": "dashscope",
+                            "operation": "image_editing",
+                            "price_per_image": 0.01,
+                            "billing_unit": "image",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "pricing-import",
+            "--source-type",
+            "official-image-pricing",
+            "--file",
+            str(price_source),
+            "--source-url",
+            "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        )
+
+        benchmark_source = self.root / "qwen-aa-image.json"
+        benchmark_source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1300},
+                            "performance": {"median_generation_time_seconds": 5},
+                            "pricing": {"price_per_image": 0.01},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "artificial-analysis-image-models",
+            "--file",
+            str(benchmark_source),
+            "--source-url",
+            "https://artificialanalysis.ai/image/leaderboard/editing",
+            "--captured-at",
+            "2026-06-24T00:00:00+00:00",
+        )
+
+        data = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        qwen = [row for row in data["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+        self.assertGreater(qwen["score"], baseline_qwen["score"])
+        self.assertTrue(data["pricing"]["used_as_fit_score_input"])
+        self.assertTrue(data["benchmarks"]["used_as_fit_score_input"])
+        components = qwen["rationale"]["score_components"]
+        self.assertEqual(components["quality_source"], "benchmark:image_editing_elo")
+        self.assertEqual(components["cost_source"], "pricing:official-image-pricing")
+        self.assertEqual(components["speed_source"], "benchmark:median_generation_time_seconds")
+        self.assertTrue(components["evidence_used_as_fit_score_input"])
+
+    def test_benchmark_price_without_pricing_snapshot_does_not_drive_cost_score(self) -> None:
+        self.run_cli("init")
+        benchmark_source = self.root / "qwen-aa-image.json"
+        benchmark_source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1300},
+                            "pricing": {"price_per_image": 0.01},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_cli(
+            "benchmark-import",
+            "--source-type",
+            "artificial-analysis-image-models",
+            "--file",
+            str(benchmark_source),
+            "--source-url",
+            "https://artificialanalysis.ai/image/leaderboard/editing",
+            "--captured-at",
+            "2026-06-24T00:00:00+00:00",
+        )
+
+        data = json.loads(
+            self.run_cli("recommend", "--task", "image-cleanup-inpainting-v1", "--limit", "12", "--no-record", "--pretty").stdout
+        )
+        qwen = [row for row in data["recommendations"] if row["model_id"] == "qwen-image-edit-plus"][0]
+        components = qwen["rationale"]["score_components"]
+        self.assertEqual(components["quality_source"], "benchmark:image_editing_elo")
+        self.assertEqual(components["cost_source"], "seed_prior")
+        self.assertFalse(data["pricing"]["used_as_fit_score_input"])
+        self.assertTrue(data["benchmarks"]["used_as_fit_score_input"])
 
     def test_benchmark_import_openrouter_records_index_scores(self) -> None:
         self.run_cli("init")
@@ -955,6 +1635,44 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
             }
         self.assertAlmostEqual(metrics["artificial_analysis_intelligence_index"], 51.2)
         self.assertAlmostEqual(metrics["median_output_tokens_per_second"], 37.5)
+
+    def test_benchmark_import_artificial_analysis_image_models(self) -> None:
+        self.run_cli("init")
+        source = self.root / "aa-image-models.json"
+        source.write_text(
+            json.dumps(
+                {
+                    "data": [
+                        {
+                            "slug": "qwen-image-edit-plus",
+                            "name": "Qwen Image Edit Plus",
+                            "creator": "Qwen",
+                            "quality": {"image_editing_elo": 1210},
+                            "performance": {"median_generation_time_seconds": 7.5},
+                            "pricing": {"price_per_image": 0.03},
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = json.loads(
+            self.run_cli(
+                "benchmark-import",
+                "--source-type",
+                "artificial-analysis-image-models",
+                "--file",
+                str(source),
+                "--source-url",
+                "https://artificialanalysis.ai/image/leaderboard/editing",
+                "--captured-at",
+                "2026-06-23T00:00:00+00:00",
+                "--pretty",
+            ).stdout
+        )
+        self.assertEqual(result["imported_scores"], 3)
+        self.assertEqual(result["matched_models"], ["qwen-image-edit-plus"])
+        self.assertEqual({row["metric"] for row in result["scores"]}, {"image_editing_elo", "median_generation_time_seconds", "price_per_image"})
 
     def test_benchmark_import_dry_run_does_not_write_scores(self) -> None:
         self.run_cli("init")

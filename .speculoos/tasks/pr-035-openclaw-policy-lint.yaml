@@ -1,0 +1,65 @@
+id: pr-035-openclaw-policy-lint
+title: OpenClaw advisory policy lint
+status: merged
+branch: feature/pr-035-openclaw-policy-lint
+base_branch: dev
+github:
+  issue: null
+  pull_request: 59
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
+  merge_commit: 60feadfb4ad3aa2b45ec8269e41011423b133d34
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgyh9Jg
+scope:
+  - add a local policy-lint command for OpenClaw advisory policy bundles
+  - validate advisory schema, guardrails, no-live-write flags, and profile consistency
+  - warn on missing local eval evidence by default while supporting a stricter local-eval gate
+  - block obvious private/provider payload fields in committed or generated bundles
+  - cover lint behavior in unit tests and smoke validation
+non_goals:
+  - provider/API calls or paid eval execution
+  - OpenClaw, LiteLLM, Gateway, provider route, scheduler, credential, or runtime default writes
+  - OpenClaw-side advisory importer implementation
+  - policy-diff implementation
+  - release tag, package publication, or main/master promotion
+acceptance:
+  - policy-lint accepts the committed advisory policy artifact
+  - policy-lint emits machine-readable checks, warnings, blockers, and live-write summaries
+  - missing local eval metrics are warnings by default and blockers with --require-local-eval
+  - live write flags and raw/private payload fields block lint
+  - scripts/model-carte-smoke covers policy-lint
+  - python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+  - speculoos validate passes with explicit validation commands
+evidence:
+  - branch created from clean dev at 7d88d57
+  - added CLI command policy-lint for model-carte.openclaw-advisory-policy.v1 bundles
+  - linter emits model-carte.openclaw-policy-lint.v1 JSON with checks, warnings, blockers, facts, and live-write summaries
+  - committed tiny valid fixture tests/fixtures/openclaw_policy/minimal-openclaw-policy.json
+  - committed advisory artifact docs/reports/openclaw-advisory-policy-2026-07-12.json lints ok with local-eval gap warnings
+  - --require-local-eval turns missing local eval evidence into blockers
+  - live write flags and raw/private payload fields block lint
+  - scripts/model-carte-smoke covers policy-lint against a freshly generated advisory bundle
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - python3 -m unittest discover -s tests passed with 48 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-035-openclaw-policy-lint --validation "python3 -m py_compile src/model_carte/cli.py tests/test_cli.py" --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected dirty/no-upstream warnings
+  - 'PR #59 opened for pr-035-openclaw-policy-lint'
+  - 'PR #59 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyh9Jg'
+links:
+  spec: specs/pr-035-openclaw-policy-lint/spec.md
+  plan: specs/pr-035-openclaw-policy-lint/plan.md
+  tasks: specs/pr-035-openclaw-policy-lint/tasks.md
+  fixture: tests/fixtures/openclaw_policy/minimal-openclaw-policy.json
+  policy_artifact: docs/reports/openclaw-advisory-policy-2026-07-12.json
+post_merge_expected:
+  pull_request: 59
+  base_branch: dev
+  head_branch: feature/pr-035-openclaw-policy-lint
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+notes:
+  - This is a local bundle contract check before policy-diff or OpenClaw importer work.

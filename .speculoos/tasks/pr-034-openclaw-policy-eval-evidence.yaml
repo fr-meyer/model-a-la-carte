@@ -1,0 +1,72 @@
+id: pr-034-openclaw-policy-eval-evidence
+title: OpenClaw policy eval evidence
+status: merged
+branch: feature/pr-034-openclaw-policy-eval-evidence
+base_branch: dev
+github:
+  issue: null
+  pull_request: 57
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
+  project_status: Done
+  project_item: PVTI_lAHOAZY4Cs4BbK12zgyhuc0
+  merge_commit: bb76ebfff9648a35563733b6293c0eea3fc295e4
+scope:
+  - define a tiny sanitized eval-result schema for OpenClaw task profiles
+  - add offline eval-import for aggregate local metrics
+  - store local eval evidence separately from public benchmark snapshots
+  - let recommendations and openclaw-policy include local eval summaries when present
+  - add committed tiny fixtures and tests without provider calls or private corpora
+  - regenerate advisory policy artifact with eval-evidence sections
+non_goals:
+  - live provider/API calls or paid eval execution
+  - OpenClaw, LiteLLM, Gateway, provider route, scheduler, credential, or runtime default writes
+  - raw prompts, raw model outputs, private corpora, signed URLs, cookies, or secrets in Git
+  - main/master promotion, release tag, or package publication
+acceptance:
+  - eval-result schema is committed and documented
+  - eval-import validates sanitized aggregate payloads and writes only local eval tables
+  - local eval metrics can change a matching task profile recommendation
+  - openclaw-policy emits local_eval_evidence summaries and missing-local-eval gaps
+  - tests prove no live route writes are reported by importer or policy export
+  - scripts/model-carte-smoke covers eval-import
+  - committed policy artifact is regenerated from isolated no-secret fixture data
+  - python3 -m unittest discover -s tests passes
+  - scripts/model-carte-smoke passes
+  - git diff --check passes
+  - speculoos validate passes with explicit validation commands
+evidence:
+  - branch created from clean dev at c55ac72
+  - eval_result_sets and eval_result_scores tables added for local aggregate evidence
+  - eval-import implemented for schema_version model-carte.openclaw-eval-results.v1
+  - committed schema docs/schemas/openclaw-eval-results.schema.json
+  - committed sanitized fixture tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json
+  - openclaw-policy now emits local_eval_evidence and missing_local_eval_result_model_ids
+  - docs/reports/openclaw-advisory-policy-2026-07-12.json regenerated from isolated no-secret fixture data
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
+  - python3 -m unittest discover -s tests passed with 44 tests
+  - scripts/model-carte-smoke passed
+  - git diff --check passed
+  - speculoos validate --repo . --task pr-034-openclaw-policy-eval-evidence --validation "python3 -m unittest discover -s tests" --validation "scripts/model-carte-smoke" --validation "git diff --check" --json passed with expected dirty/no-upstream warnings
+  - 'PR #57 opened for pr-034-openclaw-policy-eval-evidence'
+  - 'PR #57 linked to Project item PVTI_lAHOAZY4Cs4BbK12zgyhuc0'
+  - 'PR #57 initial implementation head was afae7e4cab2956800ceb363078accd36539ca81e'
+  - 'PR #57 merged with merge commit bb76ebfff9648a35563733b6293c0eea3fc295e4'
+  - Project item PVTI_lAHOAZY4Cs4BbK12zgyhuc0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+links:
+  spec: specs/pr-034-openclaw-policy-eval-evidence/spec.md
+  plan: specs/pr-034-openclaw-policy-eval-evidence/plan.md
+  tasks: specs/pr-034-openclaw-policy-eval-evidence/tasks.md
+  schema: docs/schemas/openclaw-eval-results.schema.json
+  fixture: tests/fixtures/openclaw_eval_results/openclaw-policy-eval-results.json
+  policy_artifact: docs/reports/openclaw-advisory-policy-2026-07-12.json
+post_merge_expected:
+  pull_request: 57
+  base_branch: dev
+  head_branch: feature/pr-034-openclaw-policy-eval-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+notes:
+  - Eval evidence is advisory local aggregate evidence, not a runtime default change.

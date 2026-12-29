@@ -1,18 +1,17 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-022-release-v0.2.0
+canonical_task: pr-039-source-distribution
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: release/v0.2.0
+  working_branch: fix/source-distribution
 status:
-  phase: release-prep
-  pret_a_coder: satisfied-local
-  blocker_summary:
-    - PR-022 prepares v0.2.0 release metadata for dev-to-main promotion.
+  phase: review
+  pret_a_coder: in_progress
+  blocker_summary: []
 release_policy:
   file: docs/release-policy.md
   branch_model: feature-branch-to-dev
@@ -23,20 +22,22 @@ release_policy:
   release_gate: every-pr-to-main
   first_tag_status: published
   current_release_evidence: .speculoos/releases/v0.2.0.yaml
+  planned_release_evidence: .speculoos/releases/v0.3.0.yaml
 validation:
   no_secret_tests:
-    status: passed
-    command: python -m unittest discover -s tests
-    result: 32 passed, 0 failed
+    command: python3 -m unittest discover -s tests -v
   no_key_smoke:
-    status: passed
     command: scripts/model-carte-smoke
+  diff_check:
+    command: git diff --check origin/dev...HEAD
+  speculoos_validate:
+    command: speculoos validate --repo . --task pr-039-source-distribution --json
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
   scan_commits: branch_since_base
   human_author:
-    name: Franck MEYER
+    name: public repository maintainer
     email: 26621962+fr-meyer@users.noreply.github.com
   co_authored_by:
     required: true
@@ -59,8 +60,15 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: release-prep-pending-publication
+    status: pending
+    number: null
+    url: null
     base_branch: dev
+    head_branch: fix/source-distribution
+    head_sha: null
+    head_sha_source: live-pr-readback
+    merge_commit: null
+    project_status: null
   vibe_kanban:
     enabled: true
     status: service-healthy-local-self-hosted
@@ -79,4 +87,4 @@ gates:
     - human-approval
     - git-auth-broker-available
     - tests-pass
-    - private-data-check-pass
+    - red-list-check-pass

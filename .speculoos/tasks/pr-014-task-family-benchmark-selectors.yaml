@@ -10,7 +10,7 @@ scope:
 out_of_scope:
   - adding new provider live calls
   - running paid benchmark/API calls
-  - changing live OpenClaw model routing defaults
+  - changing live runtime model routing defaults
   - using benchmark scores directly as fit-score input
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
@@ -25,7 +25,7 @@ evidence:
   - scripts/model-carte-smoke passed
   - local task-profiles --profile coding-v1 smoke showed SWE-bench, Terminal-Bench, Artificial Analysis coding, and local repo smoke selectors
   - local recommend --task coding-v1 --limit 3 --pretty --no-record loaded the seeded coding profile and ranked Nex-N2-Pro first
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-014-task-family-benchmark-selectors --json passed with only expected dirty-worktree/current-branch warnings before commit
+  - speculoos validate --repo . --task pr-014-task-family-benchmark-selectors --json passed with only expected dirty-worktree/current-branch warnings before commit
   - GitHub PR #24 merged into dev at 6309846e4c0593c51728ceb236346d3ba08b52b5 and the remote feature branch was deleted
   - GitHub Actions CI passed for PR #24 on run 27945942415
   - GitHub Project #2 item for PR #24 was moved to Done

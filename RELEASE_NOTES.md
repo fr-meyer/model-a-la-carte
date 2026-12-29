@@ -1,10 +1,45 @@
 # Release Notes
 
-## Unreleased
+## v0.3.0
 
-- Nothing yet.
+Model à la Carte now compares the cost of a successful task across five roles.
+Use `route-import` to load dated, sanitized observations, then run
+`route-advisory --format markdown` to compare main agents, low-cost subagents,
+coding, repository review and long-context research. The CLI leaves live
+routing and provider settings unchanged.
 
-## v0.2.0 - Planned
+### Choosing a model
+
+- Rankings exclude models missing required capabilities. Route comparisons
+  also check privacy clearance and provider restrictions. A lowest-cost
+  recommendation requires measured successes, spend, correction costs and
+  a positive local quality score for the task.
+- `eval-import` validates task-specific scores and rejects conflicting results.
+  Export a read-only OpenClaw policy with `openclaw-policy`. Use
+  `policy-lint --require-local-eval` to flag profiles where no ranked candidate
+  uses local quality evidence.
+- Compare more embedding and retrieval models, evaluate image cleanup and
+  inpainting, and import image prices per image, megapixel or credit.
+- Pricing reports flag stale prices and expiring promotions. Once an offer
+  expires, token pricing requires both regular input and output rates.
+
+### Checking the evidence
+
+- Artificial Analysis refreshes verify all pages, use Performance v3
+  measurements and recover interrupted imports from complete daily snapshots.
+  The scheduled wrapper also supports macOS Bash 3.2.
+- Import versioned CursorBench results offline. Reports show their source
+  and version separately from the fit score.
+- Revisit a saved ranking with `report --run-id ID`. New runs preserve the
+  task settings, exclusions and scores used for that decision.
+
+**Upgrading from v0.2.0** — Back up your registry and task files before
+running `init`. It refreshes built-in model records and preserves existing
+task files. Compare customized profiles with the new defaults to pick up
+new benchmark selectors. Keep credentials, private cases and raw model
+outputs out of shared files.
+
+## v0.2.0 - Published
 
 - Seed built-in task-family profiles for coding, long-context research, tool
   use, OCR/document extraction, summarization, translation,
@@ -19,12 +54,12 @@
 - Add secret-safe `provider-smoke` probes for provider metadata endpoint
   readiness and optional live checks.
 - Add `route-health` diagnostics for provider routes, LiteLLM aliases,
-  OpenClaw model refs, and SecretRef readiness without changing live routing.
+  runtime model refs, and SecretRef readiness without changing live routing.
 - Add `source-refresh-schedule` and `scripts/model-carte-refresh-scheduled`
   for scheduler-safe dry runs and guarded live source refreshes.
 - Add ADRs for the package advisory boundary, source refresh evidence boundary,
   and route/eval external boundary.
-- Record the repaired Vibe sidecar status and the local self-hosted Vibe
+- Record the repaired local cockpit sidecar status and the local self-hosted local cockpit
   strategy used by the Speculoos cockpit.
 
 Release validation:
@@ -42,7 +77,7 @@ Highlights:
 
 - Key-ready source adapters for OpenRouter, Artificial Analysis, and Hugging
   Face public benchmark discovery.
-- Source refresh orchestration with OpenClaw private profile loading and
+- Source refresh orchestration with local credential profile loading and
   same-day Artificial Analysis quota protection.
 - Normalized benchmark imports for OpenRouter benchmark aggregates and
   Artificial Analysis language model snapshots.

@@ -9,7 +9,7 @@ scope:
 out_of_scope:
   - calling model providers
   - scoring model outputs
-  - storing private or unsanitized corpora in Git
+  - storing unsanitized corpora in Git
   - changing recommendation ranking
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
@@ -22,6 +22,6 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 23 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-010-eval-harness-skeleton --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-010-eval-harness-skeleton --json passed with only expected dirty-worktree warning before commit
   - GitHub PR #18 merged into dev at 794ca795ba58bca96e451afc7312016642365de3 and the remote feature branch was deleted
   - GitHub Project #2 item for PR #18 was moved to Done

@@ -23,6 +23,6 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 17 tests
   - scripts/model-carte-smoke passed
-  - scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-004-benchmark-normalization --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-004-benchmark-normalization --json passed with only expected dirty-worktree warning before commit
   - GitHub PR #12 merged into dev at f43650cc1235789cd7c0211a2b61cb814a5211e4 and the remote feature branch was deleted
   - GitHub Project #2 item for PR #12 was moved to Done

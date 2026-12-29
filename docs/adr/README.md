@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-This directory records project-level decisions that define the boundary between Model a la Carte and external execution layers such as OpenClaw, LiteLLM, GitHub Projects, Vibe, and schedulers.
+This directory records project-level decisions that define the boundary between Model a la Carte and external execution layers such as runtime, LiteLLM, GitHub Projects, local cockpit, and schedulers.
 
 Accepted ADRs are part of the package contract. Changing one should happen in a focused PR with validation notes in Speculoos metadata.
 

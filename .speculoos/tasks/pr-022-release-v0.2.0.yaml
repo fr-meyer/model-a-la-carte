@@ -1,6 +1,6 @@
 id: pr-022-release-v0.2.0
 title: Release v0.2.0
-status: in-progress
+status: published
 scope:
   - bump package metadata to 0.2.0
   - update release notes for PRs #23 through #32
@@ -9,8 +9,8 @@ scope:
 out_of_scope:
   - moving or recreating v0.1.0 or v0.1.1
   - publishing package artifacts to PyPI
-  - changing live OpenClaw model routing defaults
-  - configuring Vibe cloud or OAuth
+  - changing live runtime model routing defaults
+  - configuring cockpit cloud or OAuth
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
   - python3 -m unittest discover -s tests -v passes
@@ -22,5 +22,14 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 32 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-022-release-v0.2.0 --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-022-release-v0.2.0 --json passed with only expected dirty-worktree warning before commit
   - pyproject.toml and src/model_carte/__init__.py both report version 0.2.0
+  - GitHub PR #33 merged release prep into dev at ae35194a23c534690af85072b5cf3b6c6eb64b67
+  - GitHub PR #34 promoted dev to main at 5059aeae8d95a0ae01e37c316a8651f2eacb32ac
+  - GitHub Actions CI passed for PR #33 run 27953909426, PR #34 run 27954110324, and main run 27954213882
+  - Mergeguez published annotated tag v0.2.0 with tag object 0ef6c4b837005daf5dcdca9820fd5141ac3660c3
+  - GitHub Release published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.2.0
+  - Provider smoke live probes passed for Artificial Analysis, Hugging Face, OpenRouter benchmarks, and OpenRouter models
+  - Source refresh fetched Hugging Face, OpenRouter benchmarks, and OpenRouter models; Artificial Analysis was skipped by the same-day free-tier guard
+  - Local eval-run smoke completed 2 coding-v1 synthetic cases with 2 passed and sensitive env names filtered
+  - Weekly refresh schedule verification completed ok

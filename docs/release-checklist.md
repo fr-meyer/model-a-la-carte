@@ -9,7 +9,7 @@ Use this checklist before promoting `dev` to `main` and publishing a release.
 - CI passes on the release pull request.
 - `pyproject.toml` has the intended release version.
 - `LICENSE` and package license metadata match.
-- No provider secrets, private OpenClaw memory, raw private model outputs, or local environment paths are committed.
+- No provider secrets, non-committed corpora, raw model outputs, or local environment paths are committed.
 - `.speculoos/releases/<tag>.yaml` records release evidence when a release tag is planned.
 
 ## Local Validation
@@ -22,7 +22,27 @@ python3 -m unittest discover -s tests -v
 scripts/model-carte-smoke
 ```
 
-Run the Speculoos validator when the OpenClaw workspace helper is available:
+Build the distribution archives with the Python `build` frontend installed.
+Run the tests from the extracted source archive to catch missing files that
+are present in the Git checkout. Use an isolated environment for each supported
+CI runtime.
+
+```bash
+out=$(mktemp -d)
+python3 -m build --outdir "$out"
+tar -xzf "$out"/model_a_la_carte-*.tar.gz -C "$out"
+(
+  set -e
+  cd "$out"/model_a_la_carte-*/
+  PYTHONPATH=src python3 -m unittest discover -s tests -v
+  scripts/model-carte-smoke
+)
+python3 -m venv "$out/venv"
+"$out/venv/bin/python" -m pip install --no-deps "$out"/*.whl
+"$out/venv/bin/model-carte" --version
+```
+
+Run the Speculoos validator when the workspace helper is available:
 
 ```bash
 scripts/speculoos-loop validate --repo <repo> --task <task-id> --json

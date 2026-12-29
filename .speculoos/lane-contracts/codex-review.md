@@ -5,7 +5,7 @@ Codex may implement and review local package changes, run tests, and update repo
 Codex must not:
 
 - push to GitHub without explicit approval;
-- deploy or restart host Docker/Vibe without explicit approval;
-- commit secrets, raw private outputs, or OpenClaw memory exports;
-- change live OpenClaw routing defaults.
+- deploy or restart host Docker/local cockpit without explicit approval;
+- commit secrets, raw outputs, or runtime state exports;
+- change live runtime routing defaults.
 

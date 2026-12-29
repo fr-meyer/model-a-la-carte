@@ -1,0 +1,45 @@
+id: pr-037-operational-evidence
+title: Qualify cost, evaluation and operational evidence
+status: merged
+merge_commit: ed7b12a7a318029f7adf301321f910d84e67ae11
+evidence:
+  reviewed_head: eb011aa3816f66795ae2648d690845ee40cf786a
+  independent_review: approved
+  checks:
+    - https://github.com/fr-meyer/model-a-la-carte/actions/runs/52461474206/attempts/3
+    - https://github.com/fr-meyer/model-a-la-carte/actions/runs/52474985522
+  result: 142 tests and no-key smoke passed on Python 3.10 and 3.12 before and after merge.
+branch: feat/operational-evidence
+base_branch: dev
+github:
+  pull_request: 64
+scope:
+  - Select valid prices, disclose expired offers and explain stale or missing evidence.
+  - Validate task-specific evaluation measurements and preserve their source type.
+  - Separate session activity and execution health from measured outcomes and cost.
+  - Show the configured chain independently and enforce provider exclusions.
+non_goals:
+  - Runtime routing changes, service or scheduler changes and paid provider calls.
+  - Stable publication, release promotion or branch deletion.
+acceptance:
+  - Do not reward expired or invalid price offers or apply conflicting seed penalties.
+  - Reject conflicting imports and irrelevant strict-mode evidence.
+  - Keep session estimates and process completion out of spend and quality calculations.
+  - Pass offline tests, package install, smoke and independent review plus CI on the final revision.
+validation:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
+post_merge_expected:
+  pull_request: 64
+  base_branch: dev
+  head_branch: feat/operational-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+links:
+  pull_request: https://github.com/fr-meyer/model-a-la-carte/pull/64
+  advisory: docs/advisory.md
+  pricing: docs/pricing-validity.md
+  evaluations: docs/evaluation-evidence.md

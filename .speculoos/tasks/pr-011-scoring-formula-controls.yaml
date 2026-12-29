@@ -9,7 +9,7 @@ scope:
 out_of_scope:
   - changing default task scoring behavior
   - using benchmark scores as fit-score input
-  - changing live OpenClaw routing defaults
+  - changing live runtime routing defaults
   - storing provider credentials
 acceptance:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passes
@@ -22,6 +22,6 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 24 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-011-scoring-formula-controls --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-011-scoring-formula-controls --json passed with only expected dirty-worktree warning before commit
   - GitHub PR #19 merged into dev at 2ee539c917c9c6d17a865aa2f364cdcd052c2e36 and the remote feature branch was deleted
   - GitHub Project #2 item for PR #19 was moved to Done

@@ -1,0 +1,9 @@
+- [x] Create PR-034 branch from `dev`.
+- [x] Add sanitized eval-result schema and importer.
+- [x] Store local eval evidence separately from public benchmarks.
+- [x] Feed local eval metrics into advisory scoring and policy output.
+- [x] Add tiny sanitized fixtures.
+- [x] Add regression tests and smoke coverage.
+- [x] Regenerate committed advisory policy artifact.
+- [x] Run validation.
+- [x] Commit and publish PR if validation passes.

@@ -29,4 +29,29 @@ notes:
   - PR #22 promoted dev to main for v0.1.1 on 2026-06-22.
   - v0.1.1 was published at https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.1.1 on 2026-06-22.
   - PR #24 was merged into dev for task-family benchmark selectors on 2026-06-22 and updated in Project #2 to status Done.
-  - There is no active feature PR after the PR-014 metadata closeout.
+  - PR #36 was opened for pr-023-memory-embedding-shortlist and broker readback on 2026-07-11 confirmed it merged into dev as d3823727c9a8dfda8410c96bc12014f0165f37f6.
+  - PR #37 was merged into dev for the image editing evaluation profile on 2026-06-23 and updated in Project #2 to status Done.
+  - Issue #41 was created for pr-026-pullfrog-workflow on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqqOY.
+  - PR #42 was opened for pr-026-pullfrog-workflow, merged into dev as 148bf1bf47e8beee1ebc1d05b9d8a971b73dff10 on 2026-06-24, and its Project #2 item PVTI_lAHOAZY4Cs4BbK12zgwqtuU was moved to Done.
+  - Issue #39 was created for pr-025-image-evidence-refresh on 2026-06-24 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgwqL0g; title/body later expanded to evidence-adjusted ranking.
+  - PR #40 was opened for pr-025-image-evidence-refresh on 2026-06-24 and later superseded by rebased PR #43 after the Pullfrog workflow bootstrap landed on dev; live readback on 2026-07-10 showed PR #40 closed, unmerged, and dirty against the old base.
+  - PR #43 was opened for pr-025-image-evidence-refresh on 2026-06-24, added to Project #2 with item PVTI_lAHOAZY4Cs4BbK12zgwqz64, and merged into dev as 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3.
+  - PR #44 was opened for pr-027-litellm-image-route-health on 2026-06-25, merged into dev as 52280eb16aa4624f7274a2811caab58bc4fc9929, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgwyWTw.
+  - PR #46 was opened for pr-028-image-edit-tiny-eval on 2026-06-25, merged into dev as c2a6cdfa74d461331737317749483b3132789a56, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgwzWRo.
+  - PR #48 was opened for pr-029-dashscope-image-edit-durability on 2026-06-25, merged into dev as 7b64edb8e4a92133842fbfc8aee4e99d187378d1, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgw0BUY.
+  - PR #50 was opened for pr-030-broader-image-edit-eval on 2026-06-25, merged into dev as 945b252b272d595f7008e12ab0e8136c6e766546 through the user_api lane as fr-meyer, and updated in Project #2 to Done with item PVTI_lAHOAZY4Cs4BbK12zgw2Cu8.
+  - PR #52 was opened for pr-031-pr40-reconciliation-closeout and broker readback on 2026-07-11 confirmed it merged into dev as 7adb865d3629935b1d188fe39d8774e34779496f.
+  - Local task pr-032-routing-decision-engine-hard-gates was created on 2026-07-11 on branch feature/pr-032-routing-decision-engine-hard-gates without GitHub issue, pull-request, or Project writes.
+  - PR #53 was opened for pr-032-routing-decision-engine-hard-gates on 2026-07-11 and added to Project #2 as In Progress with item PVTI_lAHOAZY4Cs4BbK12zgye7QQ.
+  - PR #53 was merged into dev on 2026-07-11 as 568b1e409030d8997b5ba8e4c03ebf80559b4263 and its Project #2 item PVTI_lAHOAZY4Cs4BbK12zgye7QQ was moved to Done.
+  - Local task pr-033-openclaw-advisory-policy-export was created on 2026-07-11 on branch feature/pr-033-openclaw-advisory-policy-export without GitHub issue, pull-request, or Project writes.
+  - PR #55 was opened for pr-033-openclaw-advisory-policy-export on 2026-07-11, added to Project #2 with item PVTI_lAHOAZY4Cs4BbK12zgyfYDY, and merged into dev as 65e2db31472f16cb52ff9122fac5e0115b1c8179.
+  - PR #55 Project #2 item PVTI_lAHOAZY4Cs4BbK12zgyfYDY was moved to Done.
+  - PR #57 merged the local evaluation importer on dev as bb76ebfff9648a35563733b6293c0eea3fc295e4.
+  - PR #59 merged the policy linter on dev as 60feadfb4ad3aa2b45ec8269e41011423b133d34.
+  - PRs 61 and 62 closed without merging. Issue 60 is included in the evidence work.
+  - PR 63 merged into dev as dc1b88dbbd6d1cde2f61778aa0223547825d4436 and closed issue 60.
+  - PR 64 merged into dev as ed7b12a7a318029f7adf301321f910d84e67ae11. Both Python jobs passed before and after the merge.
+  - PR 65 merged release preparation into dev as 34ec8b9a5741c8514bddde7fd0148a359318327c.
+current_task: pr-039-source-distribution
+pull_request: null

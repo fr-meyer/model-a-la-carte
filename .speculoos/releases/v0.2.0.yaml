@@ -1,6 +1,6 @@
 schema_version: 0.1
 tag: v0.2.0
-status: planned
+status: published
 previous_tag: v0.1.1
 source_branch: dev
 target_branch: main
@@ -35,11 +35,14 @@ included_pull_requests:
     title: "docs: add external layer ADRs"
     merge_commit: 77b2bcf3c015f07e3a426b775e0755c330555a70
   - number: 31
-    title: "chore: record Vibe sidecar repair status"
+    title: "chore: record local cockpit sidecar repair status"
     merge_commit: 29b35d411c7e7ae083fbc109d23ca150e6e0a2de
   - number: 32
-    title: "docs: record Vibe local self-hosted strategy"
+    title: "docs: record local cockpit self-hosted strategy"
     merge_commit: 44fb45ef9f75c98e7c86be4f0b070982f19b6d38
+  - number: 33
+    title: "release: prepare v0.2.0"
+    merge_commit: ae35194a23c534690af85072b5cf3b6c6eb64b67
 validation:
   local:
     - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
@@ -49,14 +52,40 @@ validation:
       result: 32 tests
     - command: scripts/model-carte-smoke
       status: passed
-    - command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-022-release-v0.2.0 --json
+    - command: speculoos validate --repo . --task pr-022-release-v0.2.0 --json
       status: passed
-  github_actions: []
+  github_actions:
+    - run_id: 27953909426
+      branch: release/v0.2.0
+      head_sha: dfc718b6382281c43cddd2d07aafbae94c8103d0
+      status: passed
+    - run_id: 27954110324
+      branch: dev
+      head_sha: ae35194a23c534690af85072b5cf3b6c6eb64b67
+      status: passed
+    - run_id: 27954213882
+      branch: main
+      head_sha: 5059aeae8d95a0ae01e37c316a8651f2eacb32ac
+      status: passed
 publication:
-  release_pr: null
-  final_main_target_sha: null
-  annotated_tag_object_sha: null
-  github_release_url: null
+  release_pr: 34
+  final_main_target_sha: 5059aeae8d95a0ae01e37c316a8651f2eacb32ac
+  annotated_tag_object_sha: 0ef6c4b837005daf5dcdca9820fd5141ac3660c3
+  github_release_url: https://github.com/fr-meyer/model-a-la-carte/releases/tag/v0.2.0
+operations:
+  weekly_source_refresh:
+    status: enabled
+    cron_job_id: redacted-local-schedule
+    schedule: "17 12 * * 1"
+    timezone: Asia/Seoul
+    verification_run_id: redacted-local-run
+    verification_status: ok
+    verification_summary:
+      - source-doctor exit code 0
+      - source-refresh exit code 0
+      - source-prune exit code 0
+      - fetched huggingface-official-benchmarks, openrouter-benchmarks, and openrouter-models
+      - skipped artificial-analysis-language-models because same-day free-tier snapshot already existed
 notes:
-  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and Vibe local self-hosted status.
-  - Publication fields will be filled after the dev-to-main release PR, annotated tag, and GitHub Release are complete.
+  - v0.2.0 release prep records task-family profiles, eval execution, provider smoke probes, route health, scheduled refresh, external-layer ADRs, and local cockpit self-hosted status.
+  - Published through the dev-to-main release PR, annotated SemVer tag, and GitHub Release flow on 2026-06-22.

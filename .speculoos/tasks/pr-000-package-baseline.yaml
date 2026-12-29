@@ -9,7 +9,7 @@ scope:
   - add no-key tests and docs
 out_of_scope:
   - GitHub repo creation or push
-  - host Docker or Vibe sidecar deployment
+  - host Docker or local cockpit sidecar deployment
   - paid API calls
 acceptance:
   - python -m unittest discover -s tests passes

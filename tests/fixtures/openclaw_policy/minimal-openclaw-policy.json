@@ -1,0 +1,144 @@
+{
+  "advisory_only": true,
+  "generated_at": "2026-07-12T00:00:00+00:00",
+  "guardrails": [
+    "advisory_only",
+    "no_openclaw_config_writes",
+    "no_litellm_or_gateway_writes",
+    "no_provider_calls",
+    "requires_local_eval_before_runtime_default",
+    "secret_values_omitted"
+  ],
+  "limit_per_profile": 1,
+  "next_steps": [
+    "Review this advisory bundle before importing it into any OpenClaw-side planning surface."
+  ],
+  "no_provider_calls": true,
+  "profile_ids": [
+    "openclaw-repo-review-v1"
+  ],
+  "profiles": [
+    {
+      "advisory_only": true,
+      "caveat": "Advisory-only fixture for policy lint tests.",
+      "evidence_gaps": {
+        "hard_gate_excluded_model_ids": [],
+        "missing_benchmark_score_model_ids": [],
+        "missing_local_eval_result_model_ids": [],
+        "missing_pricing_snapshot_model_ids": []
+      },
+      "hard_gate_exclusions": {
+        "count": 0,
+        "examples": [],
+        "missing_capability_counts": {},
+        "model_ids": []
+      },
+      "local_eval_evidence": {
+        "scores_missing_model_ids": [],
+        "scores_present_model_ids": [
+          "qwen3-7-max"
+        ],
+        "summaries": {
+          "qwen3-7-max": "sanitized fixture aggregate"
+        },
+        "used_as_fit_score_input": true
+      },
+      "profile_id": "openclaw-repo-review-v1",
+      "recommendations": [
+        {
+          "benchmark_metrics": [],
+          "benchmark_summary": "benchmark missing",
+          "best_route": "litellm/openkb-qwen",
+          "credential": "profile:model-carte",
+          "local_eval_metrics": [
+            {
+              "case_count": 2,
+              "eval_id": "minimal-fixture",
+              "extracted_at": "2026-07-12T00:00:00+00:00",
+              "metric": "merge_safety",
+              "pass_count": 2,
+              "profile_id": "openclaw-repo-review-v1",
+              "score": 1.0
+            }
+          ],
+          "local_eval_summary": "sanitized fixture aggregate",
+          "model": "Qwen3.7 Max",
+          "model_id": "qwen3-7-max",
+          "notes": "fixture",
+          "preferred_hits": [
+            "repo_review"
+          ],
+          "pricing": null,
+          "pricing_warnings": [],
+          "profile_issues": [],
+          "provider": "dashscope",
+          "rank": 1,
+          "required_capability_status": {
+            "coding": "declared_unverified",
+            "repo_review": "declared_unverified"
+          },
+          "role": "frontier_reader",
+          "route_readiness": "runnable_now",
+          "routes": [
+            "litellm/openkb-qwen"
+          ],
+          "score": 0.91
+        }
+      ],
+      "route_groups": {
+        "needs_key": [],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "runnable_now": [
+          "qwen3-7-max"
+        ]
+      },
+      "score_policy": {
+        "profile": "default"
+      },
+      "selection": {
+        "first_test_order": [
+          "qwen3-7-max"
+        ],
+        "needs_key": [],
+        "needs_route": [],
+        "needs_route_discovery": [],
+        "primary_model_id": "qwen3-7-max",
+        "requires_local_eval_before_runtime_default": true,
+        "runnable_now": [
+          "qwen3-7-max"
+        ]
+      },
+      "task_profile": {
+        "task_family": "openclaw_repo_review"
+      }
+    }
+  ],
+  "schema_version": "model-carte.openclaw-advisory-policy.v1",
+  "secret_safe": true,
+  "source": "model-carte",
+  "task_policy": {
+    "openclaw-repo-review-v1": {
+      "first_test_order": [
+        "qwen3-7-max"
+      ],
+      "local_eval_scores_present": [
+        "qwen3-7-max"
+      ],
+      "primary_model_id": "qwen3-7-max",
+      "requires_local_eval_before_runtime_default": true,
+      "runnable_now": [
+        "qwen3-7-max"
+      ]
+    }
+  },
+  "writes": {
+    "gateway_config": false,
+    "litellm_config": false,
+    "openclaw_config": false,
+    "policy_output": true,
+    "provider_routes": false,
+    "registry_runs": false,
+    "scheduler": false
+  }
+}

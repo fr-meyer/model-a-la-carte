@@ -21,7 +21,7 @@ evidence:
   - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py passed
   - PYTHONPATH=src python3 -m unittest discover -s tests -v passed: 25 tests
   - scripts/model-carte-smoke passed
-  - /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/model-a-la-carte --task pr-013-release-v0.1.1 --json passed with only expected dirty-worktree warning before commit
+  - speculoos validate --repo . --task pr-013-release-v0.1.1 --json passed with only expected dirty-worktree warning before commit
   - pyproject.toml and src/model_carte/__init__.py both report version 0.1.1
   - GitHub PR #21 merged release prep into dev at f9d5f1e2a03532404a7170ca7aaa5d0c166416bf
   - GitHub PR #22 promoted dev to main at 22a0dc3aad0be8d17885d31a79eec8e08fc0ab0f
