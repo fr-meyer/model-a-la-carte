@@ -88,6 +88,9 @@ included_pull_requests:
   - number: 64
     title: "Validate prices and local evaluations for operational route comparisons"
     merge_commit: ed7b12a7a318029f7adf301321f910d84e67ae11
+  - number: 65
+    title: "Prepare Model à la Carte v0.3.0 and verify upgrades from v0.2.0"
+    merge_commit: 34ec8b9a5741c8514bddde7fd0148a359318327c
 validation:
   local:
     - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
@@ -99,7 +102,7 @@ validation:
       status: passed
     - command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
       status: passed
-      head_sha: 761bf9b065e84a1564dfdd25f265351c8f26e2b4
+      head_sha: 5771b3961a16c55c5818627ce4badcdca149bdee
   github_actions:
     - run_id: 52461474206
       attempt: 3
@@ -110,14 +113,14 @@ validation:
       branch: dev
       head_sha: ed7b12a7a318029f7adf301321f910d84e67ae11
       status: passed
-    - run_id: null
+    - run_id: 52477464156
       branch: release/v0.3.0
-      head_sha: null
-      status: pending
-    - run_id: null
+      head_sha: 5771b3961a16c55c5818627ce4badcdca149bdee
+      status: passed
+    - run_id: 52477659253
       branch: dev
-      head_sha: null
-      status: pending
+      head_sha: 34ec8b9a5741c8514bddde7fd0148a359318327c
+      status: passed
     - run_id: null
       branch: main
       head_sha: null
@@ -129,6 +132,6 @@ publication:
   annotated_tag_object_sha: null
   github_release_url: null
 notes:
-  - The feature history covers the changes after v0.2.0 through PR 64.
+  - The feature history covers the changes after v0.2.0 through PR 65.
   - PR 64 and its dev merge passed 142 tests and the no-key smoke check on Python 3.10 and 3.12.
-  - The release preparation and promotion require fresh validation on their own revisions.
+  - PR 65 passed independent review, both CI jobs and post-merge checks. Promotion requires separate validation.

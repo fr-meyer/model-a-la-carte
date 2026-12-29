@@ -36,29 +36,29 @@
       "kind": "local_validation",
       "status": "passed",
       "summary": "143 tests and no-key smoke passed on both Python 3.10 and 3.12. Fresh wheel installations and the v0.2.0 registry upgrade passed.",
-      "evidence_ref": ".speculoos/tasks/pr-038-release-v0.3.0.yaml",
-      "updated_at": "pr-038-release-v0.3.0"
+      "evidence_ref": ".speculoos/tasks/pr-039-source-distribution.yaml",
+      "updated_at": "pr-039-source-distribution"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-038-release-v0.3.0"
+      "updated_at": "pr-039-source-distribution"
     },
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
       "summary": "Read hosted review status on the target pull request.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-038-release-v0.3.0"
+      "updated_at": "pr-039-source-distribution"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Require independent review for the exact change when hosted review is unavailable.",
-      "evidence_ref": ".model-carte/reviews/pr-038/self-review.json",
-      "updated_at": "pr-038-release-v0.3.0"
+      "evidence_ref": ".model-carte/reviews/pr-039/self-review.json",
+      "updated_at": "pr-039-source-distribution"
     }
   }
 }
