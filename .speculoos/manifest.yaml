@@ -1,13 +1,13 @@
 schema_version: 0.1
 project: Model a la Carte
 workflow: speculoos-v1
-canonical_task: pr-037-operational-evidence
+canonical_task: pr-038-release-v0.3.0
 repository:
   upstream: null
   fork: fr-meyer/model-a-la-carte
   local_path: null
   base_branch: dev
-  working_branch: feat/operational-evidence
+  working_branch: release/v0.3.0
 status:
   phase: review
   pret_a_coder: in_progress
@@ -22,6 +22,7 @@ release_policy:
   release_gate: every-pr-to-main
   first_tag_status: published
   current_release_evidence: .speculoos/releases/v0.2.0.yaml
+  planned_release_evidence: .speculoos/releases/v0.3.0.yaml
 validation:
   no_secret_tests:
     command: python3 -m unittest discover -s tests -v
@@ -30,7 +31,7 @@ validation:
   diff_check:
     command: git diff --check origin/dev...HEAD
   speculoos_validate:
-    command: speculoos validate --repo . --task pr-037-operational-evidence --json
+    command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -59,11 +60,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: submitted
-    number: 64
-    url: https://github.com/fr-meyer/model-a-la-carte/pull/64
+    status: pending
+    number: null
+    url: null
     base_branch: dev
-    head_branch: feat/operational-evidence
+    head_branch: release/v0.3.0
     head_sha: null
     head_sha_source: live-pr-readback
     merge_commit: null

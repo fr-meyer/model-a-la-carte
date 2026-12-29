@@ -1,0 +1,35 @@
+id: pr-038-release-v0.3.0
+title: Prepare and publish Model a la Carte v0.3.0
+status: implemented
+branch: release/v0.3.0
+base_branch: dev
+github:
+  pull_request: null
+scope:
+  - Close PR 64 with its exact integration and CI results.
+  - Align package, CLI and request versions. Include smoke tools and test fixtures in the source distribution.
+  - Validate fresh installations and an upgrade from v0.2.0 on disposable data.
+  - Prepare the release, then promote dev to main through a separate reviewed pull request.
+non_goals:
+  - Paid provider requests, live routing, credential or scheduler changes.
+  - Publishing to PyPI, deleting branches, or moving an existing release tag.
+acceptance:
+  - Independently review and validate the exact release revisions. Require both Python CI jobs.
+  - Verify the main tree and post-merge checks before creating an annotated v0.3.0 tag.
+  - Verify the release and tag target and record the final evidence.
+validation:
+  - python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+  - python3 -m unittest discover -s tests -v
+  - scripts/model-carte-smoke
+  - git diff --check origin/dev...HEAD
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: release/v0.3.0
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+links:
+  release_plan: .speculoos/releases/v0.3.0.yaml
+  release_notes: RELEASE_NOTES.md
+  release_checklist: docs/release-checklist.md

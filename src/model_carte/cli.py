@@ -24,10 +24,12 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
+    from ._version import __version__
     from .snapshots import publish_json
     from .catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
     from . import curated, evaluation
 else:
+    from _version import __version__
     from snapshots import publish_json
     from catalog import EXTRA_ALIASES, operational_profiles, unverified_candidates
     import curated
@@ -1939,7 +1941,7 @@ def source_status_item(adapter: SourceAdapter) -> dict[str, Any]:
 def source_fetch_headers(adapter: SourceAdapter) -> dict[str, str]:
     headers = {
         "Accept": "application/json",
-        "User-Agent": "model-a-la-carte/0.3.0.dev1 (+https://github.com/fr-meyer/model-a-la-carte)",
+        "User-Agent": f"model-a-la-carte/{__version__} (+https://github.com/fr-meyer/model-a-la-carte)",
     }
     env_names = adapter.required_env or adapter.optional_env
     credential = next((os.environ.get(name) for name in env_names if os.environ.get(name)), None)
@@ -6881,6 +6883,7 @@ def route_fit(conn: sqlite3.Connection, model: sqlite3.Row, spec: dict[str, Any]
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Model a la Carte advisory picker for task-specific price/quality selection.")
+    parser.add_argument("--version", action="version", version=f"model-carte {__version__}")
     parser.add_argument("--root", default=str(DEFAULT_ROOT), help="model-selection artifact root")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="SQLite registry path")
     sub = parser.add_subparsers(dest="command", required=True)

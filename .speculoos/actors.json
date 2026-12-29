@@ -66,12 +66,31 @@
   },
   "branch_policies": [
     {
-      "name": "operational_evidence_to_dev",
+      "name": "release_preparation_to_dev",
       "base_refs": [
         "dev"
       ],
       "head_refs": [
-        "feat/operational-evidence"
+        "release/v0.3.0"
+      ],
+      "commit_actor": "human_approved_agent_assisted",
+      "push_actor": "mergeguez_explicit_override",
+      "pr_actor": "mergeguez_explicit_override",
+      "merge_actor": "user_api",
+      "review_actor": "self_managed_reviewer",
+      "auto_merge": {
+        "enabled": false,
+        "delete_branch_after_merge": false,
+        "actor": "user_api"
+      }
+    },
+    {
+      "name": "dev_to_main_release",
+      "base_refs": [
+        "main"
+      ],
+      "head_refs": [
+        "dev"
       ],
       "commit_actor": "human_approved_agent_assisted",
       "push_actor": "mergeguez_explicit_override",

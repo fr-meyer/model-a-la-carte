@@ -1,0 +1,132 @@
+schema_version: 0.1
+tag: v0.3.0
+status: planned
+previous_tag: v0.2.0
+source_branch: dev
+target_branch: main
+release_notes_source: RELEASE_NOTES.md
+version:
+  pyproject: 0.3.0
+  package: 0.3.0
+  policy: SemVer annotated tag
+included_pull_requests:
+  - number: 35
+    title: "chore: close v0.2.0 release metadata"
+    merge_commit: c37bf692156289657823c5675ab6f331f6d53c8c
+  - number: 36
+    title: "Seed memory embedding evaluation shortlist"
+    merge_commit: d3823727c9a8dfda8410c96bc12014f0165f37f6
+    dev_commit: 0ac29db7f630475a5ac1a04c902ee0f2afa99496
+    history_note: >-
+      GitHub records d382372 as the merge of PR 36. The first-parent history
+      of dev contains the embedding shortlist at 0ac29db after PR 35 and
+      before PR 37. Both revisions share the same base. The dev revision
+      also contains source and documentation changes.
+  - number: 37
+    title: "Add image editing evaluation profile"
+    merge_commit: 05e3cc7821a77ec5a09b002941cf3fdd2830f95b
+  - number: 38
+    title: "Close image editing profile metadata"
+    merge_commit: a83139f347d3dd0de32f9c9f6a38acaba6951e2c
+  - number: 42
+    title: "ci: add Pullfrog review workflow"
+    merge_commit: 148bf1bf47e8beee1ebc1d05b9d8a971b73dff10
+  - number: 43
+    title: "feat: use evidence in image model ranking"
+    merge_commit: 5651b0cc0fd03ad2e6b070ffe47e5d93f7e36ef3
+  - number: 44
+    title: "Route image candidates through LiteLLM aliases"
+    merge_commit: 52280eb16aa4624f7274a2811caab58bc4fc9929
+  - number: 45
+    title: "Close PR-027 route health metadata"
+    merge_commit: 38beca3c462561643ac9e120819e3acd3d8623c2
+  - number: 46
+    title: "docs: add tiny image edit eval report"
+    merge_commit: c2a6cdfa74d461331737317749483b3132789a56
+  - number: 47
+    title: "chore: close PR-028 image edit eval metadata"
+    merge_commit: b96ba8797f71665cff8710e09921d9311dd1ecd6
+  - number: 48
+    title: "docs: add DashScope image edit durability notes"
+    merge_commit: 7b64edb8e4a92133842fbfc8aee4e99d187378d1
+  - number: 49
+    title: "chore: close PR-029 durability metadata"
+    merge_commit: 7cf2758d036deb59f5640b6e6158d0db0b0c1f2c
+  - number: 50
+    title: "docs: add broader image edit eval"
+    merge_commit: 945b252b272d595f7008e12ab0e8136c6e766546
+  - number: 51
+    title: "chore: close PR-030 image edit eval metadata"
+    merge_commit: a482116737b792838afca5be24aed9e313cef9c4
+  - number: 52
+    title: "Reconcile superseded PR 40 metadata"
+    merge_commit: 7adb865d3629935b1d188fe39d8774e34779496f
+  - number: 53
+    title: "Add hard routing gates and OpenClaw profiles"
+    merge_commit: 568b1e409030d8997b5ba8e4c03ebf80559b4263
+  - number: 54
+    title: "chore: close PR 53 Speculoos metadata"
+    merge_commit: a30aac119f30a31dac02a2f999f9ceb815db3606
+  - number: 55
+    title: "Export OpenClaw advisory routing policy"
+    merge_commit: 65e2db31472f16cb52ff9122fac5e0115b1c8179
+  - number: 56
+    title: "chore: close PR 55 Speculoos metadata"
+    merge_commit: c55ac72cb6e8c652d047661bdb5690b7dc465fe1
+  - number: 57
+    title: "Add OpenClaw policy eval evidence"
+    merge_commit: bb76ebfff9648a35563733b6293c0eea3fc295e4
+  - number: 58
+    title: "Close PR 57 Speculoos metadata"
+    merge_commit: 7d88d579a36e44a33b2248505a891e6e78020216
+  - number: 59
+    title: "Add OpenClaw advisory policy lint"
+    merge_commit: 60feadfb4ad3aa2b45ec8269e41011423b133d34
+  - number: 63
+    title: "Complete model selection with reliable benchmark refreshes and route evidence"
+    merge_commit: dc1b88dbbd6d1cde2f61778aa0223547825d4436
+  - number: 64
+    title: "Validate prices and local evaluations for operational route comparisons"
+    merge_commit: ed7b12a7a318029f7adf301321f910d84e67ae11
+validation:
+  local:
+    - command: python3 -m py_compile src/model_carte/cli.py tests/test_cli.py
+      status: passed
+    - command: python3 -m unittest discover -s tests -v
+      status: passed
+      result: 143 tests on both Python 3.10 and 3.12
+    - command: scripts/model-carte-smoke
+      status: passed
+    - command: speculoos validate --repo . --task pr-038-release-v0.3.0 --json
+      status: pending
+  github_actions:
+    - run_id: 52461474206
+      attempt: 3
+      branch: feat/operational-evidence
+      head_sha: eb011aa3816f66795ae2648d690845ee40cf786a
+      status: passed
+    - run_id: 52474985522
+      branch: dev
+      head_sha: ed7b12a7a318029f7adf301321f910d84e67ae11
+      status: passed
+    - run_id: null
+      branch: release/v0.3.0
+      head_sha: null
+      status: pending
+    - run_id: null
+      branch: dev
+      head_sha: null
+      status: pending
+    - run_id: null
+      branch: main
+      head_sha: null
+      status: pending
+publication:
+  release_pr: null
+  final_main_target_sha: null
+  annotated_tag_object_sha: null
+  github_release_url: null
+notes:
+  - The feature history covers the changes after v0.2.0 through PR 64.
+  - PR 64 and its dev merge passed 142 tests and the no-key smoke check on Python 3.10 and 3.12.
+  - The release preparation and promotion require fresh validation on their own revisions.
