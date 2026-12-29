@@ -80,6 +80,7 @@ class CursorBenchTests(unittest.TestCase):
 
     def test_source_attribution_requires_absolute_http_url(self) -> None:
         for url in [
+            "https://example.org/?token=synthetic", "https://example.org/#private", "https://example.org/?version=3.1&key=x",
             "", "not-a-url", "file:///private/path", "https://", "https:///snapshot",
             "https://example.org:bad", "https://example.org:65536", "https://[invalid",
             "https://example.org/a b", "https://example.org\n/path", "https://user:password@example.org/data",

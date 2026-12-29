@@ -58,8 +58,11 @@ def capture_time(value):
 
 
 def validate_url(url):
-    parsed = urlsplit(url)
-    parsed.port  # Validate port syntax and range.
+    try:
+        parsed = urlsplit(url)
+        parsed.port  # Validate port syntax and range.
+    except ValueError:
+        raise ValueError("invalid public source URL") from None
     if (parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username is not None
             or parsed.netloc.endswith(":") or re.search(r'[\s\x00-\x1f\x7f<>"\\?#|]', url)
             or re.search(r"%(?![0-9a-fA-F]{2})", url)):

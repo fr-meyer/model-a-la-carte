@@ -876,6 +876,12 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
             ((*profile, "local_eval_evidence", "scores_missing_model_ids"), ["qwen3-7-max"], "local_eval_consistency"),
             ((*profile, "local_eval_evidence", "summaries"), {}, "local_eval_consistency"),
             ((*profile, "evidence_gaps", "missing_local_eval_result_model_ids"), ["qwen3-7-max"], "evidence_gaps_local_eval"),
+            ((*profile, "route_groups", "best_fit"), [], "profile_route_groups"),
+            ((*profile, "route_groups", "runnable_now"), [], "profile_route_groups"),
+            ((*recommendation, "rank"), True, "recommendation_rank"),
+            ((*recommendation, "rank"), 999, "recommendation_rank"),
+            ((*recommendation, "score"), None, "recommendation_score"),
+            ((*recommendation, "score"), "invalid", "recommendation_score"),
             ((*recommendation, "local_eval_metrics"), [], "local_eval_consistency"),
             ((*metric, "profile_id"), "different", "recommendation_local_eval_metrics"),
             ((*metric, "score"), True, "recommendation_local_eval_metrics"),
@@ -895,7 +901,7 @@ print(json.dumps({"case_id": case["id"], "decision": case["expected"]["decision"
                 lint = json.loads(completed.stdout)
                 blocker_ids = {item["id"] for item in lint["blockers"]}
                 self.assertIn(expected_id, blocker_ids)
-                if path[:4] == recommendation:
+                if path[:5] == (*recommendation, "local_eval_metrics"):
                     self.assertIn("local_eval_required", blocker_ids)
                     self.assertEqual(lint["facts"]["profiles_missing_local_eval"], [profile_id])
 

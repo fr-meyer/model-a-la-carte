@@ -2123,12 +2123,24 @@ def _ordered_snapshots(directory: Path, adapter: SourceAdapter) -> list[Path]:
     if adapter.id != _AA_SOURCE:
         return sorted(files)
 
-    def order(path: Path) -> tuple[dt.datetime, int]:
-        stamp = parse_utc_timestamp(source_snapshot_captured_at_from_name(adapter, path))
-        suffix = re.search(r"Z-([0-9]+)$", path.stem)
-        return stamp or dt.datetime.min.replace(tzinfo=dt.timezone.utc), int(suffix[1]) if suffix else 0
+    stamps = {path: parse_utc_timestamp(source_snapshot_captured_at_from_name(adapter, path)) for path in files}
+    counts = Counter(stamps.values())
 
-    return sorted(files, key=order)
+    def order(path: Path) -> tuple[dt.datetime, int]:
+        stamp = stamps[path] or dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+        if counts[stamp] > 1:
+            # After pruning a collision may reuse an earlier file name. Its
+            # durable sequence, not that name, determines the latest capture.
+            try:
+                sequence = load_json(path).get("snapshot_sequence")
+                if type(sequence) is int and 0 < sequence <= 2**63 - 1:
+                    return stamp, sequence
+            except (OSError, ValueError):
+                return stamp, -1
+        suffix = re.search(r"Z-([0-9]+)$", path.stem)
+        return stamp, int(suffix[1]) if suffix else 0
+
+    return sorted(stamps, key=order)
 
 
 def has_source_snapshot_for_utc_date(root: Path, adapter: SourceAdapter, date_yyyy_mm_dd: str) -> bool:
@@ -3017,6 +3029,8 @@ def validate_cursorbench_source_url(value: str) -> None:
             re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", label)
             for label in host.removesuffix(".").split(".")
         )
+    if parsed.fragment or (parsed.query and not re.fullmatch(r"version=\d+(?:\.\d+)+", parsed.query)):
+        raise ValueError("CursorBench URLs allow only a public numeric version query")
     if (parsed.scheme not in {"http", "https"} or not valid_host or parsed.username is not None
             or parsed.netloc.endswith(":") or re.search(r'[\s\x00-\x1f\x7f<>"\\]', value)
             or re.search(r"%(?![0-9a-fA-F]{2})", value)):
@@ -6264,7 +6278,8 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
         # Reconstruct the exported summaries from the ranked rows. A claimed
         # score in a summary alone cannot satisfy --require-local-eval.
         ranked_ids: list[str] = []
-        runnable_ids: list[str] = []
+        groups = {key: [] for key in ("runnable_now", "needs_key", "needs_route", "needs_route_discovery")}
+        previous_score = 100.0
         missing_eval_ids: list[str] = []
         eval_summaries: dict[str, str] = {}
         for rec_index, recommendation in enumerate(recommendations):
@@ -6296,8 +6311,19 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
                 block("recommendation_model_id", f"{rec_path}.model_id must be non-empty and unique within its profile")
                 continue
             ranked_ids.append(model_id)
-            if recommendation.get("route_readiness") == "runnable_now":
-                runnable_ids.append(model_id)
+            rank = recommendation.get("rank")
+            if type(rank) is not int or rank != rec_index + 1:
+                block("recommendation_rank", f"{rec_path}.rank must follow the list order")
+            score = recommendation.get("score")
+            if type(score) not in (int, float) or not 0 <= score <= previous_score:
+                block("recommendation_score", f"{rec_path}.score must be finite, in [0, 100] and in descending order")
+            else:
+                previous_score = score
+            readiness = recommendation.get("route_readiness")
+            if not isinstance(readiness, str) or readiness not in groups:
+                block("recommendation_readiness", f"{rec_path}.route_readiness must name a readiness group")
+            else:
+                groups[readiness].append(model_id)
             metrics = recommendation.get("local_eval_metrics")
             if not isinstance(metrics, list) or not all(valid_policy_eval_metric(item, profile_id) for item in metrics):
                 block("recommendation_local_eval_metrics", f"{rec_path}.local_eval_metrics must list numeric metrics for this profile")
@@ -6311,11 +6337,19 @@ def lint_openclaw_policy_bundle(policy: Any, *, require_local_eval: bool = False
             else:
                 missing_eval_ids.append(model_id)
 
+        route_groups = profile.get("route_groups")
+        if "route_groups" in profile and (
+            not isinstance(route_groups, dict) or route_groups.get("best_fit", ranked_ids) != ranked_ids
+            or any(route_groups.get(key) != ids for key, ids in groups.items())
+        ):
+            block("profile_route_groups", f"{profile_id} route groups must agree with ranked recommendations")
+        if isinstance(selection, dict) and any(selection.get(key, ids) != ids for key, ids in groups.items()):
+            block("profile_selection_consistency", f"{profile_id} selection readiness disagrees with ranked recommendations")
         present_eval_ids = list(eval_summaries)
         expected_selection = {
             "primary_model_id": ranked_ids[0] if ranked_ids else None,
             "first_test_order": ranked_ids,
-            "runnable_now": runnable_ids,
+            "runnable_now": groups["runnable_now"],
         }
         if isinstance(selection, dict) and any(
             key not in selection or selection[key] != value for key, value in expected_selection.items()

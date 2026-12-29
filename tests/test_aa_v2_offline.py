@@ -459,6 +459,16 @@ class AAV2(unittest.TestCase):
         replay = self.invoke(cli.command_benchmark_import, file=str(first), source_type=SOURCE, source_url=URL)
         self.assertTrue(replay["already_imported"])
         self.assertEqual(cli.evidence_speed_signal(self.scores())["value"], 88)
+        self.native("source-prune", "--source", SOURCE, "--keep-per-source", "1", "--apply")
+        self.assertFalse(first.exists())
+        self.calls.clear()
+        self.pages[1]["data"][0]["performance_v3"][RATE] = 81
+        third = self.invoke(cli.command_source_refresh, **opts)["sources"][0]
+        self.assertEqual(third["output"], str(first))
+        self.assertEqual(self.refresh()["sources"][0]["output"], third["output"])
+        self.native("source-prune", "--source", SOURCE, "--keep-per-source", "1", "--apply")
+        self.assertTrue(first.exists())
+        self.assertEqual(cli.evidence_speed_signal(self.scores())["value"], 81)
 
     def test_retention_preserves_latest_complete_snapshot(self):
         good = Path(self.refresh()["sources"][0]["output"])
